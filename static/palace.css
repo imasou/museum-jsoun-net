@@ -84,3 +84,26 @@ body.night header, body.night #compass, body.night #hint, body.night #cross { --
 body.night #compass, body.night #hint, body.night header { color: var(--muted); }
 body.night header a, body.night header button, body.night header span { color: var(--muted); }
 body.night header a:hover, body.night header button:hover { color: var(--fg); }
+
+/* touch: a walking stick under the left thumb, buttons under the right */
+#pad, #rotate { display: none; }
+body.touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+body.touch #pad { display: flex; gap: 1rem; align-items: center; position: fixed; z-index: 3; right: calc(1.2rem + env(safe-area-inset-right, 0px)); bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px)); }
+#pad button { width: 4.2rem; height: 4.2rem; border-radius: 50%; border: 1px solid var(--rule); background: var(--glass); color: var(--fg); touch-action: none; }
+#pad button[hidden] { display: none; }
+body.reading #pad { display: none; }
+#stick { position: fixed; z-index: 3; width: 100px; height: 100px; margin: -50px; border: 1px solid var(--muted); border-radius: 50%; pointer-events: none; }
+#stick[hidden] { display: none; }
+#stick i { position: absolute; left: 29px; top: 29px; width: 40px; height: 40px; border-radius: 50%; background: var(--glass); border: 1px solid var(--muted); }
+body.touch header span { display: none; }
+body.touch header { padding-left: calc(1.5rem + env(safe-area-inset-left, 0px)); padding-right: calc(1.5rem + env(safe-area-inset-right, 0px)); }
+#card, #settings { touch-action: pan-y; }
+@media (orientation: portrait) {
+  body.touch #rotate { display: flex; position: fixed; inset: 0; z-index: 9; align-items: center; justify-content: center; background: var(--bg); }
+}
+@media (max-height: 30rem) {   /* a phone on its side */
+  #card { justify-content: flex-start; overflow: auto; padding: 3rem 1.5rem 1rem; }
+  #c-title { font-size: 1.8rem; margin-bottom: 0.5rem; }
+  #c-image { font-size: 1.05rem; margin-bottom: 0.6rem; }
+  #c-recall { font-size: 0.8rem; margin-bottom: 1rem; }
+}

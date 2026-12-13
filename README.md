@@ -8,6 +8,8 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - Rooms and the things to remember in them are listed in one file, `static/data.js`
 - First-person walking and jumping, with a card for each item and a set route through them
 - A day/night cycle: 10 minutes from noon to midnight and 10 back
+- Touch controls on phones, played in landscape
+- Graphics that step down by themselves when frames are slow
 - Settings for sensitivity, field of view, shadows, light shafts, clouds and grass
 - Three.js and fonts are bundled
 
@@ -61,6 +63,8 @@ public/            generated output (git-ignored)
 | `c` | free the cursor |
 | `u` | unstuck (again to go further back) |
 | hold tab | show the controls |
+
+On a phone: drag on the left to walk, drag anywhere else to look, tap an item or `open` to read it, `jump` to jump.
 
 ## Deploying
 

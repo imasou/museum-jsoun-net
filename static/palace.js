@@ -3,7 +3,8 @@ import { ROOMS } from "./data.js";
 
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const narrow = matchMedia("(max-width: 48rem)");
+const narrow = matchMedia("(max-width: 48rem) and (min-height: 30rem)");
+const touch = matchMedia("(pointer: coarse)").matches;   // phones and tablets
 // body: R collision radius, GR ground-probe radius (keep it < R), HB head height. The camera is wide (up to 150 deg), so its near plane reaches ~0.4 m above the eye (EYE)
 const R = 0.4, GR = 0.25, HB = 2.1, EYE = 1.7, STEP = 0.45, GRAV = 22, JUMP = 7.0, TH = 0.75, MAXP = Math.PI / 2;
 const HH = 5, HALF = 10, WT = 0.6, SP = 26;   // hall height, hall half-size (wall centre lines), wall thickness, spacing between halls
@@ -20,16 +21,18 @@ const SUNDIR = new THREE.Vector3(0, Math.sin(NOON_EL), Math.cos(NOON_EL));
 const SHADOW_R = new THREE.Vector3(), SHADOW_U = new THREE.Vector3();
 const U_DAY = { night: { value: 0 }, dusk: { value: 0 }, moon: { value: 0 }, bodyUp: { value: 1 } };
 const U_RAYK = { value: 0.5 };   // strength of the light shafts
+const SUN_RAY = new THREE.Color(1.0, 0.96, 0.86), MOON_RAY = new THREE.Color(0.22, 0.42, 1.0), U_RAYCOL = { value: SUN_RAY.clone() };
 const glowMats = [];   // materials whose own glow has to dim at night
 
 // settings (saved in this browser)
-const cfg = { sens: 1, fov: 90, panini: 0.6, bright: 1, scale: 1, shadows: 2, rays: true, clouds: 2, grass: 2 };
+const cfg = { sens: 1, fov: 90, panini: 0.6, bright: 1, scale: 1, shadows: 2, rays: true, clouds: 2, grass: 2, auto: true };
+if (touch) Object.assign(cfg, { scale: 0.75, shadows: 1, clouds: 1, grass: 1 });
 try { Object.assign(cfg, JSON.parse(localStorage.getItem("palace-settings") || "{}")); } catch (e) {}
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $("#c"), antialias: true }); }
 catch (e) { $("#hint").textContent = "webgl is not available in this browser"; throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -120,9 +123,9 @@ const shaftMat = shareCloud(new THREE.ShaderMaterial({
   lights: true,   // so the sun's shadow map is available: a beam is drawn only where that map says the sun really arrives
   vertexShader: `#include <common>
     #include <shadowmap_pars_vertex>
-    attribute float along; varying float vA; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+    attribute float along, fade; varying float vF; varying float vA; varying vec3 vN; varying vec3 vV; varying vec3 vW;
     void main() {
-      vA = along; vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+      vA = along; vF = fade; vec4 worldPosition = modelMatrix * vec4(position, 1.0);
       vN = normalize(mat3(modelMatrix) * normal); vW = worldPosition.xyz; vV = normalize(cameraPosition - worldPosition.xyz);
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
         vDirectionalShadowCoord[ 0 ] = directionalShadowMatrix[ 0 ] * worldPosition;
@@ -133,7 +136,7 @@ const shaftMat = shareCloud(new THREE.ShaderMaterial({
     #include <packing>
     #include <shadowmap_pars_fragment>
     ${CLOUD_GLSL}
-    uniform vec3 col; uniform float k; uniform vec3 lo, hi; varying float vA; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+    uniform vec3 col; uniform float k; uniform vec3 lo, hi; varying float vF; varying float vA; varying vec3 vN; varying vec3 vV; varying vec3 vW;
     void main() {
       if (any(lessThan(vW, lo)) || any(greaterThan(vW, hi))) discard;   // a beam only exists inside its own room
       float lit = 1.0;
@@ -142,11 +145,12 @@ const shaftMat = shareCloud(new THREE.ShaderMaterial({
       #endif
       float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.2);
       float near = smoothstep(1.5, 6.0, distance(cameraPosition, vW));   // faces right next to the eye vanish
-      gl_FragColor = vec4(col, f * (1.0 - vA) * smoothstep(0.0, 0.15, vA) * near * lit * cloudT(vW) * k);
+      gl_FragColor = vec4(col, f * (1.0 - vA) * smoothstep(0.0, 0.15, vA) * near * lit * cloudT(vW) * k * vF);
     }`,
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
 }));
 shaftMat.uniforms.k = U_RAYK;
+shaftMat.uniforms.col = U_RAYCOL;
 const rays = new THREE.Group();
 scene.add(rays);
 // an opening in a wall: corner (ox, oy, oz), running (ux, uz) along the wall, h tall, (nx, nz) pointing into the room.
@@ -157,20 +161,26 @@ function beam(ox, oy, oz, ux, uz, h, nx, nz, mat = shaftMat) {
   const unit = pos.array.slice();   // the unit box, kept to sweep from
   for (let i = 0; i < pos.count; i++) along[i] = unit[i * 3 + 2] + 0.5;
   geo.setAttribute("along", new THREE.BufferAttribute(along, 1));
+  geo.setAttribute("fade", new THREE.BufferAttribute(new Float32Array(pos.count), 1));
   const m = new THREE.Mesh(geo, mat);
   m.frustumCulled = false;
   m.receiveShadow = true;
   rays.add(m);
   beams.push({ m, unit, ox, oy, oz, ux, uz, h, nx, nz });
 }
+const INSET = 0.12;   // the prism sits this far inside its opening: faces lying exactly on the shadow's edge flicker as the sun moves
 function sweepBeams() {
   sweep.copy(SUNDIR).negate();
   for (const b of beams) {
-    b.m.visible = sweep.x * b.nx + sweep.z * b.nz > 0.02;   // only openings the light actually enters
+    const facing = THREE.MathUtils.smoothstep(sweep.x * b.nx + sweep.z * b.nz, 0.05, 0.35);   // eases in, so a shaft never pops or lies along its wall
+    b.m.visible = facing > 0;   // only openings the light actually enters
     if (!b.m.visible) continue;
+    const width = Math.hypot(b.ux, b.uz), fade = b.m.geometry.attributes.fade;
+    fade.array.fill(facing);
+    fade.needsUpdate = true;
     const len = ((b.oy + b.h) / SUNDIR.y) * 1.02, pos = b.m.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      const u = b.unit[i * 3] + 0.5, v = b.unit[i * 3 + 1] + 0.5, t = b.unit[i * 3 + 2] + 0.5;   // across, up, along the beam
+      const u = INSET / width + (b.unit[i * 3] + 0.5) * (1 - (2 * INSET) / width), v = INSET / b.h + (b.unit[i * 3 + 1] + 0.5) * (1 - (2 * INSET) / b.h), t = b.unit[i * 3 + 2] + 0.5;   // across, up, along the beam
       pos.setXYZ(i, b.ox + b.ux * u + sweep.x * t * len, b.oy + v * b.h + sweep.y * t * len, b.oz + b.uz * u + sweep.z * t * len);
     }
     pos.needsUpdate = true;
@@ -298,11 +308,8 @@ land.frustumCulled = false;
 scene.add(sky, land);
 
 // ---- books and pages -----------------------------------------------------------------
-const coverMats = [];
 function makeObj(kind, color) {   // lies flat: the group's origin sits on the surface it rests on
   const cover = std(new THREE.Color(color), 0.45);
-  cover.emissive.set(color);
-  coverMats.push(cover);
   const g = new THREE.Group(), o = new THREE.Group();
   let lift = 0.08;
   if (kind === "open") {
@@ -379,6 +386,7 @@ for (let i = 0; i < N; i++) {
   // sun or moon through whichever openings face it, only inside this hall
   const sm = shareCloud(shaftMat.clone());
   sm.uniforms.k = U_RAYK;
+  sm.uniforms.col = U_RAYCOL;
   sm.uniforms.lo.value.set(hx - WI, 0, -WI);
   sm.uniforms.hi.value.set(hx + WI, HH, WI);
   for (const c of [-6, 0, 6]) {
@@ -745,7 +753,7 @@ function unstuck() {   // step back along where you walked; nothing left to go b
   tw = null; stepOff = 0;
 }
 $("#unstuck").onclick = unstuck;
-addEventListener("blur", () => { for (const k in keys) delete keys[k]; $("#keys").hidden = true; });
+addEventListener("blur", () => { for (const k in keys) delete keys[k]; $("#keys").hidden = true; dropStick(); drag = null; });
 
 // mouse: click to focus (pointer lock), then move to look
 const canvas = $("#c");
@@ -767,15 +775,37 @@ document.addEventListener("pointerlockchange", () => {
 
 // touch: drag to look, tap an object
 const ray = new THREE.Raycaster();
+// the left side of the screen is a walking stick that appears under your thumb, anywhere else looks around; both at once work
+const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, stickEl = $("#stick"), knob = stickEl.firstElementChild, REACH = 50;
 let drag = null;
-canvas.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") drag = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY }; });
-canvas.addEventListener("pointermove", (e) => {
-  if (!drag) return;
-  look(e.clientX - drag.lx, e.clientY - drag.ly);
-  drag.lx = e.clientX; drag.ly = e.clientY;
+function dropStick() { stick.id = null; stick.dx = stick.dy = 0; stickEl.hidden = true; }
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  canvas.setPointerCapture(e.pointerId);
+  if (stick.id === null && e.clientX < innerWidth * 0.4) {
+    Object.assign(stick, { id: e.pointerId, x: e.clientX, y: e.clientY });
+    Object.assign(stickEl.style, { left: `${e.clientX}px`, top: `${e.clientY}px` });
+    knob.style.transform = "";
+    stickEl.hidden = false;
+  } else if (!drag) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY };
 });
+canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerId === stick.id) {
+    let x = (e.clientX - stick.x) / REACH, y = (e.clientY - stick.y) / REACH;
+    const l = Math.max(1, Math.hypot(x, y));
+    x /= l; y /= l;
+    knob.style.transform = `translate(${x * REACH}px, ${y * REACH}px)`;
+    const dead = Math.hypot(x, y) < 0.15;
+    stick.dx = dead ? 0 : x; stick.dy = dead ? 0 : y;
+  } else if (drag && e.pointerId === drag.id) {
+    look(e.clientX - drag.lx, e.clientY - drag.ly);
+    drag.lx = e.clientX; drag.ly = e.clientY;
+  }
+});
+canvas.addEventListener("pointercancel", (e) => { if (e.pointerId === stick.id) dropStick(); else if (drag && e.pointerId === drag.id) drag = null; });
 canvas.addEventListener("pointerup", (e) => {
-  if (!drag) return;
+  if (e.pointerId === stick.id) { dropStick(); return; }
+  if (!drag || e.pointerId !== drag.id) return;
   const moved = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6;
   drag = null;
   if (moved) return;
@@ -785,6 +815,21 @@ canvas.addEventListener("pointerup", (e) => {
   while (o && !o.userData.locus) o = o.parent;
   if (o && o.userData.locus.roomIndex === roomOf()) open(o.userData.locus, true);
 });
+
+const jumpBtn = $("#jump"), openBtn = $("#open");
+jumpBtn.addEventListener("pointerdown", (e) => { jumpBtn.setPointerCapture(e.pointerId); keys[" "] = true; });
+for (const n of ["pointerup", "pointercancel"]) jumpBtn.addEventListener(n, () => delete keys[" "]);
+openBtn.onclick = () => { const t = target(); if (t) open(t, false); };
+// landscape: where the browser allows it, the first tap goes full screen and locks the turn; elsewhere the page asks you to rotate
+if (touch) {
+  document.body.classList.add("touch");
+  addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      await screen.orientation.lock("landscape");
+    } catch (e) {}   // iPhones allow neither
+  });
+}
 
 // screen position -> where that point sits in the flat render (mirrors the shader below)
 function toSource(nx, ny) {
@@ -843,7 +888,7 @@ $("#close-settings").onclick = () => { panel.hidden = true; if (wantLock) lockIn
 // ---- view: panini remap -------------------------------------
 // The scene is drawn flat and wide into a target (with depth), then remapped in one pass that also
 // does the focus zoom and slides the picture to the free half.
-const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
+const rt = new THREE.WebGLRenderTarget(1, 1, { samples: touch ? 2 : 4 });
 const post = new THREE.ShaderMaterial({
   uniforms: { tex: { value: rt.texture }, aspect: { value: 1 }, d: { value: 0.6 }, xe: { value: 1 }, tm: { value: 1 },
               zoom: { value: 1 }, shift: { value: new THREE.Vector2() }, expo: { value: 1 } },
@@ -867,10 +912,26 @@ const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post);
 quad.frustumCulled = false;
 postScene.add(quad);
 
+// automatic graphics: while frames are slow, give up one thing at a time (never saved; touching a setting starts again)
+const STEPS = [{ scale: 0.85 }, { scale: 0.7, shadows: 1 }, { clouds: 1, grass: 1 }, { scale: 0.6, rays: false }, { clouds: 0, grass: 0 }, { scale: 0.5, shadows: 0 }];
+let tier = 0, q = { ...cfg };
+function quality() {
+  q = { ...cfg };
+  for (const step of STEPS.slice(0, tier)) for (const [k, v] of Object.entries(step)) q[k] = typeof v === "boolean" ? q[k] && v : Math.min(q[k], v);
+}
+let slowT = 0, slowN = 0, settle = 5000;
+function watchSpeed(ms) {
+  if (!q.auto || document.hidden || ms > 1500) return;   // a stall or a background tab says nothing about speed
+  if (settle > 0) { settle -= ms; return; }
+  slowT += ms; slowN++;
+  if (slowT < 3000) return;
+  if (slowT / slowN > 28 && tier < STEPS.length) { tier++; applySettings(); }   // under about 36 frames a second
+  slowT = slowN = 0;
+}
 function resize() {
   const dpr = renderer.getPixelRatio(), asp = innerWidth / innerHeight, d = cfg.panini, u = post.uniforms;
   renderer.setSize(innerWidth, innerHeight, false);
-  rt.setSize(Math.max(2, Math.floor(innerWidth * dpr * cfg.scale)), Math.max(2, Math.floor(innerHeight * dpr * cfg.scale)));
+  rt.setSize(Math.max(2, Math.floor(innerWidth * dpr * q.scale)), Math.max(2, Math.floor(innerHeight * dpr * q.scale)));
   // xe: the field of view at the centre of the screen. tm: how wide the flat render must be to cover the edges
   const xe = Math.tan((cfg.fov * Math.PI) / 360), k = xe / (d + 1);
   const tm = Math.tan(Math.atan(k) + Math.asin(Math.min(1, (k * d) / Math.sqrt(1 + k * k))));
@@ -883,24 +944,27 @@ addEventListener("resize", resize);
 
 // ---- settings ------------------------------------------------------------------------
 function applySettings() {
-  sun.castShadow = cfg.shadows > 0;
-  const size = cfg.shadows === 1 ? 2048 : 4096;
+  quality();
+  settle = 1500; slowT = slowN = 0;   // let the change take before judging it
+  sun.castShadow = q.shadows > 0;
+  const size = q.shadows === 1 ? 2048 : 4096;
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
-  rays.visible = cfg.rays;
-  skyMat.uniforms.steps.value = [0, 6, 12][cfg.clouds] ?? 12;
-  U_CLOUD.cloudSteps.value = [0, 3, 5][cfg.clouds] ?? 5;   // samples for cloud shadows (0 = no clouds, no cloud shadows)
-  grass.visible = cfg.grass > 0;
-  grassRings.forEach((r) => { r.geo.instanceCount = r.n[Math.max(cfg.grass - 1, 0)] ?? r.n[1]; });
-  motes.visible = cfg.grass > 0;
-  moteGeo.setDrawRange(0, [0, 250, 600][cfg.grass] ?? 600);
+  rays.visible = q.rays;
+  skyMat.uniforms.steps.value = [0, 6, 12][q.clouds] ?? 12;
+  U_CLOUD.cloudSteps.value = [0, 3, 5][q.clouds] ?? 5;   // samples for cloud shadows (0 = no clouds, no cloud shadows)
+  grass.visible = q.grass > 0;
+  grassRings.forEach((r) => { r.geo.instanceCount = r.n[Math.max(q.grass - 1, 0)] ?? r.n[1]; });
+  motes.visible = q.grass > 0;
+  moteGeo.setDrawRange(0, [0, 250, 600][q.grass] ?? 600);
   post.uniforms.expo.value = cfg.bright;
   resize();
 }
 const OPTS = [   // key, label, then min / max / step for a slider, a list for a menu, or nothing for a switch
-  ["sens", "mouse sensitivity", 0.2, 3, 0.05],
+  ["auto", "lower graphics when slow"],
+  ["sens", "look sensitivity", 0.2, 3, 0.05],
   ["fov", "field of view", 70, 110, 1],
   ["panini", "panini strength", 0, 1, 0.05],
   ["bright", "brightness", 0.7, 1.5, 0.05],
@@ -924,6 +988,7 @@ OPTS.forEach(([key, label, a, b, step]) => {
   input.oninput = input.onchange = () => {
     read();
     try { localStorage.setItem("palace-settings", JSON.stringify(cfg)); } catch (e) {}
+    tier = 0;
     applySettings();
   };
   read();
@@ -956,8 +1021,8 @@ function setTime(sec) {
   hemi.color.copy(DAY_SKY).lerp(NIGHT_SKY, night);
   hemi.groundColor.copy(DAY_GND).lerp(NIGHT_GND, night);
   glowMats.forEach((m) => { m.emissiveIntensity = GLOW * (1 - 0.92 * night); });
-  coverMats.forEach((m) => { m.emissiveIntensity = 0.35 * night; });
-  U_RAYK.value = (isMoon ? 0.12 : 0.5) * up;
+  U_RAYK.value = (isMoon ? 0.3 : 0.5) * up;
+  U_RAYCOL.value.copy(isMoon ? MOON_RAY : SUN_RAY);
   scene.background.setRGB(1, 1, 1).lerp(new THREE.Color(0.008, 0.012, 0.04), night);
   document.body.classList.toggle("night", night > 0.5);
   fitShadow();
@@ -968,11 +1033,12 @@ function setTime(sec) {
 let last = 0, shown = "", focus = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
+  if (last) watchSpeed(now - last);
   last = now;
   const reading = card.classList.contains("on");
-  const f = (keys.w || keys.ArrowUp ? 1 : 0) - (keys.s || keys.ArrowDown ? 1 : 0);
+  const f = (keys.w || keys.ArrowUp ? 1 : 0) - (keys.s || keys.ArrowDown ? 1 : 0) - stick.dy;
   const arrows = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);   // arcade layer, alongside wasd + mouse
-  const s = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + (keys["."] ? 1 : 0) - (keys[","] ? 1 : 0) + (keys.Alt ? arrows : 0);
+  const s = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + (keys["."] ? 1 : 0) - (keys[","] ? 1 : 0) + (keys.Alt ? arrows : 0) + stick.dx;
   const turn = keys.Alt ? 0 : -arrows;
   const tilt = (keys.PageUp ? 1 : 0) - (keys.PageDown ? 1 : 0);
   if (f || s || turn || tilt) tw = null;
@@ -995,12 +1061,13 @@ renderer.setAnimationLoop((now) => {
     let wx = -Math.sin(p.yaw) * f + Math.cos(p.yaw) * s, wz = -Math.cos(p.yaw) * f - Math.sin(p.yaw) * s;
     const wl = Math.hypot(wx, wz) || 1;
     wx /= wl; wz /= wl;
+    const gait = stick.id === null ? 1 : Math.min(1, Math.hypot(f, s));   // a half-pushed stick walks slower
     const onGround = grounded && p.vy <= 0;
     if (onGround) {   // ground friction
       const sp = Math.hypot(p.vx, p.vz);
       if (sp) { const k = Math.max(sp - Math.max(sp, 1.5) * FRICTION * dt, 0) / sp; p.vx *= k; p.vz *= k; }
     }
-    const add = Math.min(Math.max((onGround ? SPEED : AIRCAP) - (p.vx * wx + p.vz * wz), 0), ACCEL * SPEED * dt);
+    const add = Math.min(Math.max((onGround ? SPEED * gait : AIRCAP) - (p.vx * wx + p.vz * wz), 0), ACCEL * SPEED * dt);
     p.vx += wx * add; p.vz += wz * add;
   }
   // move in small sub-steps: slide along whatever you touch (losing only the speed that went into it), step up and down, bump your head
@@ -1059,10 +1126,11 @@ renderer.setAnimationLoop((now) => {
   land.position.set(p.x, OCEAN_Y, p.z);
 
   const t = target();
-  const msg = reading ? "" : t ? `e · ${t.title}` : locked() ? "" : "click to focus";
+  const msg = reading ? "" : t ? (touch ? t.title : `e · ${t.title}`) : locked() || touch ? "" : "click to focus";
+  if (openBtn.hidden === Boolean(t && !reading)) openBtn.hidden = !(t && !reading);
   if (msg !== shown) { shown = msg; $("#hint").textContent = msg; }
   updateCompass();
-  if (cfg.grass > 0) updateTrail(dt, wasG && !tw);
+  if (q.grass > 0) updateTrail(dt, wasG && !tw);
   renderer.setRenderTarget(rt);
   renderer.render(scene, camera);
   renderer.setRenderTarget(null);
