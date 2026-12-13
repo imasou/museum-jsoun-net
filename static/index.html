@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>memory palace</title>
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="palace.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="palace.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cross"></div>
+<div id="compass" aria-hidden="true"><div id="compass-track"></div><span id="compass-deg"></span></div>
+<header>
+  <a href="https://ima.jsoun.net/">← ima.jsoun.net</a>
+  <div><span>hold tab · controls</span><button id="unstuck" type="button">unstuck</button><button id="open-settings" type="button">settings</button></div>
+</header>
+<div id="keys" hidden>
+  <p><b>click</b> look around (esc to release)</p>
+  <p><b>w a s d</b> or <b>arrows</b> walk / turn</p>
+  <p><b>, .</b> or <b>alt + ← →</b> strafe</p>
+  <p><b>pgup pgdn</b> look · <b>end</b> centre</p>
+  <p><b>space</b> jump · <b>e</b> open · <b>x</b> close</p>
+  <p><b>n p</b> next / previous · <b>c</b> free cursor</p>
+  <p><b>u</b> unstuck (again to go further back)</p>
+</div>
+<aside id="card">
+  <p id="c-meta"></p>
+  <h1 id="c-title"></h1>
+  <p id="c-image"></p>
+  <p id="c-recall"></p>
+  <div class="nav">
+    <button id="prev" type="button">← prev</button>
+    <button id="next" type="button">next →</button>
+    <button id="close" type="button">close</button>
+  </div>
+</aside>
+<section id="settings" hidden>
+  <h2>settings</h2>
+  <div id="opts"></div>
+  <button id="close-settings" type="button">close</button>
+</section>
+<div id="hint"></div>
+<div id="fade"></div>
+<noscript><p style="position:fixed;top:40%;width:100%;text-align:center">this page needs javascript and webgl.</p></noscript>
+</body>
+</html>

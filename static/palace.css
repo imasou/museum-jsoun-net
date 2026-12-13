@@ -1,0 +1,86 @@
+@font-face { font-family: "IM Fell English"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/im-fell-english-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IM Fell English"; font-weight: 400; font-style: italic; font-display: swap; src: url("fonts/im-fell-english-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+
+:root {
+  color-scheme: light;
+  --bg: #f4f2ed; --fg: #1d1d1b; --muted: #6d6c67; --rule: #d9d6ce;
+  --glass: rgba(244, 242, 237, 0.74);
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --display: "IM Fell English", Garamond, "Palatino Linotype", Georgia, serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 0.9rem/1.7 var(--mono); overflow: hidden; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+#cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--fg); opacity: 0.5; display: none; pointer-events: none; }
+body.locked #cross { display: block; }
+body.reading #cross, body.reading #hint, body.reading #compass { display: none; }
+
+/* compass: headings along the top, the current one under the centre line */
+#compass { position: fixed; left: 50%; top: 0.7rem; width: min(20rem, 34vw); height: 2.6rem; transform: translateX(-50%); z-index: 2; pointer-events: none; color: var(--muted);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+#compass-track { position: absolute; left: 0; top: 0; height: 100%; width: 0; will-change: transform; }
+#compass-track i { position: absolute; bottom: 0.55rem; width: 1px; height: 0.3rem; background: currentColor; opacity: 0.55; }
+#compass-track i.major { height: 0.5rem; opacity: 0.9; }
+#compass-track b { position: absolute; top: 0; transform: translateX(-50%); font: 400 0.65rem/1 var(--mono); }
+#compass-track b.cardinal { font-weight: 700; color: var(--fg); font-size: 0.8rem; }
+#compass::after { content: ""; position: absolute; left: 50%; bottom: 0.45rem; width: 1px; height: 0.9rem; background: var(--fg); opacity: 0.7; }
+#compass-deg { position: absolute; left: 0; right: 0; bottom: -0.1rem; text-align: center; font: 400 0.62rem/1 var(--mono); }
+@media (max-width: 64rem) { #compass { top: 2.6rem; width: min(22rem, 70vw); } }   /* narrow screens: below the header, so they never overlap */
+
+/* small ui: jetbrains mono. big titles: im fell */
+a, button {
+  background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
+  font: 400 0.8rem/1.4 var(--mono); color: var(--muted); text-decoration: none;
+}
+a:hover, button:hover, a:focus-visible, button:focus-visible { color: var(--fg); }
+header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 1rem 1.5rem; pointer-events: none;
+}
+header > * { pointer-events: auto; }
+header span { margin-right: 1.5rem; color: var(--muted); font-size: 0.75rem; }
+header button + button { margin-left: 1.5rem; }
+
+#keys, #settings, #card { background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--rule); }
+#keys[hidden], #settings[hidden] { display: none; }
+#keys { position: fixed; top: 3.4rem; right: 1.5rem; z-index: 6; padding: 0.8rem 1.1rem; font-size: 0.8rem; line-height: 1.6; }
+#keys p { margin: 0; }
+#keys b { font-weight: 700; }
+
+#card {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 50vw; z-index: 2;
+  padding: 5rem 3rem 3rem; display: flex; flex-direction: column; justify-content: center;
+  border-width: 0 0 0 1px;
+  transform: translateX(100%); visibility: hidden;
+  transition: transform 0.35s ease, visibility 0s 0.35s;
+}
+#card.on { transform: none; visibility: visible; transition: transform 0.35s ease, visibility 0s; }
+#c-meta { margin: 0; color: var(--muted); font-size: 0.75rem; }
+#c-title { margin: 0.2rem 0 1.2rem; font: 400 2.8rem/1.1 var(--display); }
+#c-image { margin: 0 0 1.2rem; color: var(--muted); font: italic 1.4rem/1.5 var(--display); }
+#c-recall { margin: 0 0 2rem; font-size: 0.95rem; }
+.nav { display: flex; gap: 1.5rem; }
+@media (max-width: 48rem) {
+  #card { width: 100%; top: auto; height: 58vh; padding: 1.5rem; border-width: 1px 0 0; transform: translateY(100%); }
+  #c-title { font-size: 2rem; }
+}
+
+#settings { position: fixed; top: 50%; left: 50%; z-index: 7; transform: translate(-50%, -50%); width: min(26rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.5rem; }
+#settings h2 { margin: 0 0 1rem; font: 400 1.8rem/1.2 var(--display); }
+#opts label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.1rem 1rem; margin-bottom: 0.8rem; font-size: 0.8rem; }
+#opts input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--fg); }
+#opts input[type="checkbox"] { accent-color: var(--fg); }
+#opts select { font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--rule); }
+#opts output { color: var(--muted); }
+
+#hint { position: fixed; left: 0; right: 0; top: calc(50% + 1.5rem); z-index: 1; text-align: center; color: var(--muted); font-size: 0.8rem; pointer-events: none; }
+#fade { position: fixed; inset: 0; z-index: 8; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity 0.22s; }
+#fade.on { opacity: 1; }
+
+/* after dark the writing that sits straight on the view turns pale (the panels keep their own light glass) */
+body.night header, body.night #compass, body.night #hint, body.night #cross { --fg: #ebe9e4; --muted: #b4b3ae; }
+body.night #compass, body.night #hint, body.night header { color: var(--muted); }
+body.night header a, body.night header button, body.night header span { color: var(--muted); }
+body.night header a:hover, body.night header button:hover { color: var(--fg); }
