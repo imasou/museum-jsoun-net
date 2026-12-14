@@ -2,7 +2,8 @@
 """Copy static/ to public/, the folder that gets deployed.
 
     python3 build.py                 build
-    python3 build.py --serve [port]  build, then serve http://localhost:8001 (reload the page to pick up edits)
+    python3 build.py --serve [port]  build, then serve http://localhost:8001 (reload the
+    page to pick up edits)
 """
 import functools
 import http.server
@@ -15,13 +16,17 @@ SRC, OUT = ROOT / "static", ROOT / "public"
 
 
 def build():
-    shutil.rmtree(OUT, ignore_errors=True)   # public/ is generated: never edit it
+    # public/ is generated: never edit it
+    shutil.rmtree(OUT, ignore_errors=True)
     shutil.copytree(SRC, OUT)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
-                      ".js": "text/javascript", ".woff2": "font/woff2"}
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript",
+        ".woff2": "font/woff2",
+    }
 
     def do_GET(self):
         if self.path.split("?")[0] in ("/", "/index.html"):
@@ -45,5 +50,5 @@ def serve(port):
 if __name__ == "__main__":
     build()
     if "--serve" in sys.argv:
-        rest = sys.argv[sys.argv.index("--serve") + 1:]
+        rest = sys.argv[sys.argv.index("--serve") + 1 :]
         serve(int(rest[0]) if rest else 8001)

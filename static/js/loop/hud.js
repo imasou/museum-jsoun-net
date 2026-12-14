@@ -1,0 +1,24 @@
+// The hint line and the open button for whatever you are facing.
+import { IS_TOUCH, select } from "../core/config.js";
+import { locked } from "../player/mouse.js";
+import { openBtn } from "../player/touch.js";
+import { target } from "../ui/aim.js";
+
+let shown = "";
+
+function hintFor(item, reading) {
+  if (reading) return "";
+  if (item) return IS_TOUCH ? item.title : `e · ${item.title}`;
+  return locked() || IS_TOUCH ? "" : "click to focus";
+}
+
+export function updateHint(reading) {
+  const item = target();
+  const message = hintFor(item, reading);
+  const openable = Boolean(item && !reading);
+  if (openBtn.hidden === openable) openBtn.hidden = !openable;
+  if (message !== shown) {
+    shown = message;
+    select("#hint").textContent = message;
+  }
+}

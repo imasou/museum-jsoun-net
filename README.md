@@ -23,19 +23,44 @@ python3 build.py --serve       # builds into public/ and serves http://localhost
 
 No packages to install. Reload the page to pick up edits in `static/`.
 
-## Project layout
+## How it is organised
 
 ```
-static/            the site
-  index.html       page and HUD
-  palace.js        the world, controls and day/night cycle
-  palace.css       HUD styling
-  data.js          your rooms and items
-  fonts/, vendor/  bundled fonts and Three.js, with their licences
-  _headers         response headers for Cloudflare Pages and Netlify
-build.py           copies static/ to public/ and serves it
-public/            generated output (git-ignored)
+static/
+  index.html      page and HUD
+  palace.css      HUD styling
+  data.js         your rooms and items
+  js/main.js      loads everything, runs the frame loop
+  js/core/        constants, shared state, renderer
+  js/world/       light, sky, clouds, halls, items, course, day and night
+  js/grass/       mask, blades, shader, trail, motes
+  js/player/      physics, keyboard, mouse, touch
+  js/loop/        the per-frame steps: input, movement, camera, scenery, hints
+  js/ui/          card, compass, settings
+  js/view/        wide-angle pass, graphics scaling
+  fonts/, vendor/ bundled fonts and Three.js, with their licences
+  _headers        response headers for the host
+build.py          copies static/ to public/ and serves it
+public/           generated output (git-ignored)
 ```
+
+## Maintaining
+
+- Rooms and items are edited in `static/data.js`; no code changes are needed.
+- Each file in `static/js/` has one job and imports what it uses. Avoid import cycles between code that runs on load.
+- A value that one file changes and another reads goes in `static/js/core/state.js`.
+- `static/vendor/` is third-party code: replace it whole, never edit it.
+
+Before committing, install the tools once with `pip install -r requirements-dev.txt` (Node is needed for `npx`), then run:
+
+```sh
+black .
+ruff check .
+npx --yes eslint@9.17.0 .
+npx --yes prettier@3.3.3 --write "static/**/*.{js,css,html}"
+```
+
+Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted by Prettier. Keep functions under 60 lines and leave no linter warnings. CI runs the same checks on every push.
 
 ## Adding to the palace
 
