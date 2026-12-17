@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Copy static/ to public/, the folder that gets deployed.
 
-    python3 build.py                 build
-    python3 build.py --serve [port]  build, then serve http://localhost:8001 (reload the
-    page to pick up edits)
+python3 build.py                 build
+python3 build.py --serve [port]  build, then serve http://localhost:8001 (reload the
+page to pick up edits)
 """
+
 import functools
 import http.server
 import pathlib

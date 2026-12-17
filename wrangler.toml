@@ -1,4 +1,4 @@
-name = "palace"
+name = "museum-jsoun-net"
 main = "server/worker.js"
 compatibility_date = "2026-12-01"
 

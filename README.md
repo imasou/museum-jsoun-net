@@ -159,7 +159,7 @@ This site is **one Cloudflare Worker**: the files in `public/` are served as sta
 
 - A free Cloudflare account (https://dash.cloudflare.com/sign-up). Durable Objects with SQLite storage are available on the free plan.
 - Node.js (for `npx wrangler`) and Python 3.12.
-- A domain on Cloudflare if you want `museum.example.com`; without one you get a free `palace.<your-subdomain>.workers.dev` address.
+- A domain on Cloudflare if you want `museum.example.com`; without one you get a free `museum-jsoun-net.<your-subdomain>.workers.dev` address.
 
 ### A. Deploy from your computer (quickest)
 
@@ -167,7 +167,7 @@ This site is **one Cloudflare Worker**: the files in `public/` are served as sta
 2. Build the site into `public/`: `python3 build.py`.
 3. Set the edit key, the password for editing the palace and setting the time (you are asked to type it; it is stored encrypted at Cloudflare and never put in the repo): `npx wrangler secret put EDIT_KEY`.
    If Wrangler says the Worker does not exist yet, run step 4 first, then this, then step 4 again.
-4. Publish: `npx wrangler deploy`. It prints the address, for example `https://palace.<you>.workers.dev`. The first deploy also creates the Durable Object (the `[[migrations]]` block in `wrangler.toml`).
+4. Publish: `npx wrangler deploy`. It prints the address, for example `https://museum-jsoun-net.<you>.workers.dev`. The first deploy also creates the Durable Object (the `[[migrations]]` block in `wrangler.toml`).
 5. Open the address, pick a username, and try `/key <your key>` then `t` to chat.
 
 To publish again after any change, run `python3 build.py && npx wrangler deploy`. The saved palace content is kept between deploys.
@@ -179,6 +179,8 @@ To publish again after any change, run `python3 build.py && npx wrangler deploy`
 3. Set **Build command** to `python3 build.py` and **Deploy command** to `npx wrangler deploy`. Leave the root directory as `/`.
 4. Under **Settings → Variables and Secrets** add a **Secret** named `EDIT_KEY` with your password.
 5. Save and deploy. Every push to the main branch rebuilds and publishes.
+
+If the build log says `Failed to build ... when getting requirements to build wheel`, the repository root has a `pyproject.toml` without a `[project]` table, which makes the builder try to install the folder as a Python package. This repository has none (tool settings live in `ruff.toml`); keep it that way.
 
 ### Your own domain
 
