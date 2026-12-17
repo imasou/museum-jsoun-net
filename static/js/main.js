@@ -107,3 +107,22 @@ function frame(now) {
 }
 
 renderer.setAnimationLoop(frame);
+
+// A hidden tab gets no animation frames, so the player would freeze for
+// everyone else and a hit would wait until they came back. While hidden, a
+// timer (browsers allow about one a second) runs the same movement in steps
+// and keeps sending the position. Nothing is drawn.
+let hiddenAt = 0;
+setInterval(() => {
+  if (!document.hidden) return void (hiddenAt = 0);
+  const now = performance.now();
+  let left = Math.min(2, (now - (hiddenAt || now)) / 1000);
+  hiddenAt = now;
+  let seq = 0;
+  while (left > 1e-3) {
+    const dt = Math.min(0.05, left);
+    seq = predict(readInput(), dt);
+    left -= dt;
+  }
+  if (seq) sendState(now + 51, seq);
+}, 250);

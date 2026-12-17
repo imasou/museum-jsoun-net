@@ -72,7 +72,7 @@ function resolveTarget(peer) {
 
 export function addPeer(
   scene,
-  { id, name, x, y, z, yaw, pitch, zoom, grounded },
+  { id, name, x, y, z, yaw, pitch, zoom, grounded, ping },
 ) {
   let peer = peers.get(id);
   if (!peer) {
@@ -98,6 +98,7 @@ export function addPeer(
     peers.set(id, peer);
   }
   peer.grounded = grounded !== false;
+  peer.ping = Number.isFinite(ping) ? ping : null;
   if (peer.name !== name) {
     peer.figure.remove(peer.label);
     peer.label = label(name);

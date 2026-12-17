@@ -155,8 +155,8 @@ export class Palace {
   }
 
   // what other players are allowed to know about someone
-  visible({ id, name, x, y, z, yaw, pitch, zoom, grounded }) {
-    return { id, name, x, y, z, yaw, pitch, zoom, grounded };
+  visible({ id, name, x, y, z, yaw, pitch, zoom, grounded, ping }) {
+    return { id, name, x, y, z, yaw, pitch, zoom, grounded, ping };
   }
 
   drop(socket) {
@@ -200,6 +200,14 @@ export class Palace {
     if (!player.named || now - player.sent < 50) return; // at most 20 a second
     player.sent = now;
     this.send({ type: "move", ...this.visible(player) }, socket);
+  }
+
+  // answers a ping at once; the client times the round trip and reports the
+  // last one it measured, which is shown to everyone in the tab list
+  ping(socket, player, message) {
+    const ms = Number(message.ms);
+    player.ping = finite(ms) && ms >= 0 && ms < 10000 ? Math.round(ms) : null;
+    socket.send(JSON.stringify({ type: "pong", t: number(message.t, 0) }));
   }
 
   async setTime(player, message) {
@@ -249,6 +257,7 @@ export class Palace {
       e2e_key: () => this.relayKey(socket, player, message),
       e2e_chat: () => this.relayChat(socket, player, message),
       hit: () => this.hit(socket, player),
+      ping: () => this.ping(socket, player, message),
       edit: () => this.save(socket, message),
       room: () => this.save(socket, message),
     };

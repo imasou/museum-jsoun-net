@@ -7,7 +7,7 @@ import { applySettings } from "../view/quality.js";
 const OPTS = [
   // key, label, then min / max / step for a slider, a list for a menu, or nothing for a switch
   ["auto", "lower graphics when slow"],
-  ["sens", "look sensitivity", 0.2, 3, 0.05],
+  ["sens", "look sensitivity", 0.02, 3, 0.01],
   ["fov", "field of view", 70, 110, 1],
   ["panini", "panini strength", 0, 1, 0.05],
   ["bright", "brightness", 0.7, 1.5, 0.05],

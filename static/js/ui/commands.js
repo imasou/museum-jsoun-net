@@ -214,9 +214,13 @@ addEventListener("palace:e2e_chat", (e) => {
   record(peerName(from), message);
   say(`${peerName(from)}: ${message}`, "chat");
 });
-addEventListener("keyup", (e) => {
-  if (e.key !== "/" && e.key !== "t") return;
+// Opens on keydown and swallows the key: on keyup the browser has already
+// seen "/" (Firefox quick find) or "'" and may have grabbed the next keys.
+addEventListener("keydown", (e) => {
+  if (e.key !== "/" && e.key !== "t" && e.key !== "'") return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.target.closest?.("input, textarea, select")) return;
+  e.preventDefault();
   showScrollback();
   box.classList.add("show", "typing");
   input.value = e.key === "/" ? "/" : ""; // "/" starts a command, t starts chat

@@ -1,4 +1,4 @@
-const browser = ["fetch", "confirm", "Event", "dispatchEvent", "URLSearchParams", "WebSocket", "sessionStorage", "setInterval", "WebSocketPair", "Response", "structuredClone", "window", "document", "innerWidth", "innerHeight", "devicePixelRatio", "addEventListener", "localStorage",
+const browser = ["fetch", "confirm", "Event", "dispatchEvent", "URLSearchParams", "WebSocket", "sessionStorage", "setInterval", "clearInterval", "WebSocketPair", "Response", "structuredClone", "window", "document", "innerWidth", "innerHeight", "devicePixelRatio", "addEventListener", "localStorage",
   "matchMedia", "setTimeout", "clearTimeout", "performance", "screen", "console", "location", "history", "requestAnimationFrame",
   "cancelAnimationFrame", "IntersectionObserver", "ResizeObserver", "getComputedStyle", "scrollY", "scrollTo", "Option", "navigator",
   "URL", "CSS", "removeEventListener", "scrollBy", "CustomEvent", "crypto", "TextEncoder", "TextDecoder"];

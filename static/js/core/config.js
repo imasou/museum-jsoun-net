@@ -75,7 +75,7 @@ export const glowMats = []; // materials whose own glow has to dim at night
 
 // settings (saved in this browser)
 export const settings = {
-  sens: 0.2,
+  sens: 0.1,
   fov: 90,
   panini: 0.2,
   bright: 1,

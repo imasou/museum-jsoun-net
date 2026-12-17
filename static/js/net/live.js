@@ -86,6 +86,8 @@ const note = (message) =>
   );
 
 function receive(message) {
+  if (message.type === "pong")
+    return void (myPing = Math.round(performance.now() - message.t));
   if (message.type === "push") return applyPush(message);
   if (message.type === "e2e_key" || message.type === "e2e_chat") {
     handleE2EMessage(message);
@@ -171,6 +173,14 @@ function connect(name) {
   });
 }
 
+let myPing = null;
+export const pingMs = () => myPing;
+
+// time a round trip every two seconds; the answer arrives as "pong"
+function measurePing() {
+  send({ type: "ping", t: performance.now(), ms: myPing });
+}
+
 function tick() {
   const { x, y, z, yaw, pitch } = player;
   const live = send({ type: "move", x, y, z, yaw, pitch, zoom: state.zoom });
@@ -192,6 +202,7 @@ function start() {
     form.hidden = true;
     connect(name);
     setInterval(tick, 20); // 50Hz
+    setInterval(measurePing, 2000);
   };
   if (name) return join();
   form.hidden = false;

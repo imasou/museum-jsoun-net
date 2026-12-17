@@ -537,9 +537,12 @@ body.touch #open-editor {
   margin-top: 0.35rem;
   padding: 0.4rem 0.6rem;
   font: 0.8rem var(--mono);
-  color: var(--fg);
-  background: transparent;
-  border: 1px solid var(--rule);
+  color: #f4f4f2;
+  caret-color: #f4f4f2;
+  background: rgb(20 20 20 / 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgb(255 255 255 / 0.25);
   border-radius: 0.5rem;
   outline: none;
 }
@@ -603,6 +606,15 @@ body.writing {
 }
 #tablist[hidden] {
   display: none;
+}
+#tablist div {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+}
+#tablist .ping {
+  opacity: 0.6;
+  font-family: var(--mono);
 }
 #tablist b {
   margin-bottom: 0.3rem;
