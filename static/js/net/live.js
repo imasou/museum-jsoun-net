@@ -2,7 +2,7 @@
 import { scene } from "../core/renderer.js";
 import { player } from "../player/physics.js";
 import { select } from "../core/config.js";
-import { addPeer, peerCount, removePeer } from "./peers.js";
+import { addPeer, peerCount, peerIds, removePeer } from "./peers.js";
 import { state } from "../core/state.js";
 import { handleE2EMessage, setMyId } from "./e2e.js";
 import { reconcile } from "./prediction.js";
@@ -85,21 +85,37 @@ const note = (message) =>
     new CustomEvent("palace:chat", { detail: { name: "system", message } }),
   );
 
-function receive(message) {
-  if (message.type === "pong")
-    return void (myPing = Math.round(performance.now() - message.t));
-  if (message.type === "push") return applyPush(message);
-  if (message.type === "e2e_key" || message.type === "e2e_chat") {
+let myId = null;
+
+// who was hit, or that our own hit landed: the screen effects listen for it
+function announce(message) {
+  dispatchEvent(
+    new CustomEvent(`palace:${message.type}`, { detail: message.id }),
+  );
+}
+
+export const getMyId = () => myId;
+
+// messages that only set a value or tell the screen something
+function simple(message) {
+  if (message.type === "hurt") announce(message);
+  else if (message.type === "pong")
+    myPing = Math.round(performance.now() - message.t);
+  else if (message.type === "push") applyPush(message);
+  else if (message.type === "e2e_key" || message.type === "e2e_chat")
     handleE2EMessage(message);
-    return;
-  }
-  if (message.type === "reconciled") {
-    // server authoritative state with sequence number
-    reconcile(message, message.seq);
-    return;
-  }
+  else if (message.type === "reconciled") reconcile(message, message.seq);
+  else return false;
+  return true;
+}
+
+function receive(message) {
+  if (simple(message)) return;
   if (message.type === "welcome") {
-    if (message.you && message.you.id) setMyId(message.you.id);
+    if (message.you && message.you.id) {
+      myId = message.you.id;
+      setMyId(message.you.id);
+    }
     steerClock(message.now - Date.now()); // includes any time command
     connected = true;
     note(`${myName()} joined`); // so you see your own arrival too
@@ -109,6 +125,8 @@ function receive(message) {
         player[k] = message.you[k];
     }
     if (message.others) {
+      const here = new Set(message.others.map((p) => p.id));
+      for (const id of peerIds()) if (!here.has(id)) removePeer(scene, id);
       for (const p of message.others) {
         if (p.publicKey) {
           handleE2EMessage({ type: "e2e_key", from: p.id, key: p.publicKey });
@@ -141,12 +159,28 @@ function receive(message) {
   // plaintext chat removed; E2E only
   if (message.type === "changed") reload();
   if (message.type === "refused") {
-    dispatchEvent(new Event("palace:refused"));
+    dispatchEvent(
+      new CustomEvent("palace:refused", { detail: { keySet: message.keySet } }),
+    );
     const why = "not saved: check the key or the limits";
     select("#edit-note").textContent = why;
     select("#rooms-note").textContent = why;
   }
 }
+
+// Leaving the page (a link, or back and forward) must close the connection:
+// a page kept for the back button is frozen, not closed, and would stay in
+// the world as a motionless figure. Coming back reconnects.
+let leaving = false;
+addEventListener("pagehide", () => {
+  leaving = true;
+  socket?.close(1000, "leaving");
+});
+addEventListener("pageshow", (e) => {
+  if (!e.persisted || !leaving) return;
+  leaving = false;
+  connect(current);
+});
 
 function connect(name) {
   socket = new WebSocket(
@@ -169,7 +203,7 @@ function connect(name) {
   socket.addEventListener("close", (e) => {
     console.warn("[live] WebSocket closed:", e.code, e.reason);
     connected = false;
-    setTimeout(() => connect(name), 3000);
+    if (!leaving) setTimeout(() => connect(name), 3000);
   });
 }
 
@@ -216,3 +250,14 @@ function start() {
 }
 
 start();
+
+// which build is running: public/version.txt is written by build.py
+fetch("/version.txt", { cache: "no-store" })
+  .then((r) => (r.ok ? r.text() : ""))
+  .then((text) => {
+    const built = text.trim();
+    if (!built) return;
+    console.info(`[palace] build ${built}`);
+    select("#online").title = `build ${built}`;
+  })
+  .catch(() => {});

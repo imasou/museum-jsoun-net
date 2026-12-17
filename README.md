@@ -180,8 +180,6 @@ To publish again after any change, run `python3 build.py && npx wrangler deploy`
 4. Under **Settings → Variables and Secrets** add a **Secret** named `EDIT_KEY` with your password.
 5. Save and deploy. Every push to the main branch rebuilds and publishes.
 
-If the build log says `Failed to build ... when getting requirements to build wheel`, the repository root has a `pyproject.toml` without a `[project]` table, which makes the builder try to install the folder as a Python package. This repository has none (tool settings live in `ruff.toml`); keep it that way.
-
 ### Your own domain
 
 In the dashboard open the Worker, then **Settings → Domains & Routes → Add → Custom domain**, and enter `museum.example.com` (the domain must be on Cloudflare; the DNS record is created for you). WebSockets work on custom domains with no extra setup.
@@ -189,7 +187,6 @@ In the dashboard open the Worker, then **Settings → Domains & Routes → Add �
 ### Checking and fixing
 
 - `npx wrangler tail` shows live logs from the deployed Worker.
-- If edits say "refused", the key typed in `/key` differs from `EDIT_KEY`; change the secret with `npx wrangler secret put EDIT_KEY`.
 - If the page loads but there is no multiplayer (`offline` in the corner), you probably deployed the static files only; deploy with `npx wrangler deploy`, not as a Pages project.
 - Local development uses `.dev.vars` (copy `.dev.vars.example`; it is git-ignored) and `npx wrangler dev`.
 

@@ -23,6 +23,7 @@ export const lockIn = () => {
 };
 canvas.addEventListener("click", (e) => {
   if (e.pointerType === "touch") return;
+  if (e.button !== 0) return; // only the left button picks things up or locks
   if (!locked()) {
     if (settingsOpen()) return;
     canvas.requestPointerLock();

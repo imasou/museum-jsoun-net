@@ -48,6 +48,9 @@ import "./ui/editor.js";
 import "./player/combat.js";
 import "./ui/commands.js";
 import "./ui/tablist.js";
+import "./player/guard.js";
+import "./ui/feedback.js";
+import { moveFeet } from "./player/feet.js";
 
 import { preparePreview } from "./gpu/preview.js";
 
@@ -73,7 +76,7 @@ function draw() {
 // at most 20 updates a second go to the server, whatever the frame rate
 let lastSent = 0;
 function sendState(now, seq) {
-  if (now - lastSent < 50) return;
+  if (now - lastSent < 40) return; // a hidden tab's timer is 50 ms, give or take
   lastSent = now;
   const { x, y, z, yaw, pitch } = player;
   const grounded = state.wasGrounded;
@@ -101,6 +104,7 @@ function frame(now) {
   updateHint(reading);
   updateCompass();
   movePeers(dt);
+  moveFeet();
   growTrails(dt);
   sendState(now, seq);
   draw();
@@ -108,15 +112,16 @@ function frame(now) {
 
 renderer.setAnimationLoop(frame);
 
-// A hidden tab gets no animation frames, so the player would freeze for
-// everyone else and a hit would wait until they came back. While hidden, a
-// timer (browsers allow about one a second) runs the same movement in steps
-// and keeps sending the position. Nothing is drawn.
+// A hidden tab gets no animation frames and the browser slows its timers to
+// about one a second, so the player would freeze and jump for everyone else.
+// A worker's timer is not slowed, and its messages wake this page 20 times a
+// second: while hidden, each one runs the same movement and sends the
+// position. Nothing is drawn.
 let hiddenAt = 0;
-setInterval(() => {
+function hiddenStep() {
   if (!document.hidden) return void (hiddenAt = 0);
   const now = performance.now();
-  let left = Math.min(2, (now - (hiddenAt || now)) / 1000);
+  let left = Math.min(1, (now - (hiddenAt || now)) / 1000);
   hiddenAt = now;
   let seq = 0;
   while (left > 1e-3) {
@@ -124,5 +129,10 @@ setInterval(() => {
     seq = predict(readInput(), dt);
     left -= dt;
   }
-  if (seq) sendState(now + 51, seq);
-}, 250);
+  if (seq) sendState(now, seq);
+}
+const tickerSource = "setInterval(() => postMessage(0), 50)";
+const ticker = new Worker(
+  URL.createObjectURL(new Blob([tickerSource], { type: "text/javascript" })),
+);
+ticker.onmessage = hiddenStep;

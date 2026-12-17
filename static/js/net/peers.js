@@ -42,7 +42,7 @@ function label(name) {
 }
 
 function makeFigure(name) {
-  const figure = new THREE.Mesh(body, skin);
+  const figure = new THREE.Mesh(body, skin.clone()); // own colour: it can flash
   figure.castShadow = true;
   figure.receiveShadow = true;
   // eyeGroup positioned at eye height relative to capsule center, so pitch rotates around eye level
@@ -93,6 +93,7 @@ export function addPeer(
       yaw,
       pitch: pitch ?? 0,
       zoom: zoom ?? 1,
+      shown: { yaw, pitch: pitch ?? 0, zoom: zoom ?? 1 }, // eased copies
       grounded: grounded !== false,
     };
     peers.set(id, peer);
@@ -111,7 +112,6 @@ export function addPeer(
   peer.yaw = yaw;
   peer.pitch = pitch ?? 0;
   peer.zoom = zoom ?? 1;
-  peer.figure.rotation.y = yaw;
   resolveTarget(peer);
 }
 
@@ -134,12 +134,42 @@ export const peerNames = () => [...peers.values()].map((p) => p.name);
 export const peerName = (id) => peers.get(Number(id))?.name ?? "someone";
 export const peerIds = () => [...peers.values()].map((p) => p.id);
 
+// Updates arrive at most 20 a second; the figure turns and squints toward them
+// a little every frame instead of in steps. Yaw takes the short way round.
+function easeLook(peer, k) {
+  const { shown } = peer;
+  const turn = ((peer.yaw - shown.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  shown.yaw += turn * k;
+  shown.pitch += (peer.pitch - shown.pitch) * k;
+  shown.zoom += (peer.zoom - shown.zoom) * k;
+}
+
 function squintEyes() {
   // each peer squints based on THEIR zoom state (sent from their client)
   for (const peer of peers.values()) {
-    const s = peer.zoom > 1 ? Math.max(0.4, 2.0 - peer.zoom) : 1; // less squint (min 0.4)
+    const zoom = peer.shown.zoom;
+    const s = zoom > 1 ? Math.max(0.4, 2.0 - zoom) : 1; // less squint (min 0.4)
     for (const eye of peer.eyes) eye.scale.set(1, s, 1);
   }
+}
+
+const WHITE = new THREE.Color(0xffffff);
+const DEEP_RED = new THREE.Color(0x8a0808);
+const FLASH = 0.5; // seconds
+const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));
+
+// a hit turns the figure deep red, fading back to white
+export function flashPeer(id) {
+  const peer = peers.get(Number(id));
+  if (peer) peer.hurt = FLASH;
+}
+
+function tint(peer, dt) {
+  if (!(peer.hurt > 0)) return;
+  peer.hurt = Math.max(0, peer.hurt - dt);
+  const left = 1 - peer.hurt / FLASH; // 0 at the hit, 1 when over
+  const k = left >= 1 ? 0 : 1 - easeOutExpo(left); // red, easing out
+  peer.figure.material.color.lerpColors(WHITE, DEEP_RED, k);
 }
 
 export function movePeers(dt) {
@@ -147,8 +177,10 @@ export function movePeers(dt) {
   const k = 1 - Math.exp(-20 * dt);
   for (const { figure, to } of peers.values()) figure.position.lerp(to, k);
   for (const peer of peers.values()) {
-    peer.figure.rotation.y = peer.yaw; // body only yaws
-    peer.eyeGroup.rotation.x = peer.pitch; // eyes only pitch (around eye height)
+    tint(peer, dt);
+    easeLook(peer, k);
+    peer.figure.rotation.y = peer.shown.yaw; // body only yaws
+    peer.eyeGroup.rotation.x = peer.shown.pitch; // eyes only pitch
   }
   squintEyes();
 }

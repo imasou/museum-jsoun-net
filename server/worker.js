@@ -27,6 +27,7 @@ class RateLimiter {
 }
 
 const MAX_PER_IP = 3;
+const IDLE_MS = 120000; // silent this long: the page is frozen or gone
 // Bodies are circles of this radius. Overlapping players push each other with
 // a bounce (E) and a gentle spring; a right click is a 1.7-style knockback.
 const BODY = 0.4;
@@ -134,7 +135,13 @@ export class Palace {
     this.ips.set(socket, ip);
     this.ipCounts.set(ip, (this.ipCounts.get(ip) ?? 0) + 1);
     const player = { id: this.nextId++, name: "guest", x: 0, y: 0, z: 62 };
-    Object.assign(player, { yaw: 0, pitch: 0, zoom: 1, sent: 0 });
+    Object.assign(player, {
+      yaw: 0,
+      pitch: 0,
+      zoom: 1,
+      sent: 0,
+      seen: Date.now(),
+    });
     const angle = Math.random() * Math.PI * 2; // spread the spawns out
     const radius = 3 + Math.random() * 2;
     player.x = Math.sin(angle) * radius;
@@ -241,6 +248,8 @@ export class Palace {
   async receive(socket, data) {
     const player = this.players.get(socket);
     if (!player) return; // a message that arrives after the connection closed
+    player.seen = Date.now();
+    this.sweep();
     let message;
     try {
       message = JSON.parse(String(data).slice(0, 8000));
@@ -252,8 +261,7 @@ export class Palace {
       name: () => this.rename(socket, player, message.name),
       move: () => this.move(socket, player, message),
       time: async () =>
-        !(await this.setTime(player, message)) &&
-        socket.send('{"type":"refused"}'),
+        !(await this.setTime(player, message)) && this.refused(socket),
       e2e_key: () => this.relayKey(socket, player, message),
       e2e_chat: () => this.relayChat(socket, player, message),
       hit: () => this.hit(socket, player),
@@ -262,6 +270,23 @@ export class Palace {
       room: () => this.save(socket, message),
     };
     await handlers[message.type]?.();
+  }
+
+  // drops players who have said nothing for a long time (a frozen page that
+  // never closed its connection); checked at most every 5 seconds
+  sweep() {
+    const now = Date.now();
+    if (now - (this.swept ?? 0) < 5000) return;
+    this.swept = now;
+    const gone = [...this.players].filter(([, p]) => now - p.seen > IDLE_MS);
+    for (const [socket] of gone) {
+      try {
+        socket.close(1001, "idle");
+      } catch (e) {
+        // already closed
+      }
+      this.drop(socket);
+    }
   }
 
   // speed from the last two positions, smoothed
@@ -277,6 +302,10 @@ export class Palace {
     const vz = had ? (z - player.z) / dt : 0;
     player.vx = ((player.vx ?? 0) + vx) / 2;
     player.vz = ((player.vz ?? 0) + vz) / 2;
+    // a hit ends the sprint bonus until you have slowed down (let go of
+    // forward) and built up speed again
+    if (Math.hypot(player.vx, player.vz) < SPRINT_SPEED)
+      player.sprintOff = false;
   }
 
   // tell one player to add speed; their own physics does the rest
@@ -383,13 +412,23 @@ export class Palace {
     const dx = best.b.x - a.x;
     const dz = best.b.z - a.z;
     const f = Math.hypot(dx, dz) || 1;
-    const fast = Math.hypot(a.vx ?? 0, a.vz ?? 0) > SPRINT_SPEED;
+    const fast =
+      !a.sprintOff && Math.hypot(a.vx ?? 0, a.vz ?? 0) > SPRINT_SPEED;
+    a.sprintOff = true; // sprint is cancelled by hitting, as in 1.7
     const side = KB_SIDE * (fast ? SPRINT_BONUS : 1);
     this.push(best.other, (dx / f) * side, (dz / f) * side, KB_UP, true);
+    this.send({ type: "hurt", id: best.b.id }); // everyone sees the red flash
   }
 
   allowed(key) {
-    return Boolean(this.env.EDIT_KEY) && key === this.env.EDIT_KEY;
+    const wanted = String(this.env.EDIT_KEY ?? "").trim();
+    return wanted !== "" && typeof key === "string" && key.trim() === wanted;
+  }
+
+  // says why, so a missing secret is not mistaken for a mistyped key
+  refused(socket) {
+    const set = String(this.env.EDIT_KEY ?? "").trim() !== "";
+    socket.send(JSON.stringify({ type: "refused", keySet: set }));
   }
 
   async store(rooms) {
@@ -402,7 +441,7 @@ export class Palace {
       ? change(await this.rooms(), message)
       : null;
     if (rooms) await this.store(rooms);
-    else socket.send(JSON.stringify({ type: "refused" }));
+    else this.refused(socket);
   }
 
   async put(request) {

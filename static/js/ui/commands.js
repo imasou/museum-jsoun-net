@@ -202,8 +202,12 @@ input.addEventListener("keydown", (e) => {
   run(input.value);
   close();
 });
-addEventListener("palace:refused", () =>
-  say("refused: check the key or the limits"),
+addEventListener("palace:refused", (e) =>
+  say(
+    e.detail?.keySet === false
+      ? "refused: the server has no EDIT_KEY (add it as a runtime secret)"
+      : "refused: wrong key, or a limit was reached",
+  ),
 );
 addEventListener("palace:chat", (e) => {
   const { name, message } = e.detail;

@@ -9,6 +9,7 @@ page to pick up edits)
 import functools
 import http.server
 import pathlib
+import datetime
 import shutil
 import sys
 
@@ -20,6 +21,10 @@ def build():
     # public/ is generated: never edit it
     shutil.rmtree(OUT, ignore_errors=True)
     shutil.copytree(SRC, OUT)
+    # says which build a visitor is running (shown in the console and as the
+    # tooltip of the "online" corner text)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    (OUT / "version.txt").write_text(now.strftime("%Y-%m-%d %H:%M UTC") + "\n")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
