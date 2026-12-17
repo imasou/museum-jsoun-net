@@ -45,15 +45,16 @@ function restorePlayer(snap) {
   applyMotion(snap);
 }
 
-// Run one step of movement. The snapshot is the state after the step, which
-// is the position the server is sent with this sequence number.
+// Run one step of movement and remember where it ended.
 export function predict(input, dt) {
   const seq = ++sequence;
-  predictionHistory.set(seq, snapshotPlayer()); // the state before this step
+  movePlayer(input, dt);
+  // the state after the step: it is what main.js sends with this number, so
+  // the server's echo of it matches exactly unless the server really moved us
+  predictionHistory.set(seq, snapshotPlayer());
   if (predictionHistory.size > MAX_HISTORY) {
     predictionHistory.delete(predictionHistory.keys().next().value);
   }
-  movePlayer(input, dt);
   return seq;
 }
 
@@ -63,7 +64,7 @@ export function reconcile(serverState, serverSeq) {
   const predicted = predictionHistory.get(serverSeq);
   for (const seq of predictionHistory.keys())
     if (seq <= serverSeq) predictionHistory.delete(seq);
-  if (!predicted) return restorePlayer(serverState);
+  if (!predicted) return undefined; // an answer to a step we no longer hold
   const error = {
     x: serverState.x - predicted.x,
     y: serverState.y - predicted.y,
