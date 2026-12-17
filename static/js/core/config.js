@@ -42,7 +42,8 @@ export const SPEED = 6.5,
   ACCEL = 10,
   FRICTION = 8,
   AIR_CAP = 0.9,
-  FOCUS_ZOOM = 0.8; // movement is Source/gmod-style
+  FOCUS_ZOOM = 0.8,
+  ZOOM_STEP = 1.0; // the z key zooms the view in and out (binoculars)
 export const BACKGROUND = 0xffffff;
 export const PALETTE = [
   0xc8ff00, 0xff2e88, 0x00d9ff, 0xff6a00, 0x7a3cff, 0xffd500, 0xff3b30,
@@ -74,9 +75,9 @@ export const glowMats = []; // materials whose own glow has to dim at night
 
 // settings (saved in this browser)
 export const settings = {
-  sens: 1,
+  sens: 0.2,
   fov: 90,
-  panini: 0.6,
+  panini: 0.2,
   bright: 1,
   scale: 1,
   shadows: 2,

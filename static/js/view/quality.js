@@ -54,9 +54,11 @@ function resize() {
     d = settings.panini,
     u = post.uniforms;
   renderer.setSize(innerWidth, innerHeight, false);
+  // increase render scale when zoomed to maintain clarity
+  const zoomScale = state.zoom > 1 ? state.zoom : 1;
   renderTarget.setSize(
-    Math.max(2, Math.floor(innerWidth * dpr * drawn.scale)),
-    Math.max(2, Math.floor(innerHeight * dpr * drawn.scale)),
+    Math.max(2, Math.floor(innerWidth * dpr * drawn.scale * zoomScale)),
+    Math.max(2, Math.floor(innerHeight * dpr * drawn.scale * zoomScale)),
   );
   // xe: the field of view at the centre of the screen. tm: how wide the flat render must be to cover the edges
   const xe = Math.tan((settings.fov * Math.PI) / 360),
@@ -76,7 +78,7 @@ addEventListener("resize", resize);
 
 export function applySettings() {
   quality();
-  resetWatch(1500); // let the change take before judging it
+  resetWatch(1500);
   sun.castShadow = drawn.shadows > 0;
   const size = drawn.shadows === 1 ? 2048 : 4096;
   if (sun.shadow.mapSize.x !== size) {
@@ -88,7 +90,7 @@ export function applySettings() {
   }
   rays.visible = drawn.rays;
   skyMat.uniforms.steps.value = [0, 6, 12][drawn.clouds] ?? 12;
-  U_CLOUD.cloudSteps.value = [0, 3, 5][drawn.clouds] ?? 5; // samples for cloud shadows (0 = no clouds, no cloud shadows)
+  U_CLOUD.cloudSteps.value = [0, 3, 5][drawn.clouds] ?? 5;
   grass.visible = drawn.grass > 0;
   grassRings.forEach((r) => {
     r.geo.instanceCount = r.n[Math.max(drawn.grass - 1, 0)] ?? r.n[1];
@@ -96,5 +98,9 @@ export function applySettings() {
   motes.visible = drawn.grass > 0;
   moteGeo.setDrawRange(0, [0, 250, 600][drawn.grass] ?? 600);
   post.uniforms.expo.value = settings.bright;
+  resize();
+}
+
+export function updateRenderTargetForZoom() {
   resize();
 }

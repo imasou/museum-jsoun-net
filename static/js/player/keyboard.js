@@ -1,10 +1,9 @@
 // Keyboard controls and unstuck.
-import { state } from "../core/state.js";
+import { state, setZoom } from "../core/state.js";
 import { lockIn, locked, unlock } from "./mouse.js";
 import { card, settingsOpen } from "../ui/elements.js";
 import { MAX_PITCH, START, select, settings } from "../core/config.js";
-import { target } from "../ui/aim.js";
-import { close, nav, open } from "../ui/card.js";
+import { close, nav } from "../ui/card.js";
 import { player, trail } from "./physics.js";
 import { dropStick } from "./touch.js";
 
@@ -16,26 +15,27 @@ addEventListener("keydown", (e) => {
   if (
     state.wantLock &&
     !locked() &&
-    k !== "c" &&
+    e.code !== "AltLeft" &&
     !card.classList.contains("on") &&
     !settingsOpen()
   )
     lockIn();
-  if (k === "Tab") {
-    e.preventDefault();
-    select("#keys").hidden = false;
-  } else if (k === "e") {
-    const t = target();
-    if (t) open(t, false);
+  if (k === "F3") {
+    e.preventDefault(); // F3 shows and hides the controls
+    const keysPanel = select("#keys");
+    keysPanel.hidden = !keysPanel.hidden;
   } else if (k === "x") close();
-  else if (k === "c") unlock();
+  else if (e.code === "AltLeft")
+    unlock(); // left Alt frees the cursor
   else if (k === "u") unstuck();
   else if (k === "n") nav(1);
   else if (k === "p") nav(-1);
+  else if (k === "c") setZoom(true);
   if (
     k.startsWith("Arrow") ||
     k === " " ||
     k === "Alt" ||
+    k === "F3" ||
     k === "PageUp" ||
     k === "PageDown" ||
     k === "End"
@@ -45,8 +45,8 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => {
   const k = keyOf(e);
   delete keys[k];
-  if (k === "Tab") select("#keys").hidden = true;
-  if (k === "c" && state.wantLock) lockIn();
+  if (e.code === "AltLeft" && state.wantLock) lockIn();
+  if (k === "c") setZoom(false);
 });
 function unstuck() {
   // step back along where you walked; nothing left to go back to means the landing

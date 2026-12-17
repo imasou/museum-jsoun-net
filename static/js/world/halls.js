@@ -152,6 +152,7 @@ function placeLocus(l, k, { room, i, hx }) {
     vp: -Math.atan2(1.35, 1.9),
   };
   g.userData.locus = rec;
+  rec.source = l; // the saved item, for the editor
   loci.push(rec);
 }
 

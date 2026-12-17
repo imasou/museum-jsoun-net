@@ -26,13 +26,12 @@ import "./view/panini.js";
 import "./view/quality.js";
 import "./ui/settings.js";
 import "./world/daynight.js";
-import { renderer, scene, camera } from "./core/renderer.js";
+import { GPU, renderer, scene, camera } from "./core/renderer.js";
 import { state } from "./core/state.js";
 import { updateTrail } from "./grass/trail.js";
 import { placeCamera } from "./loop/camera.js";
 import { updateHint } from "./loop/hud.js";
 import { readInput } from "./loop/input.js";
-import { movePlayer } from "./loop/movement.js";
 import { updateScenery } from "./loop/scenery.js";
 import { keys } from "./player/keyboard.js";
 import { close } from "./ui/card.js";
@@ -40,6 +39,19 @@ import { updateCompass } from "./ui/compass.js";
 import { card } from "./ui/elements.js";
 import { postCam, postScene, renderTarget } from "./view/panini.js";
 import { drawn, watchSpeed } from "./view/quality.js";
+
+import { movePeers, updatePeerTrails } from "./net/peers.js";
+import { predict } from "./net/prediction.js";
+import { send } from "./net/live.js";
+import { player } from "./player/physics.js";
+import "./ui/editor.js";
+import "./player/combat.js";
+import "./ui/commands.js";
+import "./ui/tablist.js";
+
+import { preparePreview } from "./gpu/preview.js";
+
+if (GPU) preparePreview();
 
 let last = 0;
 
@@ -51,25 +63,46 @@ function putDownIfMoved(input, reading) {
 }
 
 function draw() {
+  if (GPU) return renderer.render(scene, camera); // no wide-angle pass yet
   renderer.setRenderTarget(renderTarget);
   renderer.render(scene, camera);
   renderer.setRenderTarget(null);
   renderer.render(postScene, postCam);
 }
 
+// at most 20 updates a second go to the server, whatever the frame rate
+let lastSent = 0;
+function sendState(now, seq) {
+  if (now - lastSent < 50) return;
+  lastSent = now;
+  const { x, y, z, yaw, pitch } = player;
+  const grounded = state.wasGrounded;
+  send({ type: "move", x, y, z, yaw, pitch, zoom: state.zoom, grounded, seq });
+}
+
+function growTrails(dt) {
+  if (GPU || drawn.grass <= 0) return;
+  const on = state.wasGrounded && !state.tween;
+  updateTrail(dt, on);
+  updatePeerTrails(dt); // each player's own grounded flag decides
+}
+
+// Errors are left to surface: a swallowed error is what hid a NaN camera.
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   if (last) watchSpeed(now - last);
   last = now;
   const reading = card.classList.contains("on");
   const input = readInput();
-  movePlayer(input, dt);
+  const seq = predict(input, dt); // client-side prediction
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);
-  updateScenery(now / 1000);
+  updateScenery(); // the sky follows the camera and the shared clock
   updateHint(reading);
   updateCompass();
-  if (drawn.grass > 0) updateTrail(dt, state.wasGrounded && !state.tween);
+  movePeers(dt);
+  growTrails(dt);
+  sendState(now, seq);
   draw();
 }
 

@@ -35,7 +35,7 @@ const trailMat = new THREE.ShaderMaterial({
       float h = clamp(dot(w - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
       vec2 diff = w - (a + ab * h);   // from the path you just walked (a to b)
       float dd = length(diff);
-      float s = on * (1.0 - smoothstep(0.3, 0.9, dd));
+      float s = on * (1.0 - smoothstep(0.15, 0.5, dd));
       vec4 pv = texture2D(prev, vUv);
       float amt = max(pv.b - dt / 9.0, 0.0);   // blades stand back up over about 9 s
       vec2 pxy = pv.b > 1e-4 ? pv.rg * (amt / pv.b) : vec2(0.0);
@@ -55,22 +55,34 @@ trailRT.forEach((r) => {
 renderer.setRenderTarget(null);
 let trailI = 0,
   trailLast = null;
+function writeFrame(dt, on, a, b) {
+  try {
+    const read = trailRT[trailI],
+      write = trailRT[1 - trailI];
+    trailMat.uniforms.prev.value = read.texture;
+    trailMat.uniforms.a.value.set(a.x, a.z);
+    trailMat.uniforms.b.value.set(b.x, b.z);
+    trailMat.uniforms.dt.value = dt;
+    trailMat.uniforms.on.value = on ? 1 : 0;
+    renderer.setRenderTarget(write);
+    renderer.render(trailScene, trailCam);
+    renderer.setRenderTarget(null);
+    U_TRAIL.grassTrail.value = write.texture;
+    trailI = 1 - trailI;
+  } catch (e) {
+    console.error("[trail] writeFrame error:", e);
+  }
+}
 export function updateTrail(dt, on) {
-  const read = trailRT[trailI],
-    write = trailRT[1 - trailI];
-  trailMat.uniforms.prev.value = read.texture;
-  trailMat.uniforms.b.value.set(player.x, player.z);
-  trailMat.uniforms.a.value.copy(
-    trailLast && Math.hypot(trailLast.x - player.x, trailLast.y - player.z) < 5
+  const b = { x: player.x, z: player.z };
+  const a =
+    trailLast && Math.hypot(trailLast.x - b.x, trailLast.z - b.z) < 5
       ? trailLast
-      : trailMat.uniforms.b.value,
-  );
-  trailMat.uniforms.dt.value = dt;
-  trailMat.uniforms.on.value = on ? 1 : 0;
-  renderer.setRenderTarget(write);
-  renderer.render(trailScene, trailCam);
-  renderer.setRenderTarget(null);
-  U_TRAIL.grassTrail.value = write.texture;
-  trailI = 1 - trailI;
-  trailLast = (trailLast ?? new THREE.Vector2()).set(player.x, player.z);
+      : b;
+  writeFrame(dt, on, a, b);
+  trailLast = b;
+}
+// add the path segment of another walker (a peer) to the same trail
+export function writeTrail(dt, on, a, b) {
+  writeFrame(dt, on, a, b);
 }

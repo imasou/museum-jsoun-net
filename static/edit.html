@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>write the palace</title>
+    <link rel="stylesheet" href="palace.css" />
+  </head>
+  <body class="writing">
+    <form id="write" class="write">
+      <a href="/">back to the palace</a>
+      <p>
+        <code># name</code> starts a room. Then for each item, a line like
+        <code>title | book | #ff2e88</code> (shape and colour are optional),
+        followed by <code>picture:</code> and <code>recall:</code> lines.
+        Shapes: book, open, page, stack.
+      </p>
+      <textarea name="palace" spellcheck="true"></textarea>
+      <input name="key" type="password" placeholder="edit key" />
+      <button>save</button>
+      <output id="note"></output>
+    </form>
+    <script type="module" src="js/net/write.js"></script>
+  </body>
+</html>

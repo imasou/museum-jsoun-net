@@ -1,0 +1,207 @@
+// The live connection: names, other people, saved edits and the shared clock.
+import { scene } from "../core/renderer.js";
+import { player } from "../player/physics.js";
+import { select } from "../core/config.js";
+import { addPeer, peerCount, removePeer } from "./peers.js";
+import { state } from "../core/state.js";
+import { handleE2EMessage, setMyId } from "./e2e.js";
+import { reconcile } from "./prediction.js";
+
+let socket;
+let from = 0; // the clock offset (ms) when the last change arrived
+let goal = 0; // where it is heading
+let changedAt = 0; // performance.now() of that change
+let connected = false; // set true after welcome received
+const CYCLE_MS = 1200 * 1000; // a whole day and night
+
+// The way round the day that is shorter, in ms.
+const shortest = (gap) => {
+  const wrapped = gap % CYCLE_MS;
+  if (wrapped > CYCLE_MS / 2) return wrapped - CYCLE_MS;
+  return wrapped < -CYCLE_MS / 2 ? wrapped + CYCLE_MS : wrapped;
+};
+
+// The shared clock never jumps. A new value is eased in along the shorter way
+// round the day, by elapsed time, so slow frames cannot make it skip.
+function clockOffset() {
+  const t = (performance.now() - changedAt) / 1000;
+  return from + shortest(goal - from) * (1 - Math.exp(-1.5 * t));
+}
+
+function steerClock(newGoal) {
+  from = clockOffset();
+  goal = newGoal;
+  changedAt = performance.now();
+}
+
+export const serverSeconds = () => (Date.now() + clockOffset()) / 1000;
+export const currentTime = serverSeconds;
+export const isConnected = () => connected;
+
+// no server: only this window's clock changes
+export const setManualTime = (sec) => steerClock(sec * 1000 - Date.now());
+
+// change the username: kept in this browser and told to the server
+let current = "guest";
+export const myName = () => current;
+
+export function setName(name) {
+  const clean = name.trim().slice(0, 20) || "guest";
+  current = clean;
+  localStorage.setItem("palace-name", clean);
+  send({ type: "name", name: clean });
+}
+
+export function send(message) {
+  if (socket?.readyState !== WebSocket.OPEN) return false;
+  socket.send(JSON.stringify(message));
+  return true;
+}
+
+// come back to the same spot after the palace is rebuilt
+function reload() {
+  sessionStorage.setItem("palace-spot", JSON.stringify(player));
+  location.reload();
+}
+
+// The server tells us how hard we were shoved or hit; our own physics, with
+// its friction and gravity, then carries it out, so it looks like real motion.
+function applyPush({ vx, vz, vy, replace }) {
+  if (replace) {
+    // a hit, as in Minecraft 1.7: halve what you had, add the knockback, and
+    // the upward speed may not pass the knockback's own
+    player.vx = player.vx / 2 + vx;
+    player.vz = player.vz / 2 + vz;
+    player.vy = Math.min(player.vy / 2 + vy, vy);
+    state.wasGrounded = false;
+    return;
+  }
+  player.vx += vx;
+  player.vz += vz;
+}
+
+const note = (message) =>
+  dispatchEvent(
+    new CustomEvent("palace:chat", { detail: { name: "system", message } }),
+  );
+
+function receive(message) {
+  if (message.type === "push") return applyPush(message);
+  if (message.type === "e2e_key" || message.type === "e2e_chat") {
+    handleE2EMessage(message);
+    return;
+  }
+  if (message.type === "reconciled") {
+    // server authoritative state with sequence number
+    reconcile(message, message.seq);
+    return;
+  }
+  if (message.type === "welcome") {
+    if (message.you && message.you.id) setMyId(message.you.id);
+    steerClock(message.now - Date.now()); // includes any time command
+    connected = true;
+    note(`${myName()} joined`); // so you see your own arrival too
+    if (message.you) {
+      // the server picks where we appear: take only the position and facing
+      for (const k of ["x", "y", "z", "yaw", "pitch"])
+        player[k] = message.you[k];
+    }
+    if (message.others) {
+      for (const p of message.others) {
+        if (p.publicKey) {
+          handleE2EMessage({ type: "e2e_key", from: p.id, key: p.publicKey });
+        }
+        addPeer(scene, p);
+      }
+    }
+  }
+  if (message.type === "move") addPeer(scene, message);
+
+  if (message.type === "leave") removePeer(scene, message.id);
+  if (message.type === "join") {
+    // only someone arriving now: the people already here send nothing
+    dispatchEvent(
+      new CustomEvent("palace:chat", {
+        detail: { name: "system", message: `${message.name} joined` },
+      }),
+    );
+  }
+  if (message.type === "time") {
+    steerClock(message.now - Date.now()); // everyone, and anyone who joins later
+    if (message.by) {
+      dispatchEvent(
+        new CustomEvent("palace:chat", {
+          detail: { name: "system", message: `time set by ${message.by}` },
+        }),
+      );
+    }
+  }
+  // plaintext chat removed; E2E only
+  if (message.type === "changed") reload();
+  if (message.type === "refused") {
+    dispatchEvent(new Event("palace:refused"));
+    const why = "not saved: check the key or the limits";
+    select("#edit-note").textContent = why;
+    select("#rooms-note").textContent = why;
+  }
+}
+
+function connect(name) {
+  socket = new WebSocket(
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`,
+  );
+  socket.addEventListener("open", () => {
+    console.info("[live] WebSocket connected");
+    send({ type: "name", name });
+  });
+  socket.addEventListener("message", (event) => {
+    try {
+      receive(JSON.parse(event.data));
+    } catch (e) {
+      console.error("[live] message parse error:", e);
+    }
+  });
+  socket.addEventListener("error", (e) => {
+    console.error("[live] WebSocket error:", e);
+  });
+  socket.addEventListener("close", (e) => {
+    console.warn("[live] WebSocket closed:", e.code, e.reason);
+    connected = false;
+    setTimeout(() => connect(name), 3000);
+  });
+}
+
+function tick() {
+  const { x, y, z, yaw, pitch } = player;
+  const live = send({ type: "move", x, y, z, yaw, pitch, zoom: state.zoom });
+  select("#online").textContent = live
+    ? `online: ${peerCount() + 1}`
+    : "offline (no server)";
+}
+
+function start() {
+  const spot = sessionStorage.getItem("palace-spot");
+  if (spot) Object.assign(player, JSON.parse(spot));
+  sessionStorage.removeItem("palace-spot");
+  // ?name=bob joins as bob without saving it, so two windows can differ
+  const asked = new URLSearchParams(location.search).get("name");
+  let name = asked?.slice(0, 20) || localStorage.getItem("palace-name");
+  const form = select("#join");
+  const join = () => {
+    current = name;
+    form.hidden = true;
+    connect(name);
+    setInterval(tick, 20); // 50Hz
+  };
+  if (name) return join();
+  form.hidden = false;
+  form.addEventListener("keydown", (e) => e.stopPropagation());
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    name = form.elements.username.value.trim().slice(0, 20) || "guest";
+    localStorage.setItem("palace-name", name);
+    join();
+  });
+}
+
+start();

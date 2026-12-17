@@ -8,7 +8,7 @@ let shown = "";
 
 function hintFor(item, reading) {
   if (reading) return "";
-  if (item) return IS_TOUCH ? item.title : `e · ${item.title}`;
+  if (item) return IS_TOUCH ? item.title : `click · ${item.title}`;
   return locked() || IS_TOUCH ? "" : "click to focus";
 }
 

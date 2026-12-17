@@ -23,9 +23,10 @@ export const player = { ...START };
 export const trail = []; // recent spots you stood on freely, for unstuck
 export let inspect = { x: 0, y: EYE_HEIGHT, z: 0, yaw: 0, pitch: 0 };
 
-// an invisible capsule that only casts the player's shadow
+// an invisible capsule that only casts the player's shadow (matches peer capsule)
+const CAPSULE_LENGTH = BODY_HEIGHT - 2 * BODY_RADIUS; // 1.3
 export const body = new THREE.Mesh(
-  new THREE.CapsuleGeometry(0.4, 1.0, 6, 16),
+  new THREE.CapsuleGeometry(BODY_RADIUS, CAPSULE_LENGTH, 6, 16),
   new THREE.MeshBasicMaterial({
     colorWrite: false,
     depthWrite: false,
@@ -52,21 +53,21 @@ function blocked(x, z) {
   return false;
 }
 export const free = (x, z) => !blocked(x, z);
-export function unembed() {
-  // if the move left you inside a wall or corner, push out the shortest way; returns how far you were pushed (so the caller can slide)
+export function unembedAt(x, z, y) {
+  // push the point (x, z) out of anything at the body height of a body with feet y; returns how far you were pushed
   let tx = 0,
     tz = 0;
   for (let n = 0; n < 4; n++) {
     let moved = false;
-    const lo = player.y + STEP_HEIGHT,
-      hi = player.y + BODY_HEIGHT - 0.01;
+    const lo = y + STEP_HEIGHT,
+      hi = y + BODY_HEIGHT - 0.01;
     for (const o of solids) {
       if (o.on === false || o.y1 <= lo || o.y0 >= hi) continue;
       let nx = 0,
         nz = 0;
       if (o.cx !== undefined) {
-        const dx = player.x - o.cx,
-          dz = player.z - o.cz,
+        const dx = x - o.cx,
+          dz = z - o.cz,
           d = Math.hypot(dx, dz),
           m = o.r + BODY_RADIUS;
         if (d >= m) continue;
@@ -75,10 +76,10 @@ export function unembed() {
           nz = (dz / d) * (m - d);
         } else nz = m;
       } else {
-        const cx = Math.min(Math.max(player.x, o.x0), o.x1),
-          cz = Math.min(Math.max(player.z, o.z0), o.z1);
-        const dx = player.x - cx,
-          dz = player.z - cz,
+        const cx = Math.min(Math.max(x, o.x0), o.x1),
+          cz = Math.min(Math.max(z, o.z0), o.z1);
+        const dx = x - cx,
+          dz = z - cz,
           d2 = dx * dx + dz * dz;
         if (d2 >= BODY_RADIUS * BODY_RADIUS) continue;
         if (d2 > 1e-8) {
@@ -87,10 +88,10 @@ export function unembed() {
           nz = (dz / d) * (BODY_RADIUS - d);
         } else {
           // the centre is inside the box: leave by the nearest face
-          const l = player.x - o.x0,
-            r = o.x1 - player.x,
-            t = player.z - o.z0,
-            b = o.z1 - player.z,
+          const l = x - o.x0,
+            r = o.x1 - x,
+            t = z - o.z0,
+            b = o.z1 - z,
             m = Math.min(l, r, t, b);
           if (m === l) nx = -(l + BODY_RADIUS);
           else if (m === r) nx = r + BODY_RADIUS;
@@ -98,8 +99,8 @@ export function unembed() {
           else nz = b + BODY_RADIUS;
         }
       }
-      player.x += nx;
-      player.z += nz;
+      x += nx;
+      z += nz;
       tx += nx;
       tz += nz;
       moved = true;
@@ -107,6 +108,14 @@ export function unembed() {
     if (!moved) break;
   }
   return tx || tz ? [tx, tz] : null;
+}
+export function unembed() {
+  const push = unembedAt(player.x, player.z, player.y);
+  if (push) {
+    player.x += push[0];
+    player.z += push[1];
+  }
+  return push;
 }
 export function ceilingAt(y) {
   // the lowest underside above a head at feet height y that your circle is under

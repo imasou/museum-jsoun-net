@@ -1,5 +1,6 @@
 // Mutable values shared between files.
 // Values that one file changes and another reads. Imports are read-only, so they live in one object.
+import { ZOOM_STEP } from "./config.js";
 export const state = {
   tween: null,
   current: null,
@@ -12,3 +13,8 @@ export const state = {
   wasGrounded: false,
   tier: 0,
 };
+
+// the z key: hold to zoom (binoculars), release to unzoom
+export function setZoom(hold) {
+  state.zoom = hold ? 1 + ZOOM_STEP : 1;
+}

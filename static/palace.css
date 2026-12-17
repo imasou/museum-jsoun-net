@@ -473,3 +473,157 @@ body.touch header {
     margin-bottom: 1rem;
   }
 }
+
+.panel {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 0.5rem;
+  width: min(22rem, 90vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1rem;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+}
+.panel[hidden] {
+  display: none;
+}
+#open-editor {
+  position: fixed;
+  z-index: 3;
+  left: 1rem;
+  bottom: 1rem;
+}
+body.touch #open-editor {
+  bottom: auto;
+  top: 4rem;
+}
+#cmd {
+  position: fixed;
+  z-index: 7;
+  left: 1rem;
+  bottom: 3.2rem;
+  width: min(30rem, 90vw);
+  font-size: 0.85rem;
+  display: none;
+}
+#cmd.show {
+  display: block;
+}
+#cmd-log {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--rule);
+  border-radius: 0.75rem;
+}
+#cmd-log:empty {
+  display: none;
+}
+#cmd-log .chat {
+  color: var(--muted);
+  font-style: italic;
+}
+#cmd-in {
+  display: none;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.4rem 0.6rem;
+  font: 0.8rem var(--mono);
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  outline: none;
+}
+#cmd.typing #cmd-in {
+  display: block;
+}
+body.touch #cmd {
+  display: none;
+}
+#online {
+  position: fixed;
+  z-index: 3;
+  right: 1rem;
+  bottom: 1rem;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+body.touch #online {
+  display: none;
+}
+#open-rooms {
+  position: fixed;
+  z-index: 3;
+  left: 7rem;
+  bottom: 1rem;
+}
+body.touch #open-rooms {
+  bottom: auto;
+  top: 4rem;
+}
+.write {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.write textarea {
+  height: 60vh;
+  font: inherit;
+}
+body.writing {
+  overflow: auto;
+}
+
+#tablist {
+  position: fixed;
+  z-index: 8;
+  top: 5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.2rem;
+  min-width: 14rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 0.8rem;
+  background: rgb(20 20 20 / 0.62);
+  color: #f4f4f2;
+  text-align: center;
+  font-size: 0.9rem;
+}
+#tablist[hidden] {
+  display: none;
+}
+#tablist b {
+  margin-bottom: 0.3rem;
+  opacity: 0.7;
+  font-weight: 600;
+}
+
+#cmd-scroll {
+  display: none;
+  gap: 0.2rem;
+  margin-bottom: 0.3rem;
+  opacity: 0.8;
+}
+#cmd.typing #cmd-scroll {
+  display: grid;
+}
+#cmd-scroll div {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.15rem 0.55rem;
+  border-radius: 0.6rem;
+  background: rgb(20 20 20 / 0.42);
+  color: #f4f4f2;
+}

@@ -1,0 +1,168 @@
+// Other people: a plain figure with a name over it, matte white, with two black eyes.
+import * as THREE from "three";
+import { BODY_RADIUS, BODY_HEIGHT, EYE_HEIGHT } from "../core/config.js";
+import { writeTrail } from "../grass/trail.js";
+
+const peers = new Map();
+// match player capsule: radius 0.4, total height 2.1 -> cylinder length = 2.1 - 0.8 = 1.3
+// center at feet + 1.05
+const CAPSULE_RADIUS = BODY_RADIUS;
+const CAPSULE_LENGTH = BODY_HEIGHT - 2 * BODY_RADIUS; // 1.3
+const CAPSULE_CENTER_Y = BODY_HEIGHT / 2; // 1.05
+const body = new THREE.CapsuleGeometry(CAPSULE_RADIUS, CAPSULE_LENGTH, 4, 12);
+const skin = new THREE.MeshLambertMaterial({ color: 0xffffff }); // matte white
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+// eyeGroup sits at eye height relative to capsule center: EYE_HEIGHT - CAPSULE_CENTER_Y = 1.7 - 1.05 = 0.65
+// forward is -Z (yaw=0 looks toward negative Z), so EYE_Z is negative
+// eyes are elongated along Z (into the capsule) so they sit flush
+const EYE_GROUP_Y = EYE_HEIGHT - CAPSULE_CENTER_Y, // 0.65 above capsule center
+  EYE_X = 0.22,
+  EYE_Z = -0.28, // slightly forward from center, inside capsule
+  EYE_SIZE_Y = 0.14,
+  EYE_SIZE_Z = 0.22; // elongated along Z (depth)
+
+function label(name) {
+  const canvas = Object.assign(document.createElement("canvas"), {
+    width: 512,
+    height: 128,
+  });
+  const pen = canvas.getContext("2d");
+  pen.font = "600 56px 'JetBrains Mono', ui-monospace, monospace";
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.fillStyle = getComputedStyle(document.body).color || "#1d1d1b";
+  pen.fillText(name, 256, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+  sprite.scale.set(1.6, 0.4, 1);
+  sprite.position.y = 1.15;
+  return sprite;
+}
+
+function makeFigure(name) {
+  const figure = new THREE.Mesh(body, skin);
+  figure.castShadow = true;
+  figure.receiveShadow = true;
+  // eyeGroup positioned at eye height relative to capsule center, so pitch rotates around eye level
+  const eyeGroup = new THREE.Group();
+  eyeGroup.position.y = EYE_GROUP_Y; // 0.65 - rotates around camera height (feet + 1.7)
+  const eyes = [];
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(
+      new THREE.BoxGeometry(EYE_SIZE_Y, EYE_SIZE_Y, EYE_SIZE_Z),
+      eyeMat,
+    );
+    // eyes relative to eyeGroup (which is at eye height)
+    eye.position.set(side * EYE_X, 0, EYE_Z);
+    eyeGroup.add(eye);
+    eyes.push(eye);
+  }
+  figure.add(eyeGroup);
+  const nameLabel = label(name);
+  figure.add(nameLabel);
+  return { figure, eyeGroup, eyes, nameLabel };
+}
+
+function resolveTarget(peer) {
+  // server handles collision; just update visual target (capsule center)
+  peer.to.set(peer.target.x, peer.target.y + CAPSULE_CENTER_Y, peer.target.z);
+}
+
+export function addPeer(
+  scene,
+  { id, name, x, y, z, yaw, pitch, zoom, grounded },
+) {
+  let peer = peers.get(id);
+  if (!peer) {
+    const made = makeFigure(name);
+    made.figure.position.set(x, y + CAPSULE_CENTER_Y, z);
+    made.figure.rotation.y = yaw;
+    scene.add(made.figure);
+    peer = {
+      id,
+      name,
+      figure: made.figure,
+      eyeGroup: made.eyeGroup,
+      eyes: made.eyes,
+      label: made.nameLabel,
+      to: new THREE.Vector3(x, y + CAPSULE_CENTER_Y, z),
+      target: { x, y, z },
+      last: null,
+      yaw,
+      pitch: pitch ?? 0,
+      zoom: zoom ?? 1,
+      grounded: grounded !== false,
+    };
+    peers.set(id, peer);
+  }
+  peer.grounded = grounded !== false;
+  if (peer.name !== name) {
+    peer.figure.remove(peer.label);
+    peer.label = label(name);
+    peer.figure.add(peer.label);
+    peer.name = name;
+  }
+  peer.target.x = x;
+  peer.target.y = y;
+  peer.target.z = z;
+  peer.yaw = yaw;
+  peer.pitch = pitch ?? 0;
+  peer.zoom = zoom ?? 1;
+  peer.figure.rotation.y = yaw;
+  resolveTarget(peer);
+}
+
+export function removePeer(scene, id) {
+  const peer = peers.get(id);
+  if (peer) {
+    const name = peer.name;
+    scene.remove(peer.figure);
+    peers.delete(id);
+    dispatchEvent(
+      new CustomEvent("palace:chat", {
+        detail: { name: "system", message: `${name} left` },
+      }),
+    );
+  }
+}
+
+export const peerCount = () => peers.size;
+export const peerNames = () => [...peers.values()].map((p) => p.name);
+export const peerName = (id) => peers.get(Number(id))?.name ?? "someone";
+export const peerIds = () => [...peers.values()].map((p) => p.id);
+
+function squintEyes() {
+  // each peer squints based on THEIR zoom state (sent from their client)
+  for (const peer of peers.values()) {
+    const s = peer.zoom > 1 ? Math.max(0.4, 2.0 - peer.zoom) : 1; // less squint (min 0.4)
+    for (const eye of peer.eyes) eye.scale.set(1, s, 1);
+  }
+}
+
+export function movePeers(dt) {
+  // faster interpolation for 20ms tick rate (50Hz)
+  const k = 1 - Math.exp(-20 * dt);
+  for (const { figure, to } of peers.values()) figure.position.lerp(to, k);
+  for (const peer of peers.values()) {
+    peer.figure.rotation.y = peer.yaw; // body only yaws
+    peer.eyeGroup.rotation.x = peer.pitch; // eyes only pitch (around eye height)
+  }
+  squintEyes();
+}
+
+// the grass trail of every peer: the same flattened path, on their own footsteps
+export function updatePeerTrails(dt) {
+  for (const peer of peers.values()) {
+    const on = peer.grounded !== false; // only the ground takes a footprint
+    const b = { x: peer.target.x, z: peer.target.z };
+    const a =
+      peer.last && Math.hypot(peer.last.x - b.x, peer.last.z - b.z) < 5
+        ? peer.last
+        : b;
+    writeTrail(dt, on, a, b);
+    peer.last = b;
+  }
+}
+export const peerList = () => [...peers.values()];

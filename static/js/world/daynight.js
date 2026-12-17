@@ -54,8 +54,10 @@ export function setTime(sec) {
   glowMats.forEach((m) => {
     m.emissiveIntensity = GLOW * (1 - 0.92 * night);
   });
-  U_RAYK.value = (isMoon ? 0.3 : 0.5) * up;
-  U_RAYCOL.value.copy(isMoon ? MOON_RAY : SUN_RAY);
+  // follows the sun's height, not which body is up: one unbroken blend both ways
+  const daylight = ramp(el, -0.35, 0.35);
+  U_RAYK.value = THREE.MathUtils.lerp(0.3, 0.5, daylight) * up;
+  U_RAYCOL.value.copy(MOON_RAY).lerp(SUN_RAY, daylight);
   scene.background
     .setRGB(1, 1, 1)
     .lerp(new THREE.Color(0.008, 0.012, 0.04), night);

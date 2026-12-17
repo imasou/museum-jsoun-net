@@ -2,10 +2,16 @@
 import * as THREE from "three";
 import { BACKGROUND, IS_TOUCH, select } from "./config.js";
 
+// WebGPURenderer uses WebGL 2 by itself where the browser has no WebGPU
+export const GPU = location.search.includes("webgpu");
+const Renderer = GPU ? THREE.WebGPURenderer : THREE.WebGLRenderer;
 export let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: select("#c"), antialias: true });
+  renderer = new Renderer({ canvas: select("#c"), antialias: true });
+  if (GPU) await renderer.init();
+  console.info("[renderer] initialized:", GPU ? "WebGPU" : "WebGL2");
 } catch (e) {
+  console.error("[renderer] failed to initialize:", e);
   select("#hint").textContent = "webgl is not available in this browser";
   throw e;
 }
@@ -16,3 +22,25 @@ export const scene = new THREE.Scene();
 scene.background = new THREE.Color(BACKGROUND); // no fog: depth comes from light, shadow and occlusion
 export const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 900);
 camera.rotation.order = "YXZ";
+
+// WebGL context loss handling
+if (!GPU && renderer.domElement) {
+  const canvas = renderer.domElement;
+  canvas.addEventListener(
+    "webglcontextlost",
+    (e) => {
+      console.error("[renderer] WebGL context lost:", e);
+      e.preventDefault();
+      select("#hint").textContent = "webgl context lost, reload page";
+    },
+    false,
+  );
+  canvas.addEventListener(
+    "webglcontextrestored",
+    () => {
+      console.info("[renderer] WebGL context restored, reloading");
+      location.reload();
+    },
+    false,
+  );
+}

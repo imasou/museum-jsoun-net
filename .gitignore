@@ -17,3 +17,7 @@ Thumbs.db
 
 # private notes
 handoff.md
+
+# local secrets
+.dev.vars
+.wrangler/

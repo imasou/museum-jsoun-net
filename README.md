@@ -12,6 +12,12 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - Graphics that step down by themselves when frames are slow
 - Settings for sensitivity, field of view, shadows, light shafts, clouds and grass
 - Three.js and fonts are bundled
+- **Multiplayer** — shared palace via WebSocket (Durable Object), 32 players, 50 Hz sync
+- **End-to-end encrypted chat** — ECDH + AES-GCM, server relays ciphertext only
+- **Player avatars** — matte white capsules with pitch-tracking eyes, squint on zoom
+- **Client-side prediction & server reconciliation** — 50 Hz, authoritative collision
+- **Time sync** — shared clock, `/time` command with edit key
+- **Zoom/binoculars** — hold `c` for 2×, render scale adapts, eyes squint
 
 It needs JavaScript and WebGL.
 
@@ -80,33 +86,118 @@ Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted b
 | --- | --- |
 | click | look around (esc releases) |
 | `w a s d` or arrows | walk and turn |
-| `,` `.` or alt + left/right | strafe |
+| `,` `.` | strafe |
 | page up, page down, end | look up, down, centre |
 | space | jump |
-| `e`, `x` | open, close |
+| left click | open the item you face |
+| right click | hit a player you are looking at (Minecraft 1.7 knockback; 3.2 m reach to a rounded body, half a second before they can be hit again) |
+| `x` | close |
 | `n`, `p` | next, previous |
-| `c` | free the cursor |
+| left alt | free the cursor (hold) |
 | `u` | unstuck (again to go further back) |
-| hold tab | show the controls |
+| `c` (hold) | zoom (binoculars) |
+| `t` / `/` | chat & commands |
+| f3 | show or hide the controls |
+| tab (hold) | list the players |
 
 On a phone: drag on the left to walk, drag anywhere else to look, tap an item or `open` to read it, `jump` to jump.
 
-## Deploying
+## WebGPU (preview)
 
-On Cloudflare Pages:
+Add `?webgpu` to the address to draw with Three's `WebGPURenderer`, which uses WebGL 2 by itself where there is no WebGPU. So far it draws the halls, lighting, shadows, items, players and a plain sea. The sky shader, clouds, grass, light shafts and the wide-angle pass are still GLSL and are hidden there. The normal address is unchanged.
 
-| setting | value |
+## Trying multiplayer locally
+
+```sh
+cp .dev.vars.example .dev.vars        # EDIT_KEY is whatever you put here
+python3 build.py && npx wrangler dev  # http://localhost:8787
+```
+
+Open `http://localhost:8787/?name=ann` and `http://localhost:8787/?name=bob` in two windows (`python3 build.py --serve` has no server, so it shows `offline`). `?webgpu` adds a label saying which renderer is drawing. On the deployed site the edit key is the value you gave `npx wrangler secret put EDIT_KEY`.
+
+**Chat:** press `t` or `/` to open command line; type message and Enter to send (E2E encrypted).
+
+**Zoom:** hold `c` for binoculars (2×); peer eyes squint while zoomed.
+
+## Commands
+
+Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
+
+| command | description |
 | --- | --- |
-| Framework preset | None |
-| Build command | `python3 build.py` |
-| Build output directory | `public` |
+| `key <password>` | save edit key for this browser |
+| `name <username>` | set your display name |
+| `who` | list online players |
+| `tp <room or item>` | teleport to room or item |
+| `home` | return to start position |
+| `time` | show current day/night cycle |
+| `time <sec>` or `time <hh:mm>` | set shared time (requires edit key) |
+| `renderer` | show WebGL/WebGPU backend |
+| `add <title> \| <shape> \| <#colour>` | add item to current room |
+| `newroom <name>` | add new room |
+| `renameroom <name>` | rename current room |
+| `delroom` | remove current room |
+| `clear` | clear command log |
 
-Add the subdomain under **Custom domains**.
+## Multiplayer and editing
+
+Everyone joins one palace with a username. Press `i` (or `edit`) facing an item to change it, or in a hall to add one. Press `r` (or `rooms`) to add, rename or remove rooms. Saving needs the edit key.
+
+For bulk writing, open `/edit.html`: the whole palace as text, saved in one go. `static/content.js` is only the starting content.
+
+```sh
+python3 build.py && npx wrangler dev   # run locally, with EDIT_KEY=... in .dev.vars
+npx wrangler secret put EDIT_KEY       # once
+python3 build.py && npx wrangler deploy
+```
+
+## Deploying to Cloudflare
+
+This site is **one Cloudflare Worker**: the files in `public/` are served as static assets, and a small script (`server/worker.js`) plus a Durable Object (`Palace`) provide multiplayer, chat relay and saved edits. A plain **Pages** project cannot host a Durable Object, so use the Worker route. Pages is explained at the end for a static-only copy.
+
+### What you need
+
+- A free Cloudflare account (https://dash.cloudflare.com/sign-up). Durable Objects with SQLite storage are available on the free plan.
+- Node.js (for `npx wrangler`) and Python 3.12.
+- A domain on Cloudflare if you want `museum.example.com`; without one you get a free `palace.<your-subdomain>.workers.dev` address.
+
+### A. Deploy from your computer (quickest)
+
+1. Log in once: `npx wrangler login` (a browser window opens; allow access).
+2. Build the site into `public/`: `python3 build.py`.
+3. Set the edit key, the password for editing the palace and setting the time (you are asked to type it; it is stored encrypted at Cloudflare and never put in the repo): `npx wrangler secret put EDIT_KEY`.
+   If Wrangler says the Worker does not exist yet, run step 4 first, then this, then step 4 again.
+4. Publish: `npx wrangler deploy`. It prints the address, for example `https://palace.<you>.workers.dev`. The first deploy also creates the Durable Object (the `[[migrations]]` block in `wrangler.toml`).
+5. Open the address, pick a username, and try `/key <your key>` then `t` to chat.
+
+To publish again after any change, run `python3 build.py && npx wrangler deploy`. The saved palace content is kept between deploys.
+
+### B. Deploy from GitHub (automatic on every push)
+
+1. Push this folder to a GitHub repository.
+2. In the Cloudflare dashboard open **Workers & Pages → Create → Import a repository** (the Worker flow, not Pages), and choose the repository.
+3. Set **Build command** to `python3 build.py` and **Deploy command** to `npx wrangler deploy`. Leave the root directory as `/`.
+4. Under **Settings → Variables and Secrets** add a **Secret** named `EDIT_KEY` with your password.
+5. Save and deploy. Every push to the main branch rebuilds and publishes.
+
+### Your own domain
+
+In the dashboard open the Worker, then **Settings → Domains & Routes → Add → Custom domain**, and enter `museum.example.com` (the domain must be on Cloudflare; the DNS record is created for you). WebSockets work on custom domains with no extra setup.
+
+### Checking and fixing
+
+- `npx wrangler tail` shows live logs from the deployed Worker.
+- If edits say "refused", the key typed in `/key` differs from `EDIT_KEY`; change the secret with `npx wrangler secret put EDIT_KEY`.
+- If the page loads but there is no multiplayer (`offline` in the corner), you probably deployed the static files only; deploy with `npx wrangler deploy`, not as a Pages project.
+- Local development uses `.dev.vars` (copy `.dev.vars.example`; it is git-ignored) and `npx wrangler dev`.
+
+### Static-only copy on Pages (no multiplayer, no editing)
+
+Create a **Pages** project, choose **Connect to Git**, set the build command to `python3 build.py` and the output directory to `public`. The palace then shows the sample content and everything that needs the server stays off.
 
 ## Privacy
 
-The site makes no requests to third parties. The only thing stored in the visitor's browser is the settings, in
-`localStorage`.
+The site makes no requests to third parties. The browser stores the settings, username and edit key. The server keeps the palace content and relays names, positions, and encrypted chat (ciphertext only) without saving them. Chat is end-to-end encrypted (ECDH P-256 + AES-256-GCM); the server cannot read messages.
 
 ## Licences and credits
 
@@ -114,3 +205,5 @@ The site makes no requests to third parties. The only thing stored in the visito
   and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License 1.1.
   Their licence texts sit beside the font files and must stay with them.
 - [Three.js](https://threejs.org/) is bundled under the MIT licence (`static/vendor/LICENSE-three.txt`).
+
+`/fingerprint <name>` shows a code to compare out loud with that player, to check their chat key was not swapped.

@@ -4,6 +4,7 @@ import { camera } from "../core/renderer.js";
 import { state } from "../core/state.js";
 import { body, inspect, player, wrap } from "../player/physics.js";
 import { post } from "../view/panini.js";
+import { updateRenderTargetForZoom } from "../view/quality.js";
 
 let focus = 0;
 
@@ -20,10 +21,18 @@ function followItem(dt) {
 }
 
 // zoom in and slide the picture so the object sits in the free half
+// state.zoom is controlled by the z key (binoculars); focus zoom only applies when reading
+let lastZoom = 1;
 function frameItem(reading, dt) {
   focus += ((reading ? 1 : 0) - focus) * (1 - Math.exp(-8 * dt));
-  state.zoom = 1 + FOCUS_ZOOM * focus;
-  post.uniforms.zoom.value = state.zoom;
+  const focusZoom = 1 + FOCUS_ZOOM * focus;
+  const effectiveZoom = state.zoom * focusZoom;
+  post.uniforms.zoom.value = effectiveZoom;
+  // update render target size when zoom changes
+  if (Math.abs(state.zoom - lastZoom) > 0.01) {
+    lastZoom = state.zoom;
+    updateRenderTargetForZoom();
+  }
   const narrow = NARROW_SCREEN.matches;
   post.uniforms.shift.value.set(
     narrow ? 0 : 0.5 * focus,
