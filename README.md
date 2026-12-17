@@ -84,7 +84,7 @@ Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted b
 
 | key | action |
 | --- | --- |
-| click | look around (esc releases) |
+| click | look around (esc releases the cursor; esc again closes any open panel) |
 | `w a s d` or arrows | walk and turn |
 | `,` `.` | strafe |
 | page up, page down, end | look up, down, centre |

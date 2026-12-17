@@ -50,6 +50,7 @@ import "./ui/commands.js";
 import "./ui/tablist.js";
 import "./player/guard.js";
 import "./ui/feedback.js";
+import "./ui/escape.js";
 import { moveFeet } from "./player/feet.js";
 
 import { preparePreview } from "./gpu/preview.js";
