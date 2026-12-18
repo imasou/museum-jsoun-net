@@ -1,12 +1,14 @@
 // The flattened trail left in the grass.
 import * as THREE from "three";
-import { renderer } from "../core/renderer.js";
+import { GPU, renderer } from "../core/renderer.js";
 import { player } from "../player/physics.js";
 
 // the trail: a 64 m torus of "how flattened is the grass here, and which way was it pushed", written each frame from where you stand and
 // recovering over about 9 seconds. It is world-anchored (it wraps), so it never has to scroll.
 const TRAIL_PX = 256;
-const trailRT = [0, 1].map(
+// the node version of the trail: only the WebGPU build of Three.js has the nodes
+const gpuTrail = GPU ? await import("../gpu/trail.js") : null;
+const trailRT = (GPU ? [] : [0, 1]).map(
   () =>
     new THREE.WebGLRenderTarget(TRAIL_PX, TRAIL_PX, {
       type: THREE.HalfFloatType,
@@ -17,7 +19,7 @@ const trailRT = [0, 1].map(
       depthBuffer: false,
     }),
 );
-export const U_TRAIL = { grassTrail: { value: trailRT[0].texture } };
+export const U_TRAIL = { grassTrail: { value: trailRT[0]?.texture } };
 const trailMat = new THREE.ShaderMaterial({
   uniforms: {
     prev: { value: null },
@@ -48,14 +50,17 @@ const trailMat = new THREE.ShaderMaterial({
 const trailScene = new THREE.Scene(),
   trailCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 trailScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), trailMat));
-trailRT.forEach((r) => {
-  renderer.setRenderTarget(r);
-  renderer.clear();
-});
-renderer.setRenderTarget(null);
+if (!GPU) {
+  trailRT.forEach((r) => {
+    renderer.setRenderTarget(r);
+    renderer.clear();
+  });
+  renderer.setRenderTarget(null);
+}
 let trailI = 0,
   trailLast = null;
 function writeFrame(dt, on, a, b) {
+  if (GPU) return gpuTrail.writeGpuTrail(dt, on, a, b);
   try {
     const read = trailRT[trailI],
       write = trailRT[1 - trailI];

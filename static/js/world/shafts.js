@@ -5,7 +5,7 @@ import { SUNDIR, U_RAYCOL, U_RAYK } from "../core/config.js";
 import { scene } from "../core/renderer.js";
 
 // ---- light shafts: a soft prism for each sunlit window or doorway, drawn only where the sun's shadow map says light arrives ----
-// the WebGPU build has no uniform helpers: these shaders are not drawn there
+// the WebGPU build has no uniform helpers: it draws gpu/shafts.js instead
 const mergeUniforms =
   THREE.UniformsUtils?.merge ?? ((list) => Object.assign({}, ...list));
 

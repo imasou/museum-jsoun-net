@@ -2,14 +2,17 @@
 import * as THREE from "three";
 import { BACKGROUND, IS_TOUCH, select } from "./config.js";
 
-// WebGPURenderer uses WebGL 2 by itself where the browser has no WebGPU
+// WebGL by default; ?webgpu tries the experimental WebGPURenderer, which uses
+// WebGL 2 by itself where the browser has no WebGPU
 export const GPU = location.search.includes("webgpu");
 const Renderer = GPU ? THREE.WebGPURenderer : THREE.WebGLRenderer;
 export let renderer;
 try {
   renderer = new Renderer({ canvas: select("#c"), antialias: true });
   if (GPU) await renderer.init();
-  console.info("[renderer] initialized:", GPU ? "WebGPU" : "WebGL2");
+  const webgpu = renderer.backend?.isWebGPUBackend;
+  const name = webgpu ? "WebGPU" : GPU ? "WebGL2 (node shaders)" : "WebGL2";
+  console.info("[renderer] initialized:", name);
 } catch (e) {
   console.error("[renderer] failed to initialize:", e);
   select("#hint").textContent = "webgl is not available in this browser";

@@ -10,7 +10,7 @@ import { FRAGMENT_NORMAL, VERTEX_BODY, VERTEX_DECLARATIONS } from "./shader.js";
 // the lawn, in three rings so it reaches the horizon: a dense ring of detailed blades around you, then thinner rings of simpler blades. Blade size depends
 // only on distance (so a ring's blades match its neighbour's where they overlap), and rings blend by thinning out blade by blade, not by shrinking, so there is
 // no visible edge to a ring.
-const GRASS_RINGS = [
+export const GRASS_RINGS = [
   // tile: wrap size (m); inn/out: where the ring fades in and out (m from you); n: blade counts at low/high; trail: reads the trail and edge push
   {
     tile: 60,
@@ -58,9 +58,12 @@ function makeBlade(verts) {
   });
   pos.push(0, 1, 0);
   col.push(tip.r, tip.g, tip.b);
+  const normal = [];
+  for (let i = 0; i < pos.length; i += 3) normal.push(0, 0, 1);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
   g.setIndex(
     verts === 7 ? [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5] : [0, 2, 1],
   );
@@ -83,6 +86,7 @@ function ringGeometry(ring, k) {
   geo.index = blade.index;
   geo.setAttribute("position", blade.attributes.position);
   geo.setAttribute("color", blade.attributes.color);
+  geo.setAttribute("normal", blade.attributes.normal);
   // fixed seeds: the same lawn every visit
   const random = seededRandom(0x9e3779b9 + k * 7919);
   const seed = new Float32Array(ring.n[1] * 4);
@@ -124,6 +128,6 @@ export const grassRings = GRASS_RINGS.map((ring, k) => {
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   grass.add(mesh);
-  return { geo, n: ring.n };
+  return { geo, mesh, n: ring.n };
 });
 scene.add(grass);

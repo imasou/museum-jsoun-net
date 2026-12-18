@@ -53,9 +53,9 @@ import "./ui/feedback.js";
 import "./ui/escape.js";
 import { moveFeet } from "./player/feet.js";
 
-import { preparePreview } from "./gpu/preview.js";
-
-if (GPU) preparePreview();
+// the node (TSL) shaders only exist in the WebGPU build of Three.js, so they load only there
+const gpu = GPU ? await import("./gpu/nodes.js") : null;
+gpu?.useNodeShaders();
 
 let last = 0;
 
@@ -67,7 +67,7 @@ function putDownIfMoved(input, reading) {
 }
 
 function draw() {
-  if (GPU) return renderer.render(scene, camera); // no wide-angle pass yet
+  if (GPU) return gpu.drawWide();
   renderer.setRenderTarget(renderTarget);
   renderer.render(scene, camera);
   renderer.setRenderTarget(null);
@@ -85,7 +85,7 @@ function sendState(now, seq) {
 }
 
 function growTrails(dt) {
-  if (GPU || drawn.grass <= 0) return;
+  if (drawn.grass <= 0) return;
   const on = state.wasGrounded && !state.tween;
   updateTrail(dt, on);
   updatePeerTrails(dt); // each player's own grounded flag decides
@@ -101,7 +101,8 @@ function frame(now) {
   const seq = predict(input, dt); // client-side prediction
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);
-  updateScenery(); // the sky follows the camera and the shared clock
+  updateScenery();
+  gpu?.syncNodes(); // the node shaders read the same sky and clock
   updateHint(reading);
   updateCompass();
   movePeers(dt);

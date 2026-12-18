@@ -96,7 +96,7 @@ function settime(words) {
 function renderer_() {
   const backend =
     GPU && renderer.backend?.isWebGPUBackend ? "WebGPU" : "WebGL 2";
-  say(`drawing with ${backend}${GPU ? " (?webgpu preview)" : ""}`);
+  say(`drawing with ${backend}${GPU ? " (node shaders)" : ""}`);
 }
 
 function addItem(words) {

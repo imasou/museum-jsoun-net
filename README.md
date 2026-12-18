@@ -102,9 +102,16 @@ Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted b
 
 On a phone: drag on the left to walk, drag anywhere else to look, tap an item or `open` to read it, `jump` to jump.
 
-## WebGPU (preview)
+## WebGPU (experimental)
 
-Add `?webgpu` to the address to draw with Three's `WebGPURenderer`, which uses WebGL 2 by itself where there is no WebGPU. So far it draws the halls, lighting, shadows, items, players and a plain sea. The sky shader, clouds, grass, light shafts and the wide-angle pass are still GLSL and are hidden there. The normal address is unchanged.
+The palace draws with WebGL by default. Add `?webgpu` to the address to try Three's `WebGPURenderer` instead. Every shader has a node (TSL) twin in `static/js/gpu/`: sky, clouds, stars, sun and moon, sea, grass and its trail, pollen, light shafts, cloud shadows and the wide-angle pass. Where the browser has no WebGPU the same node shaders run on its WebGL 2 backend. The `renderer` command says which renderer is drawing.
+
+To do:
+
+- [ ] light shafts: check the sun's shadow map, so a beam is cut by something standing in it (a second shadow node next to the cloud-shaded one sends the node builder into endless recursion)
+- [ ] shadows: let the sun's shadow map change size with the quality settings (a resized map leaves the lit materials reading a deleted texture, so it keeps its first size)
+- [ ] pollen: draw as points again if WebGPU gains point sizes (it draws points one pixel wide, so they are small quads for now)
+- [ ] test on real GPUs and compare with the WebGL version
 
 ## Trying multiplayer locally
 
@@ -113,7 +120,7 @@ cp .dev.vars.example .dev.vars        # EDIT_KEY is whatever you put here
 python3 build.py && npx wrangler dev  # http://localhost:8787
 ```
 
-Open `http://localhost:8787/?name=ann` and `http://localhost:8787/?name=bob` in two windows (`python3 build.py --serve` has no server, so it shows `offline`). `?webgpu` adds a label saying which renderer is drawing. On the deployed site the edit key is the value you gave `npx wrangler secret put EDIT_KEY`.
+Open `http://localhost:8787/?name=ann` and `http://localhost:8787/?name=bob` in two windows (`python3 build.py --serve` has no server, so it shows `offline`). On the deployed site the edit key is the value you gave `npx wrangler secret put EDIT_KEY`.
 
 **Chat:** press `t` or `/` to open command line; type message and Enter to send (E2E encrypted).
 

@@ -1,7 +1,7 @@
 // Resolution, settings and automatic graphics scaling.
 import { settings } from "../core/config.js";
 import { state } from "../core/state.js";
-import { camera, renderer } from "../core/renderer.js";
+import { GPU, camera, renderer } from "../core/renderer.js";
 import { post, renderTarget } from "./panini.js";
 import { sun } from "../world/light.js";
 import { rays } from "../world/shafts.js";
@@ -81,7 +81,10 @@ export function applySettings() {
   resetWatch(1500);
   sun.castShadow = drawn.shadows > 0;
   const size = drawn.shadows === 1 ? 2048 : 4096;
-  if (sun.shadow.mapSize.x !== size) {
+  // with WebGPU the map keeps its first size: the lit materials stay bound to the
+  // first map, and a resized one leaves them reading a deleted texture
+  const fixed = GPU && sun.shadow.map;
+  if (sun.shadow.mapSize.x !== size && !fixed) {
     sun.shadow.mapSize.set(size, size);
     if (sun.shadow.map) {
       sun.shadow.map.dispose();
