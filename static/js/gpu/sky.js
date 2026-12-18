@@ -5,6 +5,7 @@ import {
   Discard,
   Fn,
   If,
+  positionGeometry,
   Loop,
   NodeMaterial,
   acos,
@@ -182,13 +183,27 @@ skyMaterial.side = BackSide;
 skyMaterial.depthWrite = false;
 
 // ---- the sea ----
-const hash2 = (p) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
+// a hash without sin(): many GPUs run WGSL's sin() at low precision for large
+// arguments, which turned the noise into visible squares on the sea
+const hash2 = Fn(([p]) => {
+  const q = fract(vec3(p.x, p.y, p.x).mul(0.1031));
+  const r = q.add(dot(q, q.yzx.add(33.33)));
+  return fract(r.x.add(r.y).mul(r.z));
+}).setLayout({
+  name: "hash2",
+  type: "float",
+  inputs: [{ name: "p", type: "vec2" }],
+});
 const noise2 = Fn(([p]) => {
   const i = floor(p);
   const g = fract(p);
   const f = g.mul(g).mul(float(3).sub(g.mul(2)));
   const at = (x, y) => hash2(i.add(vec2(x, y)));
   return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y);
+}).setLayout({
+  name: "noise2",
+  type: "float",
+  inputs: [{ name: "p", type: "vec2" }],
 });
 const fbm2 = Fn(([start]) => {
   let p = start;
@@ -201,9 +216,12 @@ const fbm2 = Fn(([start]) => {
     amp *= 0.5;
   }
   return sum;
+}).setLayout({
+  name: "fbm2",
+  type: "float",
+  inputs: [{ name: "start", type: "vec2" }],
 });
-const swell = Fn(([p]) => {
-  const t = cloudTime;
+const swellAt = Fn(([p, t]) => {
   const warp = vec2(
     fbm2(p.mul(0.02).add(t.mul(0.01))),
     fbm2(p.mul(0.02).sub(t.mul(0.012)).add(5)),
@@ -212,7 +230,15 @@ const swell = Fn(([p]) => {
   const big = fbm2(q.mul(0.09).add(vec2(t.mul(0.05), t.mul(0.03))));
   const small = fbm2(q.mul(0.45).sub(vec2(t.mul(0.08), 0)));
   return big.mul(1.6).add(small.mul(0.35));
+}).setLayout({
+  name: "swell",
+  type: "float",
+  inputs: [
+    { name: "p", type: "vec2" },
+    { name: "t", type: "float" },
+  ],
 });
+const swell = (p) => swellAt(p, cloudTime);
 
 const ROCK_C = vec2(0, (PLATFORM_NORTH + PLATFORM_SOUTH) / 2);
 const ROCK_HALF = vec2(
@@ -221,6 +247,11 @@ const ROCK_HALF = vec2(
 );
 
 const seaColour = Fn(() => {
+  // the sea is drawn on a square grid (see nodes.js): cut it back to the round
+  // 880 m disc the GLSL version uses, so it has no corners
+  If(length(positionGeometry.xy).greaterThan(880), () => {
+    Discard();
+  });
   const vp = positionWorld;
   const toEye = cameraPosition.sub(vp);
   const dist = length(toEye.xz);

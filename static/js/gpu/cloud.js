@@ -19,9 +19,16 @@ import {
 } from "three";
 import { cloudSteps, cloudTime, sunDir } from "./uniforms.js";
 
+// Each helper is a real WGSL function (setLayout) rather than inlined at every
+// call: inlined, the noise made shaders of up to 100 kB that took the GPU
+// driver a long time to compile.
 const hash3 = Fn(([point]) => {
   const p = fract(point.mul(0.3183099).add(0.1)).mul(17);
   return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
+}).setLayout({
+  name: "hash3",
+  type: "float",
+  inputs: [{ name: "point", type: "vec3" }],
 });
 
 const corner = (i, x, y, z) => hash3(i.add(vec3(x, y, z)));
@@ -33,6 +40,10 @@ const noise3 = Fn(([x]) => {
   const lerpX = (y, z) => mix(corner(i, 0, y, z), corner(i, 1, y, z), f.x);
   const lerpY = (z) => mix(lerpX(0, z), lerpX(1, z), f.y);
   return mix(lerpY(0), lerpY(1), f.z);
+}).setLayout({
+  name: "noise3",
+  type: "float",
+  inputs: [{ name: "x", type: "vec3" }],
 });
 
 const fbm3 = Fn(([start]) => {
@@ -45,20 +56,33 @@ const fbm3 = Fn(([start]) => {
     amp *= 0.5;
   }
   return sum;
+}).setLayout({
+  name: "fbm3",
+  type: "float",
+  inputs: [{ name: "start", type: "vec3" }],
 });
 
 // puffs floating low over the sea, between 35 and 95 m
-export const cloudDensity = Fn(([p]) => {
+const densityAt = Fn(([p, drift]) => {
   const hg = clamp(p.y.sub(35).div(60), 0, 1);
   const profile = smoothstep(0, 0.25, hg).mul(
     oneMinus(smoothstep(0.45, 1, hg)),
   );
-  const at = vec3(p.x, p.y.mul(1.4), p.z)
-    .mul(0.02)
-    .add(vec3(cloudTime.mul(0.09), 0, cloudTime.mul(0.03)));
+  const at = vec3(p.x, p.y.mul(1.4), p.z).mul(0.02).add(drift);
   const n = fbm3(at);
   return clamp(n.sub(0.59).add(profile.mul(0.12)).mul(8), 0, 1).mul(profile);
+}).setLayout({
+  name: "cloudDensity",
+  type: "float",
+  inputs: [
+    { name: "p", type: "vec3" },
+    { name: "drift", type: "vec3" },
+  ],
 });
+// (a uniform read inside a function gets the wrong slot in Three r170, so the
+// clock comes in as an argument)
+export const cloudDensity = (p) =>
+  densityAt(p, vec3(cloudTime.mul(0.09), 0, cloudTime.mul(0.03)));
 
 // how much of the sun gets through the clouds to a world point
 export const cloudSun = Fn(([p]) => {

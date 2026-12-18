@@ -2,16 +2,18 @@
 import { select } from "../core/config.js";
 import { myName, pingMs } from "../net/live.js";
 import { peerList } from "../net/peers.js";
+import { deviceIcon, myDevice } from "./devices.js";
 
 const panel = select("#tablist");
 
 const ping = (ms) => (Number.isFinite(ms) ? `${ms} ms` : "-");
 
-function line(name, ms) {
+function line(name, ms, device) {
   const row = document.createElement("div");
   const label = document.createElement("span");
+  label.append(deviceIcon(device ?? "desktop"));
   const time = document.createElement("span");
-  label.textContent = name;
+  label.append(name);
   time.textContent = ping(ms);
   time.className = "ping";
   row.append(label, time);
@@ -23,28 +25,33 @@ function render() {
   const title = document.createElement("b");
   title.textContent = `players online: ${others.length + 1}`;
   const rows = [
-    line(`${myName()} (you)`, pingMs()),
-    ...others.map((peer) => line(peer.name, peer.ping)),
+    line(`${myName()} (you)`, pingMs(), myDevice()),
+    ...others.map((peer) => line(peer.name, peer.ping, peer.device)),
   ];
   panel.replaceChildren(title, ...rows);
 }
 
 let refresh = 0;
 
+function show() {
+  render();
+  panel.hidden = false;
+  clearInterval(refresh);
+  refresh = setInterval(render, 1000); // pings change while it is open
+}
+function hide() {
+  panel.hidden = true;
+  clearInterval(refresh);
+}
+// the players button on a touch screen
+export const toggleTablist = () => (panel.hidden ? show() : hide());
+
 addEventListener("keydown", (e) => {
   if (e.key !== "Tab" || e.target.closest?.("input, textarea, select")) return;
   e.preventDefault(); // keep the browser from moving focus
-  if (!panel.hidden) return;
-  render();
-  panel.hidden = false;
-  refresh = setInterval(render, 1000); // pings change while it is open
+  if (panel.hidden) show();
 });
 addEventListener("keyup", (e) => {
-  if (e.key !== "Tab") return;
-  panel.hidden = true;
-  clearInterval(refresh);
+  if (e.key === "Tab") hide();
 });
-addEventListener("blur", () => {
-  panel.hidden = true;
-  clearInterval(refresh);
-});
+addEventListener("blur", hide);

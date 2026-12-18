@@ -112,6 +112,7 @@ function frame(now) {
   draw();
 }
 
+await gpu?.warmUp();
 renderer.setAnimationLoop(frame);
 
 // A hidden tab gets no animation frames and the browser slows its timers to

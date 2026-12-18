@@ -422,13 +422,73 @@ body.touch {
   overscroll-behavior: none;
 }
 body.touch #pad {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
+  display: grid;
+  grid-template-areas:
+    "zoom open"
+    "hit jump";
+  gap: 0.8rem;
+  align-items: end;
+  justify-items: center;
   position: fixed;
   z-index: 3;
   right: calc(1.2rem + env(safe-area-inset-right, 0px));
   bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px));
+}
+#zoom {
+  grid-area: zoom;
+}
+#open {
+  grid-area: open;
+}
+#hit {
+  grid-area: hit;
+}
+#jump {
+  grid-area: jump;
+}
+#pad #zoom,
+#pad #open {
+  width: 3.4rem;
+  height: 3.4rem;
+}
+#pad svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#pad svg.filled {
+  fill: currentColor;
+  stroke: none;
+}
+#pad button.held {
+  background: var(--fg);
+  color: var(--bg);
+}
+#touchbar {
+  display: none;
+}
+body.touch #touchbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  position: fixed;
+  z-index: 3;
+  top: 3.6rem;
+  left: calc(1.5rem + env(safe-area-inset-left, 0px));
+}
+body.touch #touchbar button {
+  position: static;
+  min-height: 2.4rem;
+  padding: 0 0.9rem;
+  border-radius: 1.2rem;
+  border: 1px solid var(--rule);
+  background: var(--glass);
+  color: var(--fg);
+  touch-action: manipulation;
 }
 #pad button {
   width: 4.2rem;
@@ -587,7 +647,10 @@ body.touch #open-editor {
   display: block;
 }
 body.touch #cmd {
-  display: none;
+  top: 6.4rem;
+  bottom: auto;
+  left: calc(1.5rem + env(safe-area-inset-left, 0px));
+  width: min(24rem, 55vw);
 }
 #online {
   position: fixed;
@@ -675,4 +738,16 @@ body.writing {
   border-radius: 0.6rem;
   background: rgb(20 20 20 / 0.42);
   color: #f4f4f2;
+}
+#tablist svg.device {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.45em;
+  vertical-align: -0.12em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
 }

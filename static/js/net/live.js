@@ -1,5 +1,6 @@
 // The live connection: names, other people, saved edits and the shared clock.
 import { scene } from "../core/renderer.js";
+import { myDevice } from "../ui/devices.js";
 import { player } from "../player/physics.js";
 import { select } from "../core/config.js";
 import { addPeer, peerCount, peerIds, removePeer } from "./peers.js";
@@ -49,7 +50,7 @@ export function setName(name) {
   const clean = name.trim().slice(0, 20) || "guest";
   current = clean;
   localStorage.setItem("palace-name", clean);
-  send({ type: "name", name: clean });
+  send({ type: "name", name: clean, device: myDevice() });
 }
 
 export function send(message) {
@@ -188,7 +189,7 @@ function connect(name) {
   );
   socket.addEventListener("open", () => {
     console.info("[live] WebSocket connected");
-    send({ type: "name", name });
+    send({ type: "name", name, device: myDevice() });
   });
   socket.addEventListener("message", (event) => {
     try {
