@@ -9,6 +9,10 @@ import { camera } from "../core/renderer.js";
 import { loci } from "../world/halls.js";
 import { roomOf } from "./physics.js";
 import { open } from "../ui/card.js";
+import { setZoom } from "../core/state.js";
+import { pressHit, releaseHit } from "./combat.js";
+import { openChat } from "../ui/commands.js";
+import { toggleTablist } from "../ui/tablist.js";
 
 // touch: drag to look, tap an object
 const ray = new THREE.Raycaster();
@@ -93,12 +97,34 @@ canvas.addEventListener("pointerup", (e) => {
 
 export const jumpBtn = select("#jump"),
   openBtn = select("#open");
-jumpBtn.addEventListener("pointerdown", (e) => {
-  jumpBtn.setPointerCapture(e.pointerId);
-  keys[" "] = true;
-});
-for (const n of ["pointerup", "pointercancel"])
-  jumpBtn.addEventListener(n, () => delete keys[" "]);
+
+// a button that does something while a finger is on it
+function holdButton(id, down, up) {
+  const button = select(id);
+  button.addEventListener("pointerdown", (e) => {
+    if (e.isTrusted) button.setPointerCapture(e.pointerId);
+    button.classList.add("held");
+    down();
+  });
+  for (const n of ["pointerup", "pointercancel"])
+    button.addEventListener(n, () => {
+      button.classList.remove("held");
+      up();
+    });
+}
+holdButton(
+  "#jump",
+  () => (keys[" "] = true),
+  () => delete keys[" "],
+);
+holdButton("#hit", pressHit, releaseHit); // hold to keep hitting, as with right click
+holdButton(
+  "#zoom",
+  () => setZoom(true),
+  () => setZoom(false),
+);
+select("#open-chat").onclick = () => openChat();
+select("#open-players").onclick = toggleTablist;
 openBtn.onclick = () => {
   const t = target();
   if (t) open(t, false);
@@ -106,6 +132,11 @@ openBtn.onclick = () => {
 // landscape: where the browser allows it, the first tap goes full screen and locks the turn; elsewhere the page asks you to rotate
 if (IS_TOUCH) {
   document.body.classList.add("touch");
+  // one row of buttons at the top: chat, players, edit and rooms
+  const bar = select("#touchbar");
+  bar.append(select("#open-editor"), select("#open-rooms"));
+  select("#open-editor").textContent = "edit"; // no keys to name on a phone
+  select("#open-rooms").textContent = "rooms";
   addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement)

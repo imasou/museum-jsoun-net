@@ -3,6 +3,9 @@
 // objects it must not grow under.
 import {
   Color,
+  Fn,
+  If,
+  Vector2,
   DoubleSide,
   MeshStandardNodeMaterial,
   attribute,
@@ -19,6 +22,7 @@ import {
   sin,
   smoothstep,
   texture,
+  uniform,
   transformNormalToView,
   varying,
   vec2,
@@ -33,7 +37,7 @@ import {
   glowMats,
 } from "../core/config.js";
 import { U_GRASS, WIND } from "../grass/mask.js";
-import { floorMod } from "./math.js";
+import { floorMod, wrappedSin } from "./math.js";
 import { cloudTime } from "./uniforms.js";
 import { trailLookup } from "./trail.js";
 
@@ -60,19 +64,60 @@ const ground = new Color(GROUND);
 const GROUND_LIN = vec3(ground.r, ground.g, ground.b);
 const wind = vec2(WIND.x, WIND.y);
 
+// One material for all three rings, so WebGPU builds one pipeline instead of
+// three: what differs per ring are uniforms, read from the mesh being drawn.
+const perRing = (read) =>
+  uniform(0).onObjectUpdate(({ object }) => read(object.userData.ring));
+const tile = perRing((ring) => ring.tile);
+const inner = uniform(new Vector2()).onObjectUpdate(({ object }) =>
+  inner.value.set(...object.userData.ring.inn),
+);
+const outer = uniform(new Vector2()).onObjectUpdate(({ object }) =>
+  outer.value.set(...object.userData.ring.out),
+);
+const trailed = perRing((ring) => ring.trail);
+
 // how much of this ring is here at this distance: it thins out blade by blade
-function ringShare(ring, dist) {
-  const [inA, inB] = ring.inn;
-  const [outA, outB] = ring.out;
-  let share = float(1);
-  if (outB > outA)
-    share = share.mul(float(1).sub(smoothstep(outA, outB, dist)));
-  if (inB > inA) share = share.mul(smoothstep(inA, inB, dist));
-  return share;
+function ringShare(dist) {
+  const fadeOut = select(
+    outer.y.greaterThan(outer.x),
+    float(1).sub(smoothstep(outer.x, outer.y, dist)),
+    float(1),
+  );
+  const fadeIn = select(
+    inner.y.greaterThan(inner.x),
+    smoothstep(inner.x, inner.y, dist),
+    float(1),
+  );
+  return fadeOut.mul(fadeIn);
 }
+
+// the inner ring only: near an object, blades fan away from it
+const fanned = Fn(([root]) => {
+  const away = vec2(0, 0).toVar();
+  If(trailed.greaterThan(0.5), () => {
+    const e = 0.3;
+    away.assign(
+      vec2(
+        grassOk(root.add(vec2(e, 0))).sub(grassOk(root.sub(vec2(e, 0)))),
+        grassOk(root.add(vec2(0, e))).sub(grassOk(root.sub(vec2(0, e)))),
+      ),
+    );
+  });
+  return away;
+});
+// the inner ring only: trampled? (xy: pushed away from your path, z: how flat)
+const trampled = Fn(([root]) => {
+  const trample = vec4(0, 0, 0, 0).toVar();
+  If(trailed.greaterThan(0.5), () => {
+    trample.assign(trailLookup(root.div(64)));
+  });
+  return trample;
+});
 
 // how the wind moves a blade rooted here: the gust, its lean and a flutter
 function windAt(root, seed) {
+  const sin = wrappedSin;
   const phase = dot(root, wind).sub(cloudTime.mul(5)); // gusts travel downwind at 5 m/s
   const side = dot(root, vec2(wind.y.negate(), wind.x));
   const gust = sin(phase.mul(0.09).add(sin(side.mul(0.06)).mul(1.6)))
@@ -92,11 +137,10 @@ function windAt(root, seed) {
   return { gust, lean, flutter };
 }
 
-function shape(ring) {
+function shape() {
   const seed = attribute("seed", "vec4");
   const local = positionGeometry; // x across the blade, y along it (0 to 1)
   const cam = cameraPosition.xz;
-  const tile = float(ring.tile);
   const off = floorMod(seed.xy.mul(tile).sub(cam).add(tile.mul(0.5)), tile).sub(
     tile.mul(0.5),
   ); // this blade's spot, wrapped around you
@@ -105,21 +149,13 @@ function shape(ring) {
   const own = fract(
     seed.x.mul(17.3).add(seed.y.mul(131.7)).add(seed.w.mul(7.1)),
   );
-  const live = clamp(ringShare(ring, dist).mul(1.2).sub(own).mul(5), 0, 1).mul(
+  const live = clamp(ringShare(dist).mul(1.2).sub(own).mul(5), 0, 1).mul(
     grassOk(root),
   );
   const widen = dist.mul(0.1).add(1);
   const tall = dist.div(70).add(1); // wider and taller with distance
-  let away = vec2(0, 0); // near an object, blades fan away from it
-  let trample = vec4(0, 0, 0, 0);
-  if (ring.trail) {
-    const e = 0.3;
-    away = vec2(
-      grassOk(root.add(vec2(e, 0))).sub(grassOk(root.sub(vec2(e, 0)))),
-      grassOk(root.add(vec2(0, e))).sub(grassOk(root.sub(vec2(0, e)))),
-    );
-    trample = trailLookup(root.div(64));
-  }
+  const away = fanned(root);
+  const trample = trampled(root);
   const t = local.y;
   const base = seed.z.mul(0.45).add(0.3).mul(tall).mul(live);
   const height = base.mul(float(1).sub(trample.z.mul(0.8)));
@@ -141,8 +177,8 @@ function shape(ring) {
   return { position: vec3(flat.x, rise, flat.y), dist, gust, t };
 }
 
-export function grassMaterial(ring) {
-  const { position, dist, gust, t } = shape(ring);
+export function grassMaterial() {
+  const { position, dist, gust, t } = shape();
   const tint = attribute("color", "vec3");
   const far = mix(tint, GROUND_LIN, smoothstep(20, 110, dist).mul(0.65)); // far blades melt into the lawn
   const lit = far.mul(gust.sub(0.35).mul(t).mul(0.5).add(1)); // a gust makes blades brighten

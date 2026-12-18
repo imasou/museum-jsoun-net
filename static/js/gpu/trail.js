@@ -23,7 +23,7 @@ import {
   smoothstep,
   texture,
   uniform,
-  uv,
+  screenUV,
   vec2,
   vec4,
 } from "three";
@@ -47,10 +47,14 @@ const from = uniform(new Vector2());
 const to = uniform(new Vector2());
 const step = uniform(0);
 const walking = uniform(0);
-const previous = texture(targets[0].texture);
+const previous = texture(targets[0].texture, screenUV);
 
+// Read and write the same texel: WebGPU's render targets are upside down to the
+// quad's uv, so reading the previous map at uv() mirrored it every frame and the
+// trampled blades jumped back and forth. screenUV is the texel being written.
+const texel = screenUV;
 // every texel's world position is the copy of it nearest you, so the map wraps
-const here = to.add(floorMod(uv().mul(64).sub(to).add(32), float(64))).sub(32);
+const here = to.add(floorMod(texel.mul(64).sub(to).add(32), float(64))).sub(32);
 
 const update = Fn(() => {
   const path = to.sub(from);

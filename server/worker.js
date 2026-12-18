@@ -27,6 +27,7 @@ class RateLimiter {
 }
 
 const MAX_PER_IP = 3;
+const DEVICES = ["phone", "tablet", "laptop", "desktop"];
 const IDLE_MS = 120000; // silent this long: the page is frozen or gone
 // Bodies are circles of this radius. Overlapping players push each other with
 // a bounce (E) and a gentle spring; a right click is a 1.7-style knockback.
@@ -162,8 +163,8 @@ export class Palace {
   }
 
   // what other players are allowed to know about someone
-  visible({ id, name, x, y, z, yaw, pitch, zoom, grounded, ping }) {
-    return { id, name, x, y, z, yaw, pitch, zoom, grounded, ping };
+  visible({ id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping }) {
+    return { id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping };
   }
 
   drop(socket) {
@@ -180,9 +181,15 @@ export class Palace {
       this.send({ type: "leave", id: player.id, name: player.name });
   }
 
+  // phone, tablet, laptop or desktop: shown as an icon by the name
+  setDevice(player, device) {
+    player.device = DEVICES.includes(device) ? device : "desktop";
+  }
+
   // the first name makes someone visible: only then do the others hear of them
-  rename(socket, player, name) {
+  rename(socket, player, name, device) {
     player.name = text(name, 20).trim() || "guest";
+    if (device !== undefined || !player.device) this.setDevice(player, device);
     if (player.named) return;
     player.named = true;
     this.send({ type: "join", id: player.id, name: player.name }, socket);
@@ -258,7 +265,8 @@ export class Palace {
     }
     if (!message || typeof message !== "object") return;
     const handlers = {
-      name: () => this.rename(socket, player, message.name),
+      name: () => this.rename(socket, player, message.name, message.device),
+      device: () => this.setDevice(player, message.device),
       move: () => this.move(socket, player, message),
       time: async () =>
         !(await this.setTime(player, message)) && this.refused(socket),

@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { BODY_RADIUS, BODY_HEIGHT, EYE_HEIGHT } from "../core/config.js";
 import { writeTrail } from "../grass/trail.js";
+import { drawDevice } from "../ui/devices.js";
 
 const peers = new Map();
 // match player capsule: radius 0.4, total height 2.1 -> cylinder length = 2.1 - 0.8 = 1.3
@@ -21,17 +22,23 @@ const EYE_GROUP_Y = EYE_HEIGHT - CAPSULE_CENTER_Y, // 0.65 above capsule center
   EYE_SIZE_Y = 0.14,
   EYE_SIZE_Z = 0.22; // elongated along Z (depth)
 
-function label(name) {
+// the name over someone's head, with their device's icon before it
+function label(name, device) {
   const canvas = Object.assign(document.createElement("canvas"), {
     width: 512,
     height: 128,
   });
   const pen = canvas.getContext("2d");
   pen.font = "600 56px 'JetBrains Mono', ui-monospace, monospace";
-  pen.textAlign = "center";
+  pen.textAlign = "left";
   pen.textBaseline = "middle";
   pen.fillStyle = getComputedStyle(document.body).color || "#1d1d1b";
-  pen.fillText(name, 256, 64);
+  const icon = 48;
+  const gap = 14;
+  const width = Math.min(pen.measureText(name).width, 512 - icon - gap);
+  const left = (512 - icon - gap - width) / 2;
+  drawDevice(pen, device, left, 64 - icon / 2, icon);
+  pen.fillText(name, left + icon + gap, 66, width);
   const tex = new THREE.CanvasTexture(canvas);
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
@@ -41,7 +48,7 @@ function label(name) {
   return sprite;
 }
 
-function makeFigure(name) {
+function makeFigure(name, device) {
   const figure = new THREE.Mesh(body, skin.clone()); // own colour: it can flash
   figure.castShadow = true;
   figure.receiveShadow = true;
@@ -60,7 +67,7 @@ function makeFigure(name) {
     eyes.push(eye);
   }
   figure.add(eyeGroup);
-  const nameLabel = label(name);
+  const nameLabel = label(name, device);
   figure.add(nameLabel);
   return { figure, eyeGroup, eyes, nameLabel };
 }
@@ -72,17 +79,18 @@ function resolveTarget(peer) {
 
 export function addPeer(
   scene,
-  { id, name, x, y, z, yaw, pitch, zoom, grounded, ping },
+  { id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping },
 ) {
   let peer = peers.get(id);
   if (!peer) {
-    const made = makeFigure(name);
+    const made = makeFigure(name, device);
     made.figure.position.set(x, y + CAPSULE_CENTER_Y, z);
     made.figure.rotation.y = yaw;
     scene.add(made.figure);
     peer = {
       id,
       name,
+      device,
       figure: made.figure,
       eyeGroup: made.eyeGroup,
       eyes: made.eyes,
@@ -100,11 +108,12 @@ export function addPeer(
   }
   peer.grounded = grounded !== false;
   peer.ping = Number.isFinite(ping) ? ping : null;
-  if (peer.name !== name) {
+  if (peer.name !== name || peer.device !== device) {
     peer.figure.remove(peer.label);
-    peer.label = label(name);
+    peer.label = label(name, device);
     peer.figure.add(peer.label);
     peer.name = name;
+    peer.device = device;
   }
   peer.target.x = x;
   peer.target.y = y;

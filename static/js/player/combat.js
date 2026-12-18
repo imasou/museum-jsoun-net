@@ -10,9 +10,10 @@ const HOLD_AFTER = 250; // milliseconds before a press counts as holding
 const REPEAT = 50; // then as often as the server will look
 let wait = 0;
 let timer = 0;
+let touching = false; // the hit button on a touch screen is held
 
 function strike() {
-  if (!locked()) return stop();
+  if (!locked() && !touching) return stop();
   send({ type: "hit" });
   return undefined;
 }
@@ -31,13 +32,26 @@ function hold() {
   timer = setInterval(strike, REPEAT);
 }
 
-canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-canvas.addEventListener("mousedown", (e) => {
-  if (e.button !== 2 || !locked()) return;
+function press() {
   stop();
   strike();
   swing(); // shown for every swing, not only the ones that land
   wait = setTimeout(hold, HOLD_AFTER);
+}
+
+// the touch screen's hit button: the same press, hold and release
+export function pressHit() {
+  touching = true;
+  press();
+}
+export function releaseHit() {
+  touching = false;
+  stop();
+}
+
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("mousedown", (e) => {
+  if (e.button === 2 && locked()) press();
 });
 addEventListener("mouseup", (e) => {
   if (e.button === 2) stop();

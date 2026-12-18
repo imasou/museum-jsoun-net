@@ -220,13 +220,20 @@ addEventListener("palace:e2e_chat", (e) => {
 });
 // Opens on keydown and swallows the key: on keyup the browser has already
 // seen "/" (Firefox quick find) or "'" and may have grabbed the next keys.
+export function openChat(start = "") {
+  showScrollback();
+  box.classList.add("show", "typing");
+  input.value = start;
+  input.focus();
+}
+// a touch keyboard closes without an Escape key: closing it closes the line
+input.addEventListener("blur", () => {
+  if (document.body.classList.contains("touch")) setTimeout(close, 100);
+});
 addEventListener("keydown", (e) => {
   if (e.key !== "/" && e.key !== "t" && e.key !== "'") return;
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.target.closest?.("input, textarea, select")) return;
   e.preventDefault();
-  showScrollback();
-  box.classList.add("show", "typing");
-  input.value = e.key === "/" ? "/" : ""; // "/" starts a command, t starts chat
-  input.focus();
+  openChat(e.key === "/" ? "/" : ""); // "/" starts a command, t starts chat
 });
