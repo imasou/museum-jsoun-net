@@ -1,0 +1,116 @@
+// Touch controls for phones.
+import * as THREE from "three";
+import { IS_TOUCH, select } from "../core/config.js";
+import { canvas } from "./mouse.js";
+import { state } from "../core/state.js";
+import { keys, look } from "./keyboard.js";
+import { target, toSource } from "../ui/aim.js";
+import { camera } from "../core/renderer.js";
+import { loci } from "../world/halls.js";
+import { roomOf } from "./physics.js";
+import { open } from "../ui/card.js";
+
+// touch: drag to look, tap an object
+const ray = new THREE.Raycaster();
+// the left side of the screen is a walking stick that appears under your thumb, anywhere else looks around; both at once work
+export const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 },
+  stickEl = select("#stick"),
+  knob = stickEl.firstElementChild,
+  REACH = 50;
+
+export function dropStick() {
+  stick.id = null;
+  stick.dx = stick.dy = 0;
+  stickEl.hidden = true;
+}
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  canvas.setPointerCapture(e.pointerId);
+  if (stick.id === null && e.clientX < innerWidth * 0.4) {
+    Object.assign(stick, { id: e.pointerId, x: e.clientX, y: e.clientY });
+    Object.assign(stickEl.style, {
+      left: `${e.clientX}px`,
+      top: `${e.clientY}px`,
+    });
+    knob.style.transform = "";
+    stickEl.hidden = false;
+  } else if (!state.drag)
+    state.drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      lx: e.clientX,
+      ly: e.clientY,
+    };
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerId === stick.id) {
+    let x = (e.clientX - stick.x) / REACH,
+      y = (e.clientY - stick.y) / REACH;
+    const l = Math.max(1, Math.hypot(x, y));
+    x /= l;
+    y /= l;
+    knob.style.transform = `translate(${x * REACH}px, ${y * REACH}px)`;
+    const dead = Math.hypot(x, y) < 0.15;
+    stick.dx = dead ? 0 : x;
+    stick.dy = dead ? 0 : y;
+  } else if (state.drag && e.pointerId === state.drag.id) {
+    look(e.clientX - state.drag.lx, e.clientY - state.drag.ly);
+    state.drag.lx = e.clientX;
+    state.drag.ly = e.clientY;
+  }
+});
+canvas.addEventListener("pointercancel", (e) => {
+  if (e.pointerId === stick.id) dropStick();
+  else if (state.drag && e.pointerId === state.drag.id) state.drag = null;
+});
+canvas.addEventListener("pointerup", (e) => {
+  if (e.pointerId === stick.id) {
+    dropStick();
+    return;
+  }
+  if (!state.drag || e.pointerId !== state.drag.id) return;
+  const moved =
+    Math.hypot(e.clientX - state.drag.x, e.clientY - state.drag.y) > 6;
+  state.drag = null;
+  if (moved) return;
+  ray.setFromCamera(
+    toSource(
+      (e.clientX / innerWidth) * 2 - 1,
+      -(e.clientY / innerHeight) * 2 + 1,
+    ),
+    camera,
+  );
+  const hit = ray.intersectObjects(
+    loci.map((l) => l.g),
+    true,
+  )[0];
+  let o = hit && hit.object;
+  while (o && !o.userData.locus) o = o.parent;
+  if (o && o.userData.locus.roomIndex === roomOf())
+    open(o.userData.locus, true);
+});
+
+export const jumpBtn = select("#jump"),
+  openBtn = select("#open");
+jumpBtn.addEventListener("pointerdown", (e) => {
+  jumpBtn.setPointerCapture(e.pointerId);
+  keys[" "] = true;
+});
+for (const n of ["pointerup", "pointercancel"])
+  jumpBtn.addEventListener(n, () => delete keys[" "]);
+openBtn.onclick = () => {
+  const t = target();
+  if (t) open(t, false);
+};
+// landscape: where the browser allows it, the first tap goes full screen and locks the turn; elsewhere the page asks you to rotate
+if (IS_TOUCH) {
+  document.body.classList.add("touch");
+  addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement)
+        await document.documentElement.requestFullscreen();
+      await screen.orientation.lock("landscape");
+    } catch (e) {} // iPhones allow neither
+  });
+}

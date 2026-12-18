@@ -1,0 +1,86 @@
+// The item card and travel between items.
+import { inspect, player, roomOf, wrap } from "../player/physics.js";
+import { EYE_HEIGHT, REDUCED_MOTION, select } from "../core/config.js";
+import { card, fade, panel } from "./elements.js";
+import { state } from "../core/state.js";
+import { lockIn, unlock } from "../player/mouse.js";
+import { loci } from "../world/halls.js";
+
+// ---- card, travel --------------------------------------------------------------------
+function go(l) {
+  if (l.roomIndex !== roomOf() || REDUCED_MOTION) {
+    fade.classList.add("on");
+    setTimeout(() => {
+      Object.assign(player, {
+        x: l.sx,
+        z: l.sz,
+        y: l.lvl,
+        yaw: l.yaw,
+        pitch: 0,
+        vx: 0,
+        vz: 0,
+        vy: 0,
+      });
+      state.tween = null;
+      fade.classList.remove("on");
+    }, 230);
+    return;
+  }
+  state.tween = {
+    t: 0,
+    x: player.x,
+    z: player.z,
+    yaw: player.yaw,
+    pitch: player.pitch,
+    dy: wrap(l.yaw - player.yaw),
+    tp: 0,
+    b: l,
+  };
+}
+export function open(l, travel) {
+  const was = card.classList.contains("on");
+  state.current = l;
+  select("#c-meta").textContent = `${l.room} · ${l.k}/${l.of}`;
+  select("#c-title").textContent = l.title;
+  select("#c-image").textContent = l.image;
+  select("#c-recall").textContent = l.recall;
+  card.classList.add("on");
+  state.grace = performance.now() + 500;
+  unlock(); // free the cursor so the card's buttons can be clicked
+  if (!was)
+    Object.assign(inspect, {
+      x: player.x,
+      y: player.y + EYE_HEIGHT + state.stepOff,
+      z: player.z,
+      yaw: player.yaw,
+      pitch: player.pitch,
+    });
+  if (travel && l.roomIndex !== roomOf()) go(l);
+}
+export function close() {
+  card.classList.remove("on");
+  if (state.wantLock) lockIn();
+}
+export function nav(d) {
+  open(
+    loci[
+      (state.current
+        ? state.current.i + d + loci.length
+        : d > 0
+          ? 0
+          : loci.length - 1) % loci.length
+    ],
+    true,
+  );
+}
+select("#next").onclick = () => nav(1);
+select("#prev").onclick = () => nav(-1);
+select("#close").onclick = close;
+select("#open-settings").onclick = () => {
+  unlock();
+  panel.hidden = false;
+};
+select("#close-settings").onclick = () => {
+  panel.hidden = true;
+  if (state.wantLock) lockIn();
+};

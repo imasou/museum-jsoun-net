@@ -1,0 +1,23 @@
+# generated
+public/
+.cache/
+
+# python
+__pycache__/
+*.pyc
+.ruff_cache/
+.venv/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# private notes
+handoff.md
+
+# local secrets
+.dev.vars
+.wrangler/

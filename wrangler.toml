@@ -1,0 +1,15 @@
+name = "museum-jsoun-net"
+main = "server/worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "PALACE"
+class_name = "Palace"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Palace"]

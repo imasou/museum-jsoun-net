@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    />
+    <title>memory palace</title>
+    <meta name="color-scheme" content="light" />
+    <link rel="stylesheet" href="palace.css" />
+    <script>
+      // ?webgpu swaps in the WebGPU build of Three.js (preview)
+      const build = location.search.includes("webgpu") ? "webgpu" : "module";
+      const map = document.createElement("script");
+      map.type = "importmap";
+      map.textContent = JSON.stringify({
+        imports: { three: `./vendor/three.${build}.min.js` },
+      });
+      document.currentScript.after(map);
+    </script>
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="cross"></div>
+    <div id="hitmark">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path
+          d="M20 2l-9 9 2 2 9-9V2h-2zM9.6 12.4l-5 5-1.3-1.3-1.4 1.4 2.3 2.3L2 21.6 3.4 23l1.3-1.3 2.3 2.3 1.4-1.4-1.3-1.3 5-5z"
+        />
+      </svg>
+    </div>
+    <div id="compass" aria-hidden="true">
+      <div id="compass-track"></div>
+      <span id="compass-deg"></span>
+    </div>
+    <header>
+      <a href="https://ima.jsoun.net/">← ima.jsoun.net</a>
+      <div>
+        <span>f3 · controls · tab · players</span
+        ><button id="unstuck" type="button">unstuck</button
+        ><button id="open-settings" type="button">settings</button>
+      </div>
+    </header>
+    <div id="keys" hidden>
+      <p><b>click</b> look around (esc to release, then esc closes panels)</p>
+      <p><b>w a s d</b> or <b>arrows</b> walk / turn</p>
+      <p><b>, .</b> strafe</p>
+      <p><b>pgup pgdn</b> look · <b>end</b> centre</p>
+      <p>
+        <b>space</b> jump · <b>click</b> open · <b>right click</b> knock back ·
+        <b>x</b> close
+      </p>
+      <p><b>n p</b> next / previous · <b>left alt</b> free cursor</p>
+      <p><b>u</b> unstuck (again to go further back)</p>
+      <p><b>c</b> hold · zoom (binoculars)</p>
+      <p><b>t</b> / <b>/</b> chat & commands</p>
+    </div>
+    <aside id="card">
+      <p id="c-meta"></p>
+      <h1 id="c-title"></h1>
+      <p id="c-image"></p>
+      <p id="c-recall"></p>
+      <div class="nav">
+        <button id="prev" type="button">← prev</button>
+        <button id="next" type="button">next →</button>
+        <button id="close" type="button">close</button>
+      </div>
+    </aside>
+    <section id="settings" hidden>
+      <h2>settings</h2>
+      <div id="opts"></div>
+      <button id="close-settings" type="button">close</button>
+    </section>
+    <div id="hint"></div>
+    <div id="tablist" hidden></div>
+    <div id="cmd">
+      <div id="cmd-scroll"></div>
+      <div id="cmd-log"></div>
+      <input
+        id="cmd-in"
+        maxlength="200"
+        placeholder="command or chat, try help"
+      />
+    </div>
+    <span id="online"></span>
+    <form id="join" class="panel" hidden>
+      <input name="username" maxlength="20" placeholder="username" required />
+      <button>join</button>
+    </form>
+    <form id="editor" class="panel" hidden>
+      <b id="edit-note"></b>
+      <select name="room"></select>
+      <input name="heading" maxlength="60" placeholder="title" required />
+      <select name="shape">
+        <option>book</option>
+        <option>open</option>
+        <option>page</option>
+        <option>stack</option>
+      </select>
+      <input name="color" type="color" />
+      <textarea
+        name="image"
+        maxlength="600"
+        placeholder="the picture"
+      ></textarea>
+      <textarea
+        name="recall"
+        maxlength="600"
+        placeholder="what it stands for"
+      ></textarea>
+      <input name="key" type="password" placeholder="edit key" />
+      <button>save</button>
+      <button type="button" name="remove">remove</button>
+      <button type="button" name="cancel">cancel</button>
+    </form>
+    <form id="rooms" class="panel" hidden>
+      <b>rooms</b>
+      <select name="room"></select>
+      <input name="title" maxlength="40" placeholder="room name" />
+      <input name="key" type="password" placeholder="edit key" />
+      <span id="rooms-note"></span>
+      <button type="button" name="add">add as new room</button>
+      <button type="button" name="rename">rename</button>
+      <button type="button" name="remove">remove</button>
+      <button type="button" name="cancel">cancel</button>
+    </form>
+    <button id="open-rooms" type="button">rooms (r)</button>
+    <button id="open-editor" type="button">edit (i)</button>
+    <div id="stick" hidden><i></i></div>
+    <div id="pad">
+      <button id="open" type="button" hidden>open</button
+      ><button id="jump" type="button">jump</button>
+    </div>
+    <div id="rotate"><p>turn your phone sideways</p></div>
+    <div id="fade"></div>
+    <noscript
+      ><p style="position: fixed; top: 40%; width: 100%; text-align: center">
+        this page needs javascript and webgl.
+      </p></noscript
+    >
+  </body>
+</html>

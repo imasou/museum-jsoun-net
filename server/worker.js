@@ -1,0 +1,472 @@
+// One shared palace: saved content, edits, and everyone's positions.
+import { ROOMS } from "../static/content.js";
+import { change, replace, text } from "./content.js";
+
+// Simple in-memory rate limiter (per Durable Object instance)
+class RateLimiter {
+  constructor() {
+    this.requests = new Map(); // ip -> { count, windowStart }
+  }
+  check(ip, maxRequests = 30, windowMs = 60000) {
+    const now = Date.now();
+    const entry = this.requests.get(ip);
+    if (!entry || now - entry.windowStart > windowMs) {
+      this.requests.set(ip, { count: 1, windowStart: now });
+      return true;
+    }
+    if (entry.count >= maxRequests) return false;
+    entry.count++;
+    return true;
+  }
+  cleanup() {
+    const now = Date.now();
+    for (const [ip, entry] of this.requests) {
+      if (now - entry.windowStart > 60000) this.requests.delete(ip);
+    }
+  }
+}
+
+const MAX_PER_IP = 3;
+const IDLE_MS = 120000; // silent this long: the page is frozen or gone
+// Bodies are circles of this radius. Overlapping players push each other with
+// a bounce (E) and a gentle spring; a right click is a 1.7-style knockback.
+const BODY = 0.4;
+const BOUNCE = 0.3;
+const SPRING = 6; // metres a second per metre of overlap
+const MAX_PUSH = 6;
+
+// Right click is a Minecraft 1.7 hit (no damage here, so only its rules):
+// - reach 3 blocks from the eye along where you look, against the target's
+//   box made 0.1 bigger all round
+// - no cooldown for the attacker, but whoever was hit cannot be hit again
+//   for 10 ticks (half a second)
+// - knockback: halve the victim's speed, add 0.4 blocks a tick away from the
+//   attacker, add 0.4 up, and never let the upward speed pass 0.4
+// 1.7 speeds are per 1/20 s tick with its own gravity (0.08) and air drag
+// (0.91). The same arc here, with this world's gravity of 22 m/s^2 and no air
+// drag, is: up 6.6 m/s (peaks 1 block high, as 0.4 does there) and 4.7 m/s
+// sideways (about 2.8 blocks before landing, as there).
+const EYE = 1.7;
+const BODY_HEIGHT = 1.85;
+const HIT_REACH = 3.2; // to the capsule's surface, a little more than 1.7's 3
+// the hit zone is a rounded capsule (radius BODY + HIT_MARGIN), not a box:
+// 0.15 fatter than the body, so about 0.5 across at eye height as the old
+// box was, and nobody is hit by an empty corner
+const HIT_MARGIN = 0.15;
+const HURT_TIME = 500; // milliseconds: 10 ticks
+const KB_SIDE = 4.7;
+const KB_UP = 6.6;
+// The game has no sprint key, so a hit while moving faster than 3 m/s (about
+// half walking speed) counts as a sprint hit: 1.4 times the sideways knockback.
+const SPRINT_SPEED = 3;
+const SPRINT_BONUS = 1.4;
+
+const HEX = /^[0-9a-f]{1,3000}$/;
+const finite = (n) => Number.isFinite(n);
+const number = (n, fallback) => (finite(n) ? n : fallback);
+
+export class Palace {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.players = new Map(); // socket -> what other players may see
+    this.ips = new Map(); // socket -> address, never sent to anyone
+    this.ipCounts = new Map();
+    this.touched = new Map(); // when each pair of players last pushed
+    this.nextId = 1;
+    this.timeShift = 0; // seconds: a time command moves the shared clock
+    this.rateLimiter = new RateLimiter();
+    this.publicKeys = new Map(); // player id -> hex public key
+    state.blockConcurrencyWhile(async () => {
+      this.timeShift = (await state.storage.get("timeShift")) ?? 0;
+    });
+  }
+
+  async rooms() {
+    return (await this.state.storage.get("rooms")) ?? structuredClone(ROOMS);
+  }
+
+  now() {
+    return Date.now() + this.timeShift * 1000;
+  }
+
+  // null if this address may connect, otherwise the refusal
+  refuse(request) {
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    if (ip === "unknown") return null; // local development
+    if (!this.rateLimiter.check(ip, 10, 60000))
+      return new Response("rate limited", { status: 429 });
+    if ((this.ipCounts.get(ip) ?? 0) >= MAX_PER_IP)
+      return new Response("too many connections", { status: 429 });
+    return null;
+  }
+
+  async fetch(request) {
+    const path = new URL(request.url).pathname;
+    if (path === "/api/palace")
+      return request.method === "PUT"
+        ? this.put(request)
+        : Response.json(await this.rooms());
+    const wrong = request.headers.get("Upgrade") !== "websocket";
+    if (wrong || this.players.size >= 32)
+      return new Response("unavailable", { status: 426 });
+    const refused = this.refuse(request);
+    if (refused) return refused;
+    const [client, socket] = Object.values(new WebSocketPair());
+    socket.accept();
+    this.join(socket, request);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  send(message, except) {
+    const data = JSON.stringify(message);
+    for (const socket of this.players.keys()) {
+      if (socket === except) continue;
+      try {
+        socket.send(data);
+      } catch (e) {
+        this.drop(socket); // a dead connection must not stop the rest
+      }
+    }
+  }
+
+  join(socket, request) {
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    this.ips.set(socket, ip);
+    this.ipCounts.set(ip, (this.ipCounts.get(ip) ?? 0) + 1);
+    const player = { id: this.nextId++, name: "guest", x: 0, y: 0, z: 62 };
+    Object.assign(player, {
+      yaw: 0,
+      pitch: 0,
+      zoom: 1,
+      sent: 0,
+      seen: Date.now(),
+    });
+    const angle = Math.random() * Math.PI * 2; // spread the spawns out
+    const radius = 3 + Math.random() * 2;
+    player.x = Math.sin(angle) * radius;
+    player.z = 62 + Math.cos(angle) * radius;
+    const others = [...this.players.values()]
+      .filter((p) => p.named)
+      .map((p) => ({
+        ...this.visible(p),
+        publicKey: this.publicKeys.get(p.id),
+      }));
+    this.players.set(socket, player);
+    const you = this.visible(player);
+    const now = this.now();
+    socket.send(JSON.stringify({ type: "welcome", now, you, others }));
+    socket.addEventListener("message", (e) => this.receive(socket, e.data));
+    socket.addEventListener("close", () => this.drop(socket));
+    socket.addEventListener("error", () => this.drop(socket));
+  }
+
+  // what other players are allowed to know about someone
+  visible({ id, name, x, y, z, yaw, pitch, zoom, grounded, ping }) {
+    return { id, name, x, y, z, yaw, pitch, zoom, grounded, ping };
+  }
+
+  drop(socket) {
+    const player = this.players.get(socket);
+    if (!player) return; // already gone: close and error both land here
+    const ip = this.ips.get(socket);
+    this.ipCounts.set(ip, Math.max(0, (this.ipCounts.get(ip) ?? 1) - 1));
+    this.ips.delete(socket);
+    this.publicKeys.delete(player.id);
+    this.players.delete(socket);
+    for (const key of [...this.touched.keys()])
+      if (key.split("-").includes(String(player.id))) this.touched.delete(key);
+    if (player.named)
+      this.send({ type: "leave", id: player.id, name: player.name });
+  }
+
+  // the first name makes someone visible: only then do the others hear of them
+  rename(socket, player, name) {
+    player.name = text(name, 20).trim() || "guest";
+    if (player.named) return;
+    player.named = true;
+    this.send({ type: "join", id: player.id, name: player.name }, socket);
+    this.send({ type: "move", ...this.visible(player) }, socket);
+  }
+
+  move(socket, player, message) {
+    const { x, y, z, yaw, pitch, zoom, seq } = message;
+    if (![x, y, z, yaw].every(finite)) return;
+    if (Math.abs(x) > 1000 || Math.abs(z) > 1000 || Math.abs(y) > 100) return;
+    this.track(player, x, z);
+    Object.assign(player, { x, y, z, yaw });
+    player.grounded = message.grounded !== false;
+    player.pitch = number(pitch, 0);
+    player.zoom = number(zoom, 1);
+    // Position is the client's; the server decides who pushes whom (collide).
+    const own = { x, y, z, yaw, pitch: player.pitch, zoom: player.zoom };
+    const reply = { type: "reconciled", ...own, seq: number(seq, 0) };
+    socket.send(JSON.stringify(reply));
+    this.collide(socket, player);
+    const now = Date.now();
+    if (!player.named || now - player.sent < 50) return; // at most 20 a second
+    player.sent = now;
+    this.send({ type: "move", ...this.visible(player) }, socket);
+  }
+
+  // answers a ping at once; the client times the round trip and reports the
+  // last one it measured, which is shown to everyone in the tab list
+  ping(socket, player, message) {
+    const ms = Number(message.ms);
+    player.ping = finite(ms) && ms >= 0 && ms < 10000 ? Math.round(ms) : null;
+    socket.send(JSON.stringify({ type: "pong", t: number(message.t, 0) }));
+  }
+
+  async setTime(player, message) {
+    const sec = Number(message.sec);
+    if (!finite(sec) || !this.allowed(message.key)) return false;
+    this.timeShift = sec - Date.now() / 1000;
+    await this.state.storage.put("timeShift", this.timeShift);
+    this.send({ type: "time", now: this.now(), by: player.name });
+    return true;
+  }
+
+  relayKey(socket, player, message) {
+    if (typeof message.key !== "string" || !HEX.test(message.key)) return;
+    this.publicKeys.set(player.id, message.key);
+    this.send({ type: "e2e_key", from: player.id, key: message.key }, socket);
+  }
+
+  relayChat(socket, player, message) {
+    const { to, ciphertext, iv } = message;
+    if (!HEX.test(ciphertext) || !HEX.test(iv) || !finite(to)) return;
+    const reply = JSON.stringify({
+      type: "e2e_chat",
+      from: player.id,
+      ciphertext,
+      iv,
+    });
+    for (const [other, p] of this.players)
+      if (p.id === to && other !== socket) other.send(reply);
+  }
+
+  async receive(socket, data) {
+    const player = this.players.get(socket);
+    if (!player) return; // a message that arrives after the connection closed
+    player.seen = Date.now();
+    this.sweep();
+    let message;
+    try {
+      message = JSON.parse(String(data).slice(0, 8000));
+    } catch (e) {
+      return;
+    }
+    if (!message || typeof message !== "object") return;
+    const handlers = {
+      name: () => this.rename(socket, player, message.name),
+      move: () => this.move(socket, player, message),
+      time: async () =>
+        !(await this.setTime(player, message)) && this.refused(socket),
+      e2e_key: () => this.relayKey(socket, player, message),
+      e2e_chat: () => this.relayChat(socket, player, message),
+      hit: () => this.hit(socket, player),
+      ping: () => this.ping(socket, player, message),
+      edit: () => this.save(socket, message),
+      room: () => this.save(socket, message),
+    };
+    await handlers[message.type]?.();
+  }
+
+  // drops players who have said nothing for a long time (a frozen page that
+  // never closed its connection); checked at most every 5 seconds
+  sweep() {
+    const now = Date.now();
+    if (now - (this.swept ?? 0) < 5000) return;
+    this.swept = now;
+    const gone = [...this.players].filter(([, p]) => now - p.seen > IDLE_MS);
+    for (const [socket] of gone) {
+      try {
+        socket.close(1001, "idle");
+      } catch (e) {
+        // already closed
+      }
+      this.drop(socket);
+    }
+  }
+
+  // speed from the last two positions, smoothed
+  track(player, x, z) {
+    const now = Date.now();
+    const dt = Math.min(
+      0.25,
+      Math.max(0.01, (now - (player.at ?? now)) / 1000),
+    );
+    const had = player.at !== undefined;
+    player.at = now;
+    const vx = had ? (x - player.x) / dt : 0;
+    const vz = had ? (z - player.z) / dt : 0;
+    player.vx = ((player.vx ?? 0) + vx) / 2;
+    player.vz = ((player.vz ?? 0) + vz) / 2;
+    // a hit ends the sprint bonus until you have slowed down (let go of
+    // forward) and built up speed again
+    if (Math.hypot(player.vx, player.vz) < SPRINT_SPEED)
+      player.sprintOff = false;
+  }
+
+  // tell one player to add speed; their own physics does the rest
+  push(socket, vx, vz, vy = 0, replace = false) {
+    const cap = (v) => Math.max(-12, Math.min(12, v));
+    const message = { type: "push", vx: cap(vx), vz: cap(vz), vy, replace };
+    try {
+      socket.send(JSON.stringify(message));
+    } catch (e) {
+      this.drop(socket);
+    }
+  }
+
+  // Overlapping players trade momentum and are eased apart, with no walls
+  // and no snapping: each gets an impulse and moves by its own physics.
+  collide(socket, a) {
+    const now = Date.now();
+    for (const [other, b] of this.players) {
+      if (other === socket || !b.named || !a.named) continue;
+      const dx = a.x - b.x;
+      const dz = a.z - b.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= BODY * 2 || Math.abs(a.y - b.y) > 1.5) continue;
+      const key = [a.id, b.id].sort().join("-");
+      if (now - (this.touched.get(key) ?? 0) < 60) continue;
+      this.touched.set(key, now);
+      const nx = d > 1e-6 ? dx / d : 1;
+      const nz = d > 1e-6 ? dz / d : 0;
+      const closing = Math.max(0, -((a.vx - b.vx) * nx + (a.vz - b.vz) * nz));
+      const j = (closing * (1 + BOUNCE)) / 2 + ((BODY * 2 - d) * SPRING) / 2;
+      const push = Math.min(MAX_PUSH, j);
+      this.push(socket, nx * push, nz * push);
+      this.push(other, -nx * push, -nz * push);
+    }
+  }
+
+  // how far along the ray a capsule (segment y0..y1 above (x, z), radius r) is
+  // hit, or null if it is missed: the side tube and both rounded ends
+  rayCapsule(o, d, at, y0, y1, r) {
+    const ox = o.x - at.x;
+    const oz = o.z - at.z;
+    let best = null;
+    const keep = (t) => {
+      if (t >= 0 && (best === null || t < best)) best = t;
+    };
+    const flat = d.x * d.x + d.z * d.z;
+    if (flat > 1e-9) {
+      const bq = ox * d.x + oz * d.z;
+      const disc = bq * bq - flat * (ox * ox + oz * oz - r * r);
+      if (disc >= 0) {
+        const t = (-bq - Math.sqrt(disc)) / flat;
+        const y = o.y + t * d.y;
+        if (y >= y0 && y <= y1) keep(t);
+      }
+    }
+    for (const cy of [y0, y1]) {
+      const oy = o.y - cy;
+      const bq = ox * d.x + oy * d.y + oz * d.z;
+      const c = ox * ox + oy * oy + oz * oz - r * r;
+      const disc = bq * bq - c;
+      if (disc < 0) continue;
+      const t = -bq - Math.sqrt(disc);
+      const y = o.y + Math.max(t, 0) * d.y;
+      if ((cy === y0 && y <= y0) || (cy === y1 && y >= y1) || c < 0)
+        keep(Math.max(t, 0));
+    }
+    return best;
+  }
+
+  // the closest player the attacker's look ray hits within reach
+  target(socket, a) {
+    const eye = { x: a.x, y: a.y + EYE, z: a.z };
+    const dir = {
+      x: -Math.sin(a.yaw) * Math.cos(a.pitch),
+      y: Math.sin(a.pitch),
+      z: -Math.cos(a.yaw) * Math.cos(a.pitch),
+    };
+    const r = BODY + HIT_MARGIN;
+    let best = null;
+    for (const [other, b] of this.players) {
+      if (other === socket || !b.named) continue;
+      const t = this.rayCapsule(
+        eye,
+        dir,
+        b,
+        b.y + BODY,
+        b.y + BODY_HEIGHT - BODY,
+        r,
+      );
+      if (t !== null && t <= HIT_REACH && (!best || t < best.t))
+        best = { other, b, t };
+    }
+    return best;
+  }
+
+  // right click, the 1.7 way (see the notes at the top)
+  hit(socket, a) {
+    const now = Date.now();
+    if (!a.named || now - (a.lastSwing ?? 0) < 50) return; // one tick of spam guard
+    a.lastSwing = now;
+    const best = this.target(socket, a);
+    if (!best || now < (best.b.hurtUntil ?? 0)) return; // missed, or still protected
+    best.b.hurtUntil = now + HURT_TIME;
+    const dx = best.b.x - a.x;
+    const dz = best.b.z - a.z;
+    const f = Math.hypot(dx, dz) || 1;
+    const fast =
+      !a.sprintOff && Math.hypot(a.vx ?? 0, a.vz ?? 0) > SPRINT_SPEED;
+    a.sprintOff = true; // sprint is cancelled by hitting, as in 1.7
+    const side = KB_SIDE * (fast ? SPRINT_BONUS : 1);
+    this.push(best.other, (dx / f) * side, (dz / f) * side, KB_UP, true);
+    this.send({ type: "hurt", id: best.b.id }); // everyone sees the red flash
+  }
+
+  allowed(key) {
+    const wanted = String(this.env.EDIT_KEY ?? "").trim();
+    return wanted !== "" && typeof key === "string" && key.trim() === wanted;
+  }
+
+  // says why, so a missing secret is not mistaken for a mistyped key
+  refused(socket) {
+    const set = String(this.env.EDIT_KEY ?? "").trim() !== "";
+    socket.send(JSON.stringify({ type: "refused", keySet: set }));
+  }
+
+  async store(rooms) {
+    await this.state.storage.put("rooms", rooms);
+    this.send({ type: "changed" });
+  }
+
+  async save(socket, message) {
+    const rooms = this.allowed(message.key)
+      ? change(await this.rooms(), message)
+      : null;
+    if (rooms) await this.store(rooms);
+    else this.refused(socket);
+  }
+
+  async put(request) {
+    const body = await request.text();
+    if (body.length > 200000) return new Response("too big", { status: 413 });
+    let message;
+    try {
+      message = JSON.parse(body);
+    } catch (e) {
+      return new Response("not JSON", { status: 400 });
+    }
+    if (!this.allowed(message?.key))
+      return new Response("wrong key", { status: 403 });
+    const rooms = replace(await this.rooms(), message.rooms);
+    if (!rooms) return new Response("nothing to save", { status: 400 });
+    await this.store(rooms);
+    return new Response("saved");
+  }
+}
+
+export default {
+  fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    if (path === "/api/palace" || path === "/api/live")
+      return env.PALACE.get(env.PALACE.idFromName("main")).fetch(request);
+    return env.ASSETS.fetch(request);
+  },
+};
