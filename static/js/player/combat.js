@@ -6,6 +6,7 @@
 import { send } from "../net/live.js";
 import { holdSword, swing } from "../ui/feedback.js";
 import { canvas, locked } from "./mouse.js";
+import { player } from "./physics.js";
 
 const HOLD_AFTER = 250; // milliseconds before a press counts as holding
 const REPEAT = 50; // then as often as the server will look
@@ -15,7 +16,9 @@ let touching = false; // the hit button on a touch screen is held
 
 function strike() {
   if (!locked() && !touching) return stop();
-  send({ type: "hit" });
+  // where you were looking when you swung: the server checks the hit against
+  // this, not against wherever your last position update had you looking
+  send({ type: "hit", yaw: player.yaw, pitch: player.pitch });
   return undefined;
 }
 

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { BODY_RADIUS, BODY_HEIGHT, EYE_HEIGHT } from "../core/config.js";
 import { writeTrail } from "../grass/trail.js";
 import { drawDevice } from "../ui/devices.js";
+import { newTrack, record, shownPose } from "./smoothing.js";
 
 /** @typedef {import("../../../types/protocol").Device} Device */
 /** @typedef {{ x: number, z: number }} Spot */
@@ -16,13 +17,11 @@ import { drawDevice } from "../ui/devices.js";
  * @property {THREE.Group} eyeGroup
  * @property {THREE.Mesh[]} eyes
  * @property {THREE.Sprite} label
- * @property {THREE.Vector3} to where the figure is heading (capsule centre)
- * @property {{ x: number, y: number, z: number }} target their feet, as sent
+ * @property {import("./smoothing.js").Track} track their recent updates
+ * @property {{ x: number, y: number, z: number }} target their feet, as drawn
  * @property {Spot | null} last their last trail point
- * @property {number} yaw
- * @property {number} pitch
  * @property {number} zoom
- * @property {{ yaw: number, pitch: number, zoom: number }} shown eased copies
+ * @property {number} shownZoom eased copy
  * @property {boolean} grounded
  * @property {number | null} [ping]
  * @property {number} [hurt] seconds of red flash left
@@ -104,18 +103,13 @@ function makeFigure(name, device) {
   return { figure, eyeGroup, eyes, nameLabel };
 }
 
-function resolveTarget(/** @type {Peer} */ peer) {
-  // server handles collision; just update visual target (capsule center)
-  peer.to.set(peer.target.x, peer.target.y + CAPSULE_CENTER_Y, peer.target.z);
-}
-
 /**
  * @param {THREE.Scene} scene
- * @param {import("../../../types/protocol").Visible} peer
+ * @param {import("../../../types/protocol").Visible & { t?: number }} peer
  */
 export function addPeer(
   scene,
-  { id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping },
+  { id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping, t },
 ) {
   let peer = peers.get(id);
   if (!peer) {
@@ -131,13 +125,11 @@ export function addPeer(
       eyeGroup: made.eyeGroup,
       eyes: made.eyes,
       label: made.nameLabel,
-      to: new THREE.Vector3(x, y + CAPSULE_CENTER_Y, z),
+      track: newTrack(),
       target: { x, y, z },
       last: null,
-      yaw,
-      pitch: pitch ?? 0,
       zoom: zoom ?? 1,
-      shown: { yaw, pitch: pitch ?? 0, zoom: zoom ?? 1 }, // eased copies
+      shownZoom: zoom ?? 1,
       grounded: grounded !== false,
     };
     peers.set(id, peer);
@@ -151,13 +143,8 @@ export function addPeer(
     peer.name = name;
     peer.device = device;
   }
-  peer.target.x = x;
-  peer.target.y = y;
-  peer.target.z = z;
-  peer.yaw = yaw;
-  peer.pitch = pitch ?? 0;
+  record(peer.track, { x, y, z, yaw, pitch: pitch ?? 0 }, t);
   peer.zoom = zoom ?? 1;
-  resolveTarget(peer);
 }
 
 /**
@@ -184,24 +171,27 @@ export const peerName = (/** @type {any} */ id) =>
   peers.get(Number(id))?.name ?? "someone";
 export const peerIds = () => [...peers.values()].map((p) => p.id);
 
-// Updates arrive at most 20 a second; the figure turns and squints toward them
-// a little every frame instead of in steps. Yaw takes the short way round.
+// Draw each figure where its player was a moment ago (see smoothing.js); the
+// squint eases toward theirs.
 /**
  * @param {Peer} peer
  * @param {number} k
  */
-function easeLook(peer, k) {
-  const { shown } = peer;
-  const turn = ((peer.yaw - shown.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
-  shown.yaw += turn * k;
-  shown.pitch += (peer.pitch - shown.pitch) * k;
-  shown.zoom += (peer.zoom - shown.zoom) * k;
+function placeFigure(peer, k) {
+  const pose = shownPose(peer.track);
+  if (pose) {
+    peer.target = { x: pose.x, y: pose.y, z: pose.z };
+    peer.figure.position.set(pose.x, pose.y + CAPSULE_CENTER_Y, pose.z);
+    peer.figure.rotation.y = pose.yaw; // body only yaws
+    peer.eyeGroup.rotation.x = pose.pitch; // eyes only pitch
+  }
+  peer.shownZoom += (peer.zoom - peer.shownZoom) * k;
 }
 
 function squintEyes() {
   // each peer squints based on THEIR zoom state (sent from their client)
   for (const peer of peers.values()) {
-    const zoom = peer.shown.zoom;
+    const zoom = peer.shownZoom;
     const s = zoom > 1 ? Math.max(0.4, 2.0 - zoom) : 1; // less squint (min 0.4)
     for (const eye of peer.eyes) eye.scale.set(1, s, 1);
   }
@@ -238,14 +228,10 @@ function tint(peer, dt) {
  * @param {number} dt
  */
 export function movePeers(dt) {
-  // faster interpolation for 20ms tick rate (50Hz)
   const k = 1 - Math.exp(-20 * dt);
-  for (const { figure, to } of peers.values()) figure.position.lerp(to, k);
   for (const peer of peers.values()) {
     tint(peer, dt);
-    easeLook(peer, k);
-    peer.figure.rotation.y = peer.shown.yaw; // body only yaws
-    peer.eyeGroup.rotation.x = peer.shown.pitch; // eyes only pitch
+    placeFigure(peer, k);
   }
   squintEyes();
 }
