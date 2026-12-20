@@ -300,6 +300,9 @@ header button + button {
 }
 #c-meta {
   margin: 0;
+  white-space: nowrap; /* one line always, so nothing below it moves */
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--muted);
   font-size: 0.75rem;
 }
