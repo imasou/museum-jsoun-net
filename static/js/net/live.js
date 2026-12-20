@@ -249,9 +249,12 @@ function measurePing() {
   send({ type: "ping", t: performance.now(), ms: myPing });
 }
 
+// Positions go out from main.js, with the step number and the clock; this
+// only keeps the label current. (It used to send a second, bare position 50
+// times a second as well, which doubled the traffic and made every other
+// update arrive out of step.)
 function tick() {
-  const { x, y, z, yaw, pitch } = player;
-  const live = send({ type: "move", x, y, z, yaw, pitch, zoom: state.zoom });
+  const live = socket?.readyState === WebSocket.OPEN;
   select("#online").textContent = live
     ? `online: ${peerCount() + 1}`
     : "offline (no server)";
@@ -270,7 +273,7 @@ function start() {
     current = name ?? "guest";
     form.hidden = true;
     connect(current);
-    setInterval(tick, 20); // 50Hz
+    setInterval(tick, 500);
     setInterval(measurePing, 2000);
   };
   if (name) return join();
