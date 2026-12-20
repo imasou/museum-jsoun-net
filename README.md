@@ -5,7 +5,8 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 
 **Features**
 
-- One building per module and one floor per week, with stairs between the floors; the sample palace is in `static/content.js`
+- One building per module and one floor per week, with stairs between the floors; the palace shipped with the site is in `static/content.js` (Maths Year 2)
+- Each item stands on its table as a cue object (a mug, a ladder, a bell curve, …) and its card shows maths typeset with KaTeX
 - First-person walking and jumping, with a card for each item and a set route through them
 - A day/night cycle: 10 minutes from noon to midnight and 10 back
 - Touch controls on phones, played in landscape
@@ -35,18 +36,18 @@ No packages to install. Reload the page to pick up edits in `static/`.
 static/
   index.html      page and HUD
   palace.css      HUD styling
-  content.js      the sample palace (modules, weeks, items)
+  content.js      the palace shipped with the site (modules, weeks, items)
   modules.js      the palace's shape, shared with the server
   data.js         loads the saved palace (or the sample)
   js/main.js      loads everything, runs the frame loop
   js/core/        constants, shared state, renderer
-  js/world/       light, sky, clouds, halls, items, course, day and night
+  js/world/       light, sky, clouds, halls, items and their cue objects (things.js), course, day and night
   js/grass/       mask, blades, shader, trail, motes
   js/player/      physics, keyboard, mouse, touch
   js/loop/        the per-frame steps: input, movement, camera, scenery, hints
   js/ui/          card, compass, settings
   js/view/        wide-angle pass, graphics scaling
-  fonts/, vendor/ bundled fonts and Three.js, with their licences
+  fonts/, vendor/ bundled fonts, Three.js and KaTeX, with their licences
   _headers        response headers for the host
 build.py          copies static/ to public/ and serves it
 public/           generated output (git-ignored)
@@ -84,7 +85,7 @@ npx -p typescript@5.7.2 tsc -p .         # the same check CI runs
 
 ## Adding to the palace
 
-A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a building in a row along the north edge, and each week is one floor of it, week 1 on the ground floor. Stairs go up the east wall from even floors and the west wall from odd ones, through a railed hole in the floor above. The order of the items on a floor is the route. Limits: 8 modules, 14 weeks a module, 12 items a week.
+A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a building in a row along the north edge, and each week is one floor of it, week 1 on the ground floor. Stairs go up the east wall from even floors and the west wall from odd ones, through a railed hole in the floor above. Items stand on tables round each floor, clockwise from the door, with gaps for the door and the stairs; the order of the items on a floor is the route. Only the floors next to you have their items drawn. Limits: 8 modules, 14 weeks a module, 30 items a week.
 
 A palace saved before modules (a list of rooms) still loads: each old room becomes a module with one week. It is saved in the new shape (storage key `modules`) the next time something is edited, and the old `rooms` entry is left as it was.
 
@@ -93,10 +94,12 @@ Each item has:
 | field | meaning |
 | --- | --- |
 | `title` | the cue |
-| `shape` | `book`, `open`, `page` or `stack` |
+| `shape` | what stands on the table: `book`, `open`, `page`, `stack`, or a cue object (`SHAPES` in `static/modules.js` lists them all) |
 | `color` | optional, such as `0xff2e88` |
-| `image` | the vivid picture |
-| `recall` | what it stands for |
+| `image` | optional: a picture to go with it, shown on the card |
+| `recall` | what it stands for; maths in LaTeX between `$…$`, or `$$…$$` on a line of its own |
+
+The `title` can hold LaTeX too. A new cue object is a builder in `static/js/world/things.js` plus its name in `SHAPES`; the server only keeps shapes from that list. Cards are typeset with KaTeX (`static/vendor/katex/`, loaded from the site like Three.js) with `trust: false`, so card text can't add links or HTML.
 
 ## Controls
 
@@ -236,5 +239,6 @@ The site makes no requests to third parties. The browser stores the settings, us
   and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License 1.1.
   Their licence texts sit beside the font files and must stay with them.
 - [Three.js](https://threejs.org/) is bundled under the MIT licence (`static/vendor/LICENSE-three.txt`).
+- [KaTeX](https://katex.org/) 0.19.1 is bundled under the MIT licence (`static/vendor/katex/LICENSE.txt`), with only its woff2 fonts.
 
 `/fingerprint <name>` shows a code to compare out loud with that player, to check their chat key was not swapped.

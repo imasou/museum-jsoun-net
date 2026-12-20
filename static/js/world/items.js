@@ -1,8 +1,11 @@
 // @ts-check
-// The books and pages to be remembered.
+// The things to be remembered: a book shape, or a cue object from things.js.
 import { std } from "./clouds.js";
 import * as THREE from "three";
+import { BUILDS } from "./things.js";
 import { box, pageMat } from "./materials.js";
+
+const dark = std(0x2b2b30, 0.6);
 
 // ---- books and pages -----------------------------------------------------------------
 /**
@@ -14,6 +17,10 @@ export function makeObj(kind, color) {
   const cover = std(new THREE.Color(color), 0.45);
   const g = new THREE.Group(),
     o = new THREE.Group();
+  const build = /** @type {Record<string, import("./things.js").Build>} */ (
+    BUILDS
+  )[kind];
+  if (build) return o.add(...build(cover, pageMat, dark));
   let lift = 0.08;
   if (kind === "open") {
     const l = box(0.5, 0.02, 0.7, pageMat, -0.26, 0.04, 0),

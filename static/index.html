@@ -9,6 +9,8 @@
     <title>memory palace</title>
     <meta name="color-scheme" content="light" />
     <link rel="stylesheet" href="palace.css" />
+    <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+    <script defer src="vendor/katex/katex.min.js"></script>
     <script>
       // ?webgpu swaps in the WebGPU build of Three.js (preview)
       const build = location.search.includes("webgpu") ? "webgpu" : "module";
@@ -114,17 +116,12 @@
       <b id="edit-note"></b>
       <select name="room"></select>
       <input name="heading" maxlength="60" placeholder="title" required />
-      <select name="shape">
-        <option>book</option>
-        <option>open</option>
-        <option>page</option>
-        <option>stack</option>
-      </select>
+      <select name="shape"></select>
       <input name="color" type="color" />
       <textarea
         name="image"
         maxlength="600"
-        placeholder="the picture"
+        placeholder="a picture to go with it (optional)"
       ></textarea>
       <textarea
         name="recall"

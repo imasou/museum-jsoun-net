@@ -299,9 +299,20 @@ header button + button {
   color: var(--muted);
   font: italic 1.4rem/1.5 var(--display);
 }
+#c-image:empty {
+  display: none;
+}
 #c-recall {
   margin: 0 0 2rem;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+#c-recall .katex-display {
+  margin: 0.6em 0;
+  text-align: left;
+}
+#c-recall .katex-display > .katex {
+  text-align: left;
 }
 .nav {
   display: flex;
