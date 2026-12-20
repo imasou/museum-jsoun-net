@@ -1,3 +1,4 @@
+// @ts-check
 // Places the camera: where you stand, blended towards the item being read.
 import { EYE_HEIGHT, FOCUS_ZOOM, NARROW_SCREEN } from "../core/config.js";
 import { camera } from "../core/renderer.js";
@@ -9,6 +10,9 @@ import { updateRenderTargetForZoom } from "../view/quality.js";
 let focus = 0;
 
 // ease the inspect view toward the open item
+/**
+ * @param {number} dt
+ */
 function followItem(dt) {
   const item = state.current;
   if (!item) return;
@@ -23,6 +27,10 @@ function followItem(dt) {
 // zoom in and slide the picture so the object sits in the free half
 // state.zoom is controlled by the z key (binoculars); focus zoom only applies when reading
 let lastZoom = 1;
+/**
+ * @param {boolean | undefined} reading
+ * @param {number} dt
+ */
 function frameItem(reading, dt) {
   focus += ((reading ? 1 : 0) - focus) * (1 - Math.exp(-8 * dt));
   const focusZoom = 1 + FOCUS_ZOOM * focus;
@@ -41,6 +49,10 @@ function frameItem(reading, dt) {
   document.body.classList.toggle("reading", reading);
 }
 
+/**
+ * @param {any} reading
+ * @param {number} dt
+ */
 export function placeCamera(reading, dt) {
   frameItem(reading, dt);
   followItem(dt);

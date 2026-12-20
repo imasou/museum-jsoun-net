@@ -1,9 +1,9 @@
+// @ts-check
 // The lawn in node form (the GLSL is in grass/shader.js): every blade is placed
 // from its seed, wrapped around you, shaped by the wind, the trail and the
 // objects it must not grow under.
 import {
   Color,
-  Fn,
   If,
   Vector2,
   DoubleSide,
@@ -37,16 +37,18 @@ import {
   glowMats,
 } from "../core/config.js";
 import { U_GRASS, WIND } from "../grass/mask.js";
-import { floorMod, wrappedSin } from "./math.js";
+import { floorMod, wrappedSin, nodeFn } from "./math.js";
 import { cloudTime } from "./uniforms.js";
 import { trailLookup } from "./trail.js";
+
+/** @typedef {import("../grass/blades.js").GrassRing} GrassRing */
 
 const MASK = U_GRASS.grassMask.value;
 const WIDTH = PLATFORM_WIDTH;
 const DEPTH = PLATFORM_SOUTH - PLATFORM_NORTH;
 
 // 1 where grass may grow, 0 under objects, with a crisp edge
-export function grassOk(xz) {
+export function grassOk(/** @type {TSLNode} */ xz) {
   const at = vec2(
     xz.x.add(WIDTH / 2).div(WIDTH),
     xz.y.sub(PLATFORM_NORTH).div(DEPTH),
@@ -66,19 +68,22 @@ const wind = vec2(WIND.x, WIND.y);
 
 // One material for all three rings, so WebGPU builds one pipeline instead of
 // three: what differs per ring are uniforms, read from the mesh being drawn.
-const perRing = (read) =>
-  uniform(0).onObjectUpdate(({ object }) => read(object.userData.ring));
+/** @returns {GrassRing} the ring of the mesh being drawn */
+const ringOf = (/** @type {import("three").NodeFrame} */ { object }) =>
+  /** @type {import("three").Object3D} */ (object).userData.ring;
+const perRing = (/** @type {(ring: GrassRing) => number} */ read) =>
+  uniform(0).onObjectUpdate((frame) => read(ringOf(frame)));
 const tile = perRing((ring) => ring.tile);
-const inner = uniform(new Vector2()).onObjectUpdate(({ object }) =>
-  inner.value.set(...object.userData.ring.inn),
+const inner = uniform(new Vector2()).onObjectUpdate((frame) =>
+  inner.value.set(...ringOf(frame).inn),
 );
-const outer = uniform(new Vector2()).onObjectUpdate(({ object }) =>
-  outer.value.set(...object.userData.ring.out),
+const outer = uniform(new Vector2()).onObjectUpdate((frame) =>
+  outer.value.set(...ringOf(frame).out),
 );
 const trailed = perRing((ring) => ring.trail);
 
 // how much of this ring is here at this distance: it thins out blade by blade
-function ringShare(dist) {
+function ringShare(/** @type {TSLNode} */ dist) {
   const fadeOut = select(
     outer.y.greaterThan(outer.x),
     float(1).sub(smoothstep(outer.x, outer.y, dist)),
@@ -93,7 +98,7 @@ function ringShare(dist) {
 }
 
 // the inner ring only: near an object, blades fan away from it
-const fanned = Fn(([root]) => {
+const fanned = nodeFn(([root]) => {
   const away = vec2(0, 0).toVar();
   If(trailed.greaterThan(0.5), () => {
     const e = 0.3;
@@ -107,7 +112,7 @@ const fanned = Fn(([root]) => {
   return away;
 });
 // the inner ring only: trampled? (xy: pushed away from your path, z: how flat)
-const trampled = Fn(([root]) => {
+const trampled = nodeFn(([root]) => {
   const trample = vec4(0, 0, 0, 0).toVar();
   If(trailed.greaterThan(0.5), () => {
     trample.assign(trailLookup(root.div(64)));
@@ -116,7 +121,7 @@ const trampled = Fn(([root]) => {
 });
 
 // how the wind moves a blade rooted here: the gust, its lean and a flutter
-function windAt(root, seed) {
+function windAt(/** @type {TSLNode} */ root, /** @type {TSLNode} */ seed) {
   const sin = wrappedSin;
   const phase = dot(root, wind).sub(cloudTime.mul(5)); // gusts travel downwind at 5 m/s
   const side = dot(root, vec2(wind.y.negate(), wind.x));

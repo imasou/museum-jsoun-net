@@ -1,3 +1,4 @@
+// @ts-check
 // Light shafts through windows and doorways.
 import { CLOUD_GLSL, shareCloud } from "./clouds.js";
 import * as THREE from "three";
@@ -7,7 +8,8 @@ import { scene } from "../core/renderer.js";
 // ---- light shafts: a soft prism for each sunlit window or doorway, drawn only where the sun's shadow map says light arrives ----
 // the WebGPU build has no uniform helpers: it draws gpu/shafts.js instead
 const mergeUniforms =
-  THREE.UniformsUtils?.merge ?? ((list) => Object.assign({}, ...list));
+  THREE.UniformsUtils?.merge ??
+  ((/** @type {any} */ list) => Object.assign({}, ...list));
 
 export const shaftMat = shareCloud(
   new THREE.ShaderMaterial({
@@ -58,8 +60,21 @@ export const rays = new THREE.Group();
 scene.add(rays);
 // an opening in a wall: corner (ox, oy, oz), running (ux, uz) along the wall, h tall, (nx, nz) pointing into the room.
 // The prism is swept away from the sun until its top edge reaches the floor, and re-swept as the sun moves.
+/**
+ * @type {{ m: THREE.Mesh; unit: THREE.TypedArray; ox: number; oy: number; oz: number; ux: number; uz: number; h: number; nx: number; nz: number; }[]}
+ */
 const beams = [],
   sweep = new THREE.Vector3();
+/**
+ * @param {number} ox
+ * @param {number} oy
+ * @param {number} oz
+ * @param {number} ux
+ * @param {number} uz
+ * @param {number} h
+ * @param {number} nx
+ * @param {number} nz
+ */
 export function beam(ox, oy, oz, ux, uz, h, nx, nz, mat = shaftMat) {
   const geo = new THREE.BoxGeometry(1, 1, 1),
     pos = geo.attributes.position,

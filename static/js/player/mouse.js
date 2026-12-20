@@ -1,3 +1,4 @@
+// @ts-check
 // Mouse look and pointer lock.
 import { select } from "../core/config.js";
 import { state } from "../core/state.js";
@@ -22,8 +23,9 @@ export const lockIn = () => {
   }
 };
 canvas.addEventListener("click", (e) => {
-  if (e.pointerType === "touch") return;
-  if (e.button !== 0) return; // only the left button picks things up or locks
+  const click = /** @type {PointerEvent} */ (e);
+  if (click.pointerType === "touch") return;
+  if (click.button !== 0) return; // only the left button picks things up or locks
   if (!locked()) {
     if (settingsOpen()) return;
     canvas.requestPointerLock();

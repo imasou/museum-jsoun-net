@@ -1,3 +1,4 @@
+// @ts-check
 // End-to-end encrypted chat using Web Crypto API (ECDH + AES-GCM)
 // Each client generates an ECDH keypair on P-256, exchanges public keys,
 // derives shared secret per peer, encrypts messages with AES-GCM.
@@ -9,10 +10,19 @@ import { send } from "./live.js";
 const ALGO_ECDH = { name: "ECDH", namedCurve: "P-256" };
 const ALGO_HKDF = { name: "HKDF", hash: "SHA-256" };
 
+/**
+ * @type {CryptoKeyPair | null}
+ */
 let myKeyPair = null;
+/**
+ * @type {Uint8Array<ArrayBuffer> | null}
+ */
 let myPublicKeyRaw = null; // Uint8Array (uncompressed X9.62)
 const peerPublicKeys = new Map(); // id -> CryptoKey (public)
 const sharedSecrets = new Map(); // id -> CryptoKey (AES-GCM)
+/**
+ * @type {string | null}
+ */
 let myId = null; // assigned by server in welcome message (numeric)
 
 // Generate our ECDH keypair on load
@@ -26,18 +36,29 @@ async function initE2E() {
 }
 const ready = initE2E(); // the key pair exists before the first message uses it
 
+/**
+ * @param {ArrayLike<any> | Iterable<any>} bytes
+ */
 function bytesToHex(bytes) {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
+/**
+ * @param {string} hex
+ */
 function hexToBytes(hex) {
   if (typeof hex !== "string" || !/^([0-9a-f]{2})+$/.test(hex))
     throw new Error("not hex");
-  return new Uint8Array(hex.match(/../g).map((byte) => parseInt(byte, 16)));
+  return new Uint8Array(
+    (hex.match(/../g) ?? []).map((byte) => parseInt(byte, 16)),
+  );
 }
 
 // Call this when we receive our server-assigned ID
+/**
+ * @param {number} id
+ */
 export async function setMyId(id) {
   myId = String(id);
   await ready;
@@ -46,10 +67,14 @@ export async function setMyId(id) {
 
 // Send our public key to all peers (via server relay)
 function broadcastPublicKey() {
+  if (!myPublicKeyRaw) return;
   send({ type: "e2e_key", key: bytesToHex(myPublicKeyRaw) });
 }
 
 // Handle incoming e2e messages from live.js (non-async, returns promises)
+/**
+ * @param {{ type: "e2e_key"; from: number; key: string; } | { type: "e2e_chat"; from: number; ciphertext: string; iv: string; }} message
+ */
 export function handleE2EMessage(message) {
   try {
     if (message.type === "e2e_key")
@@ -57,10 +82,17 @@ export function handleE2EMessage(message) {
     else if (message.type === "e2e_chat")
       receiveEncryptedChat(message.from, message.ciphertext, message.iv);
   } catch (e) {
-    console.warn("[e2e] ignored a malformed message:", e.message); // from a peer
+    console.warn(
+      "[e2e] ignored a malformed message:",
+      /** @type {Error} */ (e).message,
+    ); // from a peer
   }
 }
 
+/**
+ * @param {any} fromId
+ * @param {any} hexKey
+ */
 function receivePeerPublicKey(fromId, hexKey) {
   if (String(fromId) === myId) return; // ignore own
   const raw = hexToBytes(hexKey);
@@ -71,7 +103,7 @@ function receivePeerPublicKey(fromId, hexKey) {
       // derive shared secret
       return crypto.subtle.deriveBits(
         { name: "ECDH", public: peerPubKey },
-        myKeyPair.privateKey,
+        /** @type {CryptoKeyPair} */ (myKeyPair).privateKey,
         256,
       );
     })
@@ -108,6 +140,9 @@ let historyTaken = false;
 
 // The oldest player in the room hands a newcomer the recent chat, encrypted
 // like any message. It goes to the scrollback, not up as new messages.
+/**
+ * @param {any} newId
+ */
 async function sendHistoryIfOldest(newId) {
   const mine = Number(myId);
   if (Number(newId) < mine || peerIds().some((id) => Number(id) < mine)) return;
@@ -127,6 +162,10 @@ async function sendHistoryIfOldest(newId) {
 }
 
 // accepted once, and only from the oldest player here
+/**
+ * @param {any} fromId
+ * @param {string} plaintext
+ */
 function takeHistory(fromId, plaintext) {
   const oldest = Math.min(...peerIds().map(Number));
   if (historyTaken || Number(fromId) !== oldest) return;
@@ -138,6 +177,11 @@ function takeHistory(fromId, plaintext) {
   }
 }
 
+/**
+ * @param {any} fromId
+ * @param {any} ciphertextHex
+ * @param {any} ivHex
+ */
 function receiveEncryptedChat(fromId, ciphertextHex, ivHex) {
   const key = sharedSecrets.get(String(fromId));
   if (!key) {
@@ -163,6 +207,10 @@ function receiveEncryptedChat(fromId, ciphertextHex, ivHex) {
 }
 
 // Encrypt a message for a specific peer
+/**
+ * @param {any} peerId
+ * @param {string | undefined} plaintext
+ */
 export async function encryptForPeer(peerId, plaintext) {
   const key = sharedSecrets.get(String(peerId));
   if (!key) return null; // no shared secret yet
@@ -178,6 +226,9 @@ export async function encryptForPeer(peerId, plaintext) {
 
 // Send encrypted chat to all peers (broadcast)
 // Returns how many people it was sent to
+/**
+ * @param {any} plaintext
+ */
 export async function sendE2EChat(plaintext) {
   const ids = peerIds();
   let sent = 0;
@@ -198,19 +249,24 @@ export async function sendE2EChat(plaintext) {
 
 // A short code both people can compare out loud. The server hands out the
 // public keys, so only this check tells you it was not swapped on the way.
+/**
+ * @param {any} peerId
+ */
 export async function fingerprint(peerId) {
   const theirs = peerPublicKeys.get(String(peerId));
   if (!theirs) return null;
   const raw = await crypto.subtle.exportKey("raw", theirs);
-  const both = [myPublicKeyRaw, new Uint8Array(raw)]
-    .map(bytesToHex)
+  const both = [/** @type {Uint8Array} */ (myPublicKeyRaw), new Uint8Array(raw)]
+    .map((bytes) => bytesToHex(bytes))
     .sort()
     .join("");
   const hash = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(both),
   );
-  return bytesToHex(new Uint8Array(hash).slice(0, 6)).match(/.{4}/g).join(" ");
+  return (
+    bytesToHex(new Uint8Array(hash).slice(0, 6)).match(/.{4}/g)?.join(" ") ?? ""
+  );
 }
 
 // Export for debugging

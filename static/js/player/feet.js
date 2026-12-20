@@ -1,3 +1,4 @@
+// @ts-check
 // Your own lower body: a straight matte white cylinder, a bit thinner than you and a
 // third of your height, seen when you look down. It is lit like everything
 // else but casts and receives no shadow, and only this window has it.

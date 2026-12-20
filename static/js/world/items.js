@@ -1,9 +1,14 @@
+// @ts-check
 // The books and pages to be remembered.
 import { std } from "./clouds.js";
 import * as THREE from "three";
 import { box, pageMat } from "./materials.js";
 
 // ---- books and pages -----------------------------------------------------------------
+/**
+ * @param {string} kind
+ * @param {THREE.ColorRepresentation} color
+ */
 export function makeObj(kind, color) {
   // lies flat: the group's origin sits on the surface it rests on
   const cover = std(new THREE.Color(color), 0.45);

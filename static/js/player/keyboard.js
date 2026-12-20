@@ -1,3 +1,4 @@
+// @ts-check
 // Keyboard controls and unstuck.
 import { state, setZoom } from "../core/state.js";
 import { lockIn, locked, unlock } from "./mouse.js";
@@ -7,8 +8,10 @@ import { close, nav } from "../ui/card.js";
 import { player, trail } from "./physics.js";
 import { dropStick } from "./touch.js";
 
+/** @type {Record<string, boolean>} */
 export const keys = {};
-const keyOf = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+const keyOf = (/** @type {KeyboardEvent} */ e) =>
+  e.key.length === 1 ? e.key.toLowerCase() : e.key;
 addEventListener("keydown", (e) => {
   const k = keyOf(e);
   keys[k] = true;
@@ -71,6 +74,10 @@ addEventListener("blur", () => {
   state.drag = null;
 });
 
+/**
+ * @param {number} dx
+ * @param {number} dy
+ */
 export function look(dx, dy) {
   if (card.classList.contains("on") && performance.now() > state.grace) close(); // looking away puts it down
   const s = (0.0022 * settings.sens * (settings.fov / 90)) / state.zoom;

@@ -1,3 +1,4 @@
+// @ts-check
 // What a hit looks like: the hit figure flashes deep red for everyone, and a
 // small sword shows under your crosshair each time you swing.
 import { getMyId } from "../net/live.js";
@@ -13,6 +14,9 @@ export function swing() {
 }
 
 // while the button is held the sword stays put instead of animating
+/**
+ * @param {boolean} on
+ */
 export function holdSword(on) {
   const mark = select("#hitmark");
   if (on) mark.classList.remove("on");

@@ -1,3 +1,4 @@
+// @ts-check
 // Sky fill, the sun or moon, and its shadow map.
 import * as THREE from "three";
 import { scene } from "../core/renderer.js";

@@ -1,8 +1,19 @@
+// @ts-check
 // Constants, shared uniforms and the saved settings.
 import { ROOMS } from "../../data.js";
 import * as THREE from "three";
 
-export const select = (s) => document.querySelector(s);
+/**
+ * An element the page is known to have: a missing one is a bug in index.html, so it
+ * throws at load. Elements of a more specific kind are cast where they are declared.
+ * @param {string} selector
+ * @returns {HTMLElement}
+ */
+export function select(selector) {
+  const element = document.querySelector(selector);
+  if (!(element instanceof HTMLElement)) throw new Error(`missing ${selector}`);
+  return element;
+}
 export const REDUCED_MOTION = matchMedia(
   "(prefers-reduced-motion: reduce)",
 ).matches;
@@ -71,6 +82,9 @@ export const U_RAYK = { value: 0.5 }; // strength of the light shafts
 export const SUN_RAY = new THREE.Color(1.0, 0.96, 0.86),
   MOON_RAY = new THREE.Color(0.22, 0.42, 1.0),
   U_RAYCOL = { value: SUN_RAY.clone() };
+/**
+ * @type {any[]}
+ */
 export const glowMats = []; // materials whose own glow has to dim at night
 
 // settings (saved in this browser)

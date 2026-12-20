@@ -1,9 +1,11 @@
+// @ts-check
 // The settings panel.
 import { select, settings } from "../core/config.js";
 import { state } from "../core/state.js";
 import { applySettings } from "../view/quality.js";
 
 // ---- settings ------------------------------------------------------------------------
+/** @type {any[][]} */
 const OPTS = [
   // key, label, then min / max / step for a slider, a list for a menu, or nothing for a switch
   ["auto", "lower graphics when slow"],
@@ -17,26 +19,29 @@ const OPTS = [
   ["clouds", "clouds", ["off", "low", "high"]],
   ["grass", "grass and wind", ["off", "low", "high"]],
 ];
+/** @type {Record<string, any>} */
+const values = settings;
 OPTS.forEach(([key, label, a, b, step]) => {
   const row = document.createElement("label"),
     name = document.createElement("span"),
     out = document.createElement("output");
+  /** @type {any} */
   const input = document.createElement(Array.isArray(a) ? "select" : "input");
   name.textContent = label;
   if (Array.isArray(a)) {
-    a.forEach((t, i) => input.add(new Option(t, i)));
-    input.value = settings[key];
+    a.forEach((t, i) => input.add(new Option(t, String(i))));
+    input.value = values[key];
   } else if (a === undefined) {
     input.type = "checkbox";
-    input.checked = settings[key];
+    input.checked = values[key];
   } else {
     Object.assign(input, { type: "range", min: a, max: b, step });
-    input.value = settings[key];
+    input.value = values[key];
   }
   const read = () => {
-    settings[key] =
+    values[key] =
       input.type === "checkbox" ? input.checked : parseFloat(input.value);
-    out.textContent = input.type === "range" ? settings[key] : "";
+    out.textContent = input.type === "range" ? values[key] : "";
   };
   input.oninput = input.onchange = () => {
     read();

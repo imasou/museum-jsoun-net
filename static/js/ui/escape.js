@@ -1,3 +1,4 @@
+// @ts-check
 // Esc closes whatever is open: the item card, settings, the editors and the
 // controls list. (With the cursor locked the browser uses the first Esc to
 // release it, so that one never reaches the page.) The command line and the
