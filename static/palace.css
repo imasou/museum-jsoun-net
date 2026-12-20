@@ -270,6 +270,7 @@ header button + button {
   padding: 5rem 3rem 3rem;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   border-width: 0 0 0 1px;
   transform: translateX(100%);
   visibility: hidden;
@@ -285,11 +286,17 @@ header button + button {
     visibility 0s;
 }
 /* the header and prev/next stay put; only the middle changes, and scrolls if long */
+/* the same height on every card, so the header and nav stay put */
 #c-body {
-  flex: 1 1 auto;
-  min-height: 0;
+  height: min(21rem, 60vh);
   overflow-y: auto;
   margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center; /* a short note sits in the middle */
+}
+#c-body > :last-child {
+  margin-bottom: 0;
 }
 #c-meta {
   margin: 0;
@@ -332,6 +339,11 @@ header button + button {
     padding: 1.5rem;
     border-width: 1px 0 0;
     transform: translateY(100%);
+  }
+  #c-body {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
   }
   #c-title {
     font-size: 2rem;
@@ -573,6 +585,11 @@ body.touch header {
     justify-content: flex-start;
     overflow: auto;
     padding: 3rem 1.5rem 1rem;
+  }
+  #c-body {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
   }
   #c-title {
     font-size: 1.8rem;
