@@ -1,3 +1,4 @@
+// @ts-check
 // The lawn: blade shapes and the rings around the player.
 import * as THREE from "three";
 import { GLOW, GROUND } from "../world/materials.js";
@@ -37,6 +38,9 @@ export const GRASS_RINGS = [
     trail: 0,
   },
 ];
+/**
+ * @param {number} verts
+ */
 function makeBlade(verts) {
   // 7 vertices (a tapering blade with a pointed tip) or 3 (a plain triangle), 1 unit tall; the shader sizes it
   const base = new THREE.Color(0x56a243),
@@ -70,6 +74,9 @@ function makeBlade(verts) {
   return g;
 }
 export const grass = new THREE.Group();
+/**
+ * @param {number} seed
+ */
 function seededRandom(seed) {
   let a = seed;
   return () => {
@@ -80,6 +87,10 @@ function seededRandom(seed) {
   };
 }
 
+/**
+ * @param {{ tile?: number; inn?: number[]; out?: number[]; n: any; verts: any; trail?: number; }} ring
+ * @param {number} k
+ */
 function ringGeometry(ring, k) {
   const blade = makeBlade(ring.verts);
   const geo = new THREE.InstancedBufferGeometry();
@@ -96,6 +107,9 @@ function ringGeometry(ring, k) {
   return geo;
 }
 
+/**
+ * @param {{ tile: any; inn: any; out: any; n?: number[]; verts?: number; trail: any; }} ring
+ */
 function ringMaterial(ring) {
   const mat = std(0xffffff, 1, GLOW, GROUND);
   mat.vertexColors = true;
@@ -108,7 +122,9 @@ function ringMaterial(ring) {
     gTrail: { value: ring.trail },
   };
   // identical text for every ring (only uniforms differ): one shared program
-  mat.onBeforeCompile = (shader) => {
+  mat.onBeforeCompile = (
+    /** @type {{ uniforms: any; vertexShader: string; fragmentShader: string; }} */ shader,
+  ) => {
     lighting(shader);
     Object.assign(shader.uniforms, U_GRASS, U_TRAIL, uniforms);
     shader.vertexShader = shader.vertexShader

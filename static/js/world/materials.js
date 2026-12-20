@@ -1,3 +1,4 @@
+// @ts-check
 // Matte materials and the box helper.
 import { std } from "./clouds.js";
 import * as THREE from "three";
@@ -12,7 +13,15 @@ export const wallMat = std(0xffffff, 1, GLOW),
   blockMat = std(0xffffff, 1, GLOW),
   pageMat = std(0xffffff, 1, GLOW),
   woodMat = std(0xffffff, 1, GLOW);
-export const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
+export const box = (
+  /** @type {number} */ w,
+  /** @type {number} */ h,
+  /** @type {number} */ d,
+  /** @type {any[]} */ m,
+  x = 0,
+  y = 0,
+  z = 0,
+) => {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   b.position.set(x, y, z);
   b.castShadow = b.receiveShadow = true;

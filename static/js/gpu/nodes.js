@@ -1,3 +1,4 @@
+// @ts-check
 // With ?webgpu: swaps every GLSL shader for its node (TSL) twin, which WebGPU
 // (or the WebGL 2 backend it falls back to) can draw.
 import * as THREE from "three";
@@ -15,11 +16,15 @@ import { shadeSunByClouds } from "./sunshade.js";
 import { syncUniforms } from "./uniforms.js";
 export { drawWide } from "./panini.js";
 
+/**
+ * @type {{ visible: any; geometry: { setDrawRange: (arg0: number, arg1: number) => void; }; } | null}
+ */
 let pollen = null;
 
 // once a frame: the shared sky values, and the pollen follows the quality settings
 export function syncNodes() {
   syncUniforms();
+  if (!pollen) return;
   pollen.visible = motes.visible;
   pollen.geometry.setDrawRange(0, moteGeo.drawRange.count * 6);
 }

@@ -1,3 +1,4 @@
+// @ts-check
 // The cloud field shared by sky, ground, sea and shafts.
 import { SUNDIR, glowMats } from "../core/config.js";
 import * as THREE from "three";
@@ -9,7 +10,7 @@ export const U_CLOUD = {
   cloudSteps: { value: 5 },
   sunDir: { value: SUNDIR },
 };
-export const shareCloud = (mat) => {
+export const shareCloud = (/** @type {{ uniforms: any; }} */ mat) => {
   Object.assign(mat.uniforms, U_CLOUD);
   return mat;
 }; // clones copy uniforms; point them back at the shared ones
@@ -33,7 +34,12 @@ export const CLOUD_GLSL = `uniform float cloudTime, cloudSteps; uniform vec3 sun
     for (int i = 0; i < 8; i++) { if (float(i) >= cloudSteps) break; od += cl_dens(p + sunDir * (t0 + (float(i) + 0.5) * dt)) * dt * 0.09; }
     return smoothstep(0.3, 0.55, exp(-od * 0.5));   // steepened: a shadow is clearly in shade or clearly in sun, with a soft edge between
   }`;
-export const std = (c, rough, glow = 0, emissive = 0xffffff) => {
+export const std = (
+  /** @type {number} */ c,
+  /** @type {number} */ rough,
+  glow = 0,
+  emissive = 0xffffff,
+) => {
   const m = new THREE.MeshStandardMaterial({
     color: c,
     roughness: rough,
@@ -41,7 +47,9 @@ export const std = (c, rough, glow = 0, emissive = 0xffffff) => {
     emissiveIntensity: glow,
   });
   m.shadowSide = THREE.FrontSide; // the shadow map holds the faces that face the sun (not the far side of each solid), so a shadow starts exactly at the object's foot
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (
+    /** @type {{ uniforms: any; vertexShader: string; fragmentShader: string; }} */ sh,
+  ) => {
     // the sun's light on this surface is cut by whatever cloud sits between it and the sun (the sky light is not)
     Object.assign(sh.uniforms, U_CLOUD);
     sh.vertexShader = sh.vertexShader

@@ -1,3 +1,4 @@
+// @ts-check
 // The flattened trail left in the grass.
 import * as THREE from "three";
 import { GPU, renderer } from "../core/renderer.js";
@@ -57,10 +58,17 @@ if (!GPU) {
   });
   renderer.setRenderTarget(null);
 }
-let trailI = 0,
-  trailLast = null;
+let trailI = 0;
+/** @type {{ x: number, z: number } | null} */
+let trailLast = null;
+/**
+ * @param {any} dt
+ * @param {any} on
+ * @param {{ x: any; z: any; }} a
+ * @param {{ x: any; z: any; }} b
+ */
 function writeFrame(dt, on, a, b) {
-  if (GPU) return gpuTrail.writeGpuTrail(dt, on, a, b);
+  if (gpuTrail) return gpuTrail.writeGpuTrail(dt, on, a, b);
   try {
     const read = trailRT[trailI],
       write = trailRT[1 - trailI];
@@ -78,6 +86,10 @@ function writeFrame(dt, on, a, b) {
     console.error("[trail] writeFrame error:", e);
   }
 }
+/**
+ * @param {any} dt
+ * @param {boolean} on
+ */
 export function updateTrail(dt, on) {
   const b = { x: player.x, z: player.z };
   const a =
@@ -88,6 +100,12 @@ export function updateTrail(dt, on) {
   trailLast = b;
 }
 // add the path segment of another walker (a peer) to the same trail
+/**
+ * @param {any} dt
+ * @param {boolean} on
+ * @param {any} a
+ * @param {{ x: any; z: any; }} b
+ */
 export function writeTrail(dt, on, a, b) {
   writeFrame(dt, on, a, b);
 }

@@ -1,3 +1,4 @@
+// @ts-check
 // Clouds shade the sunlight on every lit surface (the GLSL does this in std()'s
 // shader hook): the sun's shadow node is swapped for one that also asks how
 // much of the sun gets through the clouds.

@@ -1,3 +1,4 @@
+// @ts-check
 // Your palace. Each room is a floor of the castle keep, first room on the ground floor, stairs between them.
 // Loci are placed around each hall clockwise, in the order listed: that order is your route.
 //

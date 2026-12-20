@@ -1,3 +1,4 @@
+// @ts-check
 // In-world editing: press i facing an item to change it, or in a hall to add one.
 import { select } from "../core/config.js";
 import { send } from "../net/live.js";
@@ -7,13 +8,21 @@ import { target } from "./aim.js";
 import { ROOMS } from "../../data.js";
 
 const form = select("#editor");
-const field = form.elements;
+const field = /** @type {any} */ (
+  /** @type {HTMLFormElement} */ (form).elements
+);
+/** @type {{ index: number } | null} */
 let at = null;
 
 function show() {
   const item = target();
   const room = item ? item.roomIndex : Math.max(0, roomOf());
-  const choices = ROOMS.map((r, i) => new Option(r.name, i));
+  const choices = ROOMS.map(
+    (
+      /** @type {{ name: string | undefined; }} */ r,
+      /** @type {string | undefined} */ i,
+    ) => new Option(r.name, String(i)),
+  );
   field.room.replaceChildren(...choices);
   field.room.value = room;
   const locus = item?.source ?? {};
@@ -30,11 +39,14 @@ function show() {
   field.heading.focus();
 }
 
+/**
+ * @param {any} locus
+ */
 function save(locus) {
   const key = field.key.value;
   localStorage.setItem("palace-key", key);
   const room = Number(field.room.value);
-  if (!send({ type: "edit", key, room, ...at, locus }))
+  if (!send({ type: "edit", key, room, index: at ? at.index : -1, locus }))
     select("#edit-note").textContent = "not connected";
 }
 
@@ -57,22 +69,33 @@ field.remove.addEventListener("click", () => save(null));
 field.cancel.addEventListener("click", () => (form.hidden = true));
 select("#open-editor").addEventListener("click", show);
 const rooms = select("#rooms");
-const chosen = () => Number(rooms.elements.room.value);
+const roomField = /** @type {any} */ (
+  /** @type {HTMLFormElement} */ (rooms).elements
+);
+const chosen = () => Number(roomField.room.value);
 
 function showRooms() {
-  const list = ROOMS.map((room, i) => new Option(room.name, i));
-  rooms.elements.room.replaceChildren(...list);
-  rooms.elements.room.value = Math.max(0, roomOf());
-  rooms.elements.title.value = ROOMS[chosen()].name;
-  rooms.elements.key.value = localStorage.getItem("palace-key") ?? "";
+  const list = ROOMS.map(
+    (
+      /** @type {{ name: string | undefined; }} */ room,
+      /** @type {string | undefined} */ i,
+    ) => new Option(room.name, i),
+  );
+  roomField.room.replaceChildren(...list);
+  roomField.room.value = Math.max(0, roomOf());
+  roomField.title.value = ROOMS[chosen()].name;
+  roomField.key.value = localStorage.getItem("palace-key") ?? "";
   select("#rooms-note").textContent = "";
   unlock();
   rooms.hidden = false;
 }
 
+/**
+ * @param {string} op
+ */
 function saveRoom(op) {
-  const key = rooms.elements.key.value;
-  const name = rooms.elements.title.value;
+  const key = roomField.key.value;
+  const name = roomField.title.value;
   localStorage.setItem("palace-key", key);
   if (!send({ type: "room", op, key, room: chosen(), name }))
     select("#rooms-note").textContent = "not connected";
@@ -83,19 +106,21 @@ rooms.addEventListener("keydown", (e) => {
   if (e.key === "Escape") rooms.hidden = true;
 });
 rooms.addEventListener("submit", (e) => e.preventDefault());
-rooms.elements.room.addEventListener("change", () => {
-  rooms.elements.title.value = ROOMS[chosen()].name;
+roomField.room.addEventListener("change", () => {
+  roomField.title.value = ROOMS[chosen()].name;
 });
-rooms.elements.add.addEventListener("click", () => saveRoom("add"));
-rooms.elements.rename.addEventListener("click", () => saveRoom("rename"));
-rooms.elements.remove.addEventListener("click", () => {
+roomField.add.addEventListener("click", () => saveRoom("add"));
+roomField.rename.addEventListener("click", () => saveRoom("rename"));
+roomField.remove.addEventListener("click", () => {
   if (confirm("remove this room and everything in it?")) saveRoom("remove");
 });
-rooms.elements.cancel.addEventListener("click", () => (rooms.hidden = true));
+roomField.cancel.addEventListener("click", () => (rooms.hidden = true));
 select("#open-rooms").addEventListener("click", showRooms);
 
 addEventListener("keyup", (e) => {
-  const typing = e.target.closest?.("input, textarea, select");
+  const typing = /** @type {Element | null} */ (e.target)?.closest?.(
+    "input, textarea, select",
+  );
   if (typing || !form.hidden || !rooms.hidden) return;
   if (e.key === "i") show();
   if (e.key === "r") showRooms();

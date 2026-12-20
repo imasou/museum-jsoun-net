@@ -1,3 +1,4 @@
+// @ts-check
 // The shared palace from the server, or the built-in sample when there is none.
 import { ROOMS as SAMPLE } from "./content.js";
 

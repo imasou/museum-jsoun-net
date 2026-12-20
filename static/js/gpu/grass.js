@@ -1,3 +1,4 @@
+// @ts-check
 // The lawn in node form (the GLSL is in grass/shader.js): every blade is placed
 // from its seed, wrapped around you, shaped by the wind, the trail and the
 // objects it must not grow under.
@@ -46,6 +47,9 @@ const WIDTH = PLATFORM_WIDTH;
 const DEPTH = PLATFORM_SOUTH - PLATFORM_NORTH;
 
 // 1 where grass may grow, 0 under objects, with a crisp edge
+/**
+ * @param {{ x: { add: (arg0: number) => { (): any; new (): any; div: { (arg0: number): any; new (): any; }; }; }; y: { sub: (arg0: number) => { (): any; new (): any; div: { (arg0: number): any; new (): any; }; }; }; }} xz
+ */
 export function grassOk(xz) {
   const at = vec2(
     xz.x.add(WIDTH / 2).div(WIDTH),
@@ -66,18 +70,27 @@ const wind = vec2(WIND.x, WIND.y);
 
 // One material for all three rings, so WebGPU builds one pipeline instead of
 // three: what differs per ring are uniforms, read from the mesh being drawn.
-const perRing = (read) =>
-  uniform(0).onObjectUpdate(({ object }) => read(object.userData.ring));
-const tile = perRing((ring) => ring.tile);
-const inner = uniform(new Vector2()).onObjectUpdate(({ object }) =>
-  inner.value.set(...object.userData.ring.inn),
+const perRing = (
+  /** @type {{ (ring: any): any; (ring: any): any; (arg0: any): any; }} */ read,
+) =>
+  uniform(0).onObjectUpdate((/** @type {any} */ { object }) =>
+    read(object.userData.ring),
+  );
+const tile = perRing((/** @type {{ tile: any; }} */ ring) => ring.tile);
+const inner = uniform(new Vector2()).onObjectUpdate(
+  (/** @type {any} */ { object }) =>
+    inner.value.set(...object.userData.ring.inn),
 );
-const outer = uniform(new Vector2()).onObjectUpdate(({ object }) =>
-  outer.value.set(...object.userData.ring.out),
+const outer = uniform(new Vector2()).onObjectUpdate(
+  (/** @type {any} */ { object }) =>
+    outer.value.set(...object.userData.ring.out),
 );
-const trailed = perRing((ring) => ring.trail);
+const trailed = perRing((/** @type {{ trail: any; }} */ ring) => ring.trail);
 
 // how much of this ring is here at this distance: it thins out blade by blade
+/**
+ * @param {any} dist
+ */
 function ringShare(dist) {
   const fadeOut = select(
     outer.y.greaterThan(outer.x),
@@ -93,7 +106,7 @@ function ringShare(dist) {
 }
 
 // the inner ring only: near an object, blades fan away from it
-const fanned = Fn(([root]) => {
+const fanned = Fn((/** @type {any[]} */ [root]) => {
   const away = vec2(0, 0).toVar();
   If(trailed.greaterThan(0.5), () => {
     const e = 0.3;
@@ -107,7 +120,7 @@ const fanned = Fn(([root]) => {
   return away;
 });
 // the inner ring only: trampled? (xy: pushed away from your path, z: how flat)
-const trampled = Fn(([root]) => {
+const trampled = Fn((/** @type {any[]} */ [root]) => {
   const trample = vec4(0, 0, 0, 0).toVar();
   If(trailed.greaterThan(0.5), () => {
     trample.assign(trailLookup(root.div(64)));
@@ -116,6 +129,10 @@ const trampled = Fn(([root]) => {
 });
 
 // how the wind moves a blade rooted here: the gust, its lean and a flutter
+/**
+ * @param {any} root
+ * @param {{ w: { mul: (arg0: number) => any; }; }} seed
+ */
 function windAt(root, seed) {
   const sin = wrappedSin;
   const phase = dot(root, wind).sub(cloudTime.mul(5)); // gusts travel downwind at 5 m/s

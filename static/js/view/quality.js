@@ -1,3 +1,4 @@
+// @ts-check
 // Resolution, settings and automatic graphics scaling.
 import { settings } from "../core/config.js";
 import { state } from "../core/state.js";
@@ -21,14 +22,19 @@ const STEPS = [
 ];
 export let drawn = { ...settings };
 function quality() {
-  drawn = { ...settings };
+  /** @type {Record<string, any>} */
+  const next = { ...settings };
   for (const step of STEPS.slice(0, state.tier))
     for (const [k, v] of Object.entries(step))
-      drawn[k] = typeof v === "boolean" ? drawn[k] && v : Math.min(drawn[k], v);
+      next[k] = typeof v === "boolean" ? next[k] && v : Math.min(next[k], v);
+  drawn = /** @type {typeof settings} */ (next);
 }
 let slowT = 0,
   slowN = 0,
   settle = 5000;
+/**
+ * @param {number} ms
+ */
 export function watchSpeed(ms) {
   if (!drawn.auto || document.hidden || ms > 1500) return; // a stall or a background tab says nothing about speed
   if (settle > 0) {
@@ -44,6 +50,9 @@ export function watchSpeed(ms) {
   } // under about 36 frames a second
   slowT = slowN = 0;
 }
+/**
+ * @param {number} wait
+ */
 function resetWatch(wait) {
   settle = wait;
   slowT = slowN = 0;

@@ -64,9 +64,14 @@ black .
 ruff check .
 npx --yes eslint@9.17.0 .
 npx --yes prettier@3.3.3 --write "static/**/*.{js,css,html}"
+npx --yes -p typescript@5.7.2 tsc -p .
 ```
 
 Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted by Prettier. Keep functions under 60 lines and leave no linter warnings. CI runs the same checks on every push.
+
+### Type checking
+
+The code stays plain JavaScript with no build step. Every file in `server/` and `static/` starts with `// @ts-check` and is checked by `tsc` in `strict` mode using JSDoc types (`static/vendor/` is third-party and left out). The message shapes both sides must agree on live in `types/protocol.d.ts` (types only, never shipped), so renaming or dropping a field on one side fails the check on the other. `types/events.d.ts` types the `palace:*` events, `types/modules.d.ts` stubs `three` and `types/workers.d.ts` adds the two Cloudflare Workers APIs. New files should start with `// @ts-check` too. Where the DOM or Three.js is too dynamic to type, a JSDoc `any` cast is fine; say why in a comment if it is not obvious.
 
 ## Adding to the palace
 

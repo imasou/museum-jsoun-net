@@ -1,7 +1,7 @@
 const browser = ["fetch", "confirm", "Event", "dispatchEvent", "URLSearchParams", "WebSocket", "sessionStorage", "setInterval", "Worker", "Blob", "clearInterval", "WebSocketPair", "Response", "structuredClone", "window", "document", "innerWidth", "innerHeight", "devicePixelRatio", "addEventListener", "localStorage",
   "matchMedia", "setTimeout", "clearTimeout", "performance", "screen", "console", "location", "history", "requestAnimationFrame",
   "cancelAnimationFrame", "IntersectionObserver", "ResizeObserver", "getComputedStyle", "scrollY", "scrollTo", "Option", "navigator",
-  "URL", "CSS", "removeEventListener", "scrollBy", "CustomEvent", "crypto", "TextEncoder", "TextDecoder", "Path2D"];
+  "URL", "CSS", "removeEventListener", "scrollBy", "CustomEvent", "crypto", "TextEncoder", "TextDecoder", "Path2D", "HTMLElement"];
 export default [
   { ignores: ["**/vendor/**", "**/public/**", "**/.wrangler/**"] },
   {

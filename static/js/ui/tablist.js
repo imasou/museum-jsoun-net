@@ -1,3 +1,4 @@
+// @ts-check
 // The player list: hold Tab, like in Minecraft.
 import { select } from "../core/config.js";
 import { myName, pingMs } from "../net/live.js";
@@ -6,8 +7,14 @@ import { deviceIcon, myDevice } from "./devices.js";
 
 const panel = select("#tablist");
 
-const ping = (ms) => (Number.isFinite(ms) ? `${ms} ms` : "-");
+const ping = (/** @type {unknown} */ ms) =>
+  Number.isFinite(ms) ? `${ms} ms` : "-";
 
+/**
+ * @param {string | Node} name
+ * @param {any} ms
+ * @param {string} device
+ */
 function line(name, ms, device) {
   const row = document.createElement("div");
   const label = document.createElement("span");
@@ -47,7 +54,13 @@ function hide() {
 export const toggleTablist = () => (panel.hidden ? show() : hide());
 
 addEventListener("keydown", (e) => {
-  if (e.key !== "Tab" || e.target.closest?.("input, textarea, select")) return;
+  if (
+    e.key !== "Tab" ||
+    /** @type {Element | null} */ (e.target)?.closest?.(
+      "input, textarea, select",
+    )
+  )
+    return;
   e.preventDefault(); // keep the browser from moving focus
   if (panel.hidden) show();
 });

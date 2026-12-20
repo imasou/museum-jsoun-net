@@ -1,3 +1,4 @@
+// @ts-check
 // Right click hits the player in front of you; the server decides. A click is
 // one swing. Holding it keeps swinging after a short wait, and a hit lands
 // again the moment the other player's half second of protection ends, so

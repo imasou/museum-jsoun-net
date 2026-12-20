@@ -1,3 +1,4 @@
+// @ts-check
 // Sky and sea in node form (the GLSL is in world/sky.js).
 import {
   BackSide,
@@ -53,6 +54,11 @@ import {
 const NIGHT_SKY = vec3(0.008, 0.012, 0.04);
 
 // ---- the cloud layer, marched along the view ray ----
+/**
+ * @param {{ y: { greaterThan: (arg0: number) => any; }; mul: (arg0: any) => any; }} dir
+ * @param {{ mul: (arg0: number) => any; }} ang
+ * @param {{ assign: (arg0: any) => void; }} col
+ */
 function cloudLayer(dir, ang, col) {
   const cover = float(0).toVar();
   If(skySteps.greaterThan(0.5).and(dir.y.greaterThan(0.04)), () => {
@@ -62,7 +68,7 @@ function cloudLayer(dir, ang, col) {
     const jitter = fract(sin(grain).mul(43758.5453));
     const trans = float(1).toVar();
     const lit = float(0).toVar();
-    Loop(12, ({ i }) => {
+    Loop(12, (/** @type {any} */ { i }) => {
       If(float(i).greaterThanEqual(skySteps).or(trans.lessThan(0.02)), () => {
         Break();
       });
@@ -102,6 +108,12 @@ function cloudLayer(dir, ang, col) {
 }
 
 // ---- long rays fanning out across the whole sky ----
+/**
+ * @param {{ y: any; }} dir
+ * @param {{ mul: (arg0: number) => any; }} ang
+ * @param {{ mul: (arg0: number) => any; }} cover
+ * @param {{ assign: (arg0: any) => void; }} col
+ */
 function skyRays(dir, ang, cover, col) {
   const sx = normalize(cross(vec3(0, 1, 0), sunDir));
   const sy = cross(sunDir, sx);
@@ -185,7 +197,7 @@ skyMaterial.depthWrite = false;
 // ---- the sea ----
 // a hash without sin(): many GPUs run WGSL's sin() at low precision for large
 // arguments, which turned the noise into visible squares on the sea
-const hash2 = Fn(([p]) => {
+const hash2 = Fn((/** @type {any[]} */ [p]) => {
   const q = fract(vec3(p.x, p.y, p.x).mul(0.1031));
   const r = q.add(dot(q, q.yzx.add(33.33)));
   return fract(r.x.add(r.y).mul(r.z));
@@ -194,18 +206,19 @@ const hash2 = Fn(([p]) => {
   type: "float",
   inputs: [{ name: "p", type: "vec2" }],
 });
-const noise2 = Fn(([p]) => {
+const noise2 = Fn((/** @type {any[]} */ [p]) => {
   const i = floor(p);
   const g = fract(p);
   const f = g.mul(g).mul(float(3).sub(g.mul(2)));
-  const at = (x, y) => hash2(i.add(vec2(x, y)));
+  const at = (/** @type {number} */ x, /** @type {number} */ y) =>
+    hash2(i.add(vec2(x, y)));
   return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y);
 }).setLayout({
   name: "noise2",
   type: "float",
   inputs: [{ name: "p", type: "vec2" }],
 });
-const fbm2 = Fn(([start]) => {
+const fbm2 = Fn((/** @type {any[]} */ [start]) => {
   let p = start;
   let sum = float(0);
   let amp = 0.5;
@@ -221,7 +234,7 @@ const fbm2 = Fn(([start]) => {
   type: "float",
   inputs: [{ name: "start", type: "vec2" }],
 });
-const swellAt = Fn(([p, t]) => {
+const swellAt = Fn((/** @type {any[]} */ [p, t]) => {
   const warp = vec2(
     fbm2(p.mul(0.02).add(t.mul(0.01))),
     fbm2(p.mul(0.02).sub(t.mul(0.012)).add(5)),
@@ -238,7 +251,7 @@ const swellAt = Fn(([p, t]) => {
     { name: "t", type: "float" },
   ],
 });
-const swell = (p) => swellAt(p, cloudTime);
+const swell = (/** @type {any} */ p) => swellAt(p, cloudTime);
 
 const ROCK_C = vec2(0, (PLATFORM_NORTH + PLATFORM_SOUTH) / 2);
 const ROCK_HALF = vec2(
@@ -259,7 +272,7 @@ const seaColour = Fn(() => {
   const still = oneMinus(smoothstep(60, 500, dist)); // far water goes glassy
   const e = 0.35;
   const h0 = swell(vp.xz);
-  const slope = (dx, dz) =>
+  const slope = (/** @type {number} */ dx, /** @type {number} */ dz) =>
     swell(vp.xz.add(vec2(dx, dz)))
       .sub(h0)
       .div(e)

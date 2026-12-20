@@ -1,3 +1,4 @@
+// @ts-check
 // Page elements used by several files.
 import { select } from "../core/config.js";
 

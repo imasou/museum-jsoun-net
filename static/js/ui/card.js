@@ -1,3 +1,4 @@
+// @ts-check
 // The item card and travel between items.
 import { inspect, player, roomOf, wrap } from "../player/physics.js";
 import { EYE_HEIGHT, REDUCED_MOTION, select } from "../core/config.js";
@@ -7,6 +8,9 @@ import { lockIn, unlock } from "../player/mouse.js";
 import { loci } from "../world/halls.js";
 
 // ---- card, travel --------------------------------------------------------------------
+/**
+ * @param {any} l
+ */
 function go(l) {
   if (l.roomIndex !== roomOf() || REDUCED_MOTION) {
     fade.classList.add("on");
@@ -37,6 +41,10 @@ function go(l) {
     b: l,
   };
 }
+/**
+ * @param {{ room: any; k: any; of: any; title: any; image: any; recall: any; roomIndex: number; }} l
+ * @param {boolean} travel
+ */
 export function open(l, travel) {
   const was = card.classList.contains("on");
   state.current = l;
@@ -61,6 +69,9 @@ export function close() {
   card.classList.remove("on");
   if (state.wantLock) lockIn();
 }
+/**
+ * @param {number} d
+ */
 export function nav(d) {
   open(
     loci[
