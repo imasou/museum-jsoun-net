@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Type definitions for checking only: nothing here is loaded by the site, which uses the vendored Three.js r170 in static/vendor/.",
+  "devDependencies": {
+    "@types/three": "0.170.0"
+  }
+}

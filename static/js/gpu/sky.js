@@ -35,6 +35,7 @@ import {
   vec3,
   vec4,
 } from "three";
+import { layoutFn } from "./math.js";
 import {
   PLATFORM_NORTH,
   PLATFORM_SOUTH,
@@ -55,9 +56,9 @@ const NIGHT_SKY = vec3(0.008, 0.012, 0.04);
 
 // ---- the cloud layer, marched along the view ray ----
 /**
- * @param {{ y: { greaterThan: (arg0: number) => any; }; mul: (arg0: any) => any; }} dir
- * @param {{ mul: (arg0: number) => any; }} ang
- * @param {{ assign: (arg0: any) => void; }} col
+ * @param {TSLNode} dir
+ * @param {TSLNode} ang
+ * @param {TSLNode} col
  */
 function cloudLayer(dir, ang, col) {
   const cover = float(0).toVar();
@@ -68,7 +69,7 @@ function cloudLayer(dir, ang, col) {
     const jitter = fract(sin(grain).mul(43758.5453));
     const trans = float(1).toVar();
     const lit = float(0).toVar();
-    Loop(12, (/** @type {any} */ { i }) => {
+    Loop(12, (/** @type {{ i: TSLNode }} */ { i }) => {
       If(float(i).greaterThanEqual(skySteps).or(trans.lessThan(0.02)), () => {
         Break();
       });
@@ -109,10 +110,10 @@ function cloudLayer(dir, ang, col) {
 
 // ---- long rays fanning out across the whole sky ----
 /**
- * @param {{ y: any; }} dir
- * @param {{ mul: (arg0: number) => any; }} ang
- * @param {{ mul: (arg0: number) => any; }} cover
- * @param {{ assign: (arg0: any) => void; }} col
+ * @param {TSLNode} dir
+ * @param {TSLNode} ang
+ * @param {TSLNode} cover
+ * @param {TSLNode} col
  */
 function skyRays(dir, ang, cover, col) {
   const sx = normalize(cross(vec3(0, 1, 0), sunDir));
@@ -197,61 +198,73 @@ skyMaterial.depthWrite = false;
 // ---- the sea ----
 // a hash without sin(): many GPUs run WGSL's sin() at low precision for large
 // arguments, which turned the noise into visible squares on the sea
-const hash2 = Fn((/** @type {any[]} */ [p]) => {
-  const q = fract(vec3(p.x, p.y, p.x).mul(0.1031));
-  const r = q.add(dot(q, q.yzx.add(33.33)));
-  return fract(r.x.add(r.y).mul(r.z));
-}).setLayout({
-  name: "hash2",
-  type: "float",
-  inputs: [{ name: "p", type: "vec2" }],
-});
-const noise2 = Fn((/** @type {any[]} */ [p]) => {
-  const i = floor(p);
-  const g = fract(p);
-  const f = g.mul(g).mul(float(3).sub(g.mul(2)));
-  const at = (/** @type {number} */ x, /** @type {number} */ y) =>
-    hash2(i.add(vec2(x, y)));
-  return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y);
-}).setLayout({
-  name: "noise2",
-  type: "float",
-  inputs: [{ name: "p", type: "vec2" }],
-});
-const fbm2 = Fn((/** @type {any[]} */ [start]) => {
-  let p = start;
-  let sum = float(0);
-  let amp = 0.5;
-  for (let octave = 0; octave < 3; octave++) {
-    sum = sum.add(noise2(p).mul(amp));
-    // turning each octave breaks up any grid
-    p = vec2(p.x.mul(1.6).sub(p.y.mul(1.2)), p.x.mul(1.2).add(p.y.mul(1.6)));
-    amp *= 0.5;
-  }
-  return sum;
-}).setLayout({
-  name: "fbm2",
-  type: "float",
-  inputs: [{ name: "start", type: "vec2" }],
-});
-const swellAt = Fn((/** @type {any[]} */ [p, t]) => {
-  const warp = vec2(
-    fbm2(p.mul(0.02).add(t.mul(0.01))),
-    fbm2(p.mul(0.02).sub(t.mul(0.012)).add(5)),
-  );
-  const q = p.add(warp.mul(8)); // the swell never tiles
-  const big = fbm2(q.mul(0.09).add(vec2(t.mul(0.05), t.mul(0.03))));
-  const small = fbm2(q.mul(0.45).sub(vec2(t.mul(0.08), 0)));
-  return big.mul(1.6).add(small.mul(0.35));
-}).setLayout({
-  name: "swell",
-  type: "float",
-  inputs: [
-    { name: "p", type: "vec2" },
-    { name: "t", type: "float" },
-  ],
-});
-const swell = (/** @type {any} */ p) => swellAt(p, cloudTime);
+const hash2 = layoutFn(
+  ([p]) => {
+    const q = fract(vec3(p.x, p.y, p.x).mul(0.1031));
+    const r = q.add(dot(q, q.yzx.add(33.33)));
+    return fract(r.x.add(r.y).mul(r.z));
+  },
+  {
+    name: "hash2",
+    type: "float",
+    inputs: [{ name: "p", type: "vec2" }],
+  },
+);
+const noise2 = layoutFn(
+  ([p]) => {
+    const i = floor(p);
+    const g = fract(p);
+    const f = g.mul(g).mul(float(3).sub(g.mul(2)));
+    const at = (/** @type {number} */ x, /** @type {number} */ y) =>
+      hash2(i.add(vec2(x, y)));
+    return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y);
+  },
+  {
+    name: "noise2",
+    type: "float",
+    inputs: [{ name: "p", type: "vec2" }],
+  },
+);
+const fbm2 = layoutFn(
+  ([start]) => {
+    let p = start;
+    let sum = float(0);
+    let amp = 0.5;
+    for (let octave = 0; octave < 3; octave++) {
+      sum = sum.add(noise2(p).mul(amp));
+      // turning each octave breaks up any grid
+      p = vec2(p.x.mul(1.6).sub(p.y.mul(1.2)), p.x.mul(1.2).add(p.y.mul(1.6)));
+      amp *= 0.5;
+    }
+    return sum;
+  },
+  {
+    name: "fbm2",
+    type: "float",
+    inputs: [{ name: "start", type: "vec2" }],
+  },
+);
+const swellAt = layoutFn(
+  ([p, t]) => {
+    const warp = vec2(
+      fbm2(p.mul(0.02).add(t.mul(0.01))),
+      fbm2(p.mul(0.02).sub(t.mul(0.012)).add(5)),
+    );
+    const q = p.add(warp.mul(8)); // the swell never tiles
+    const big = fbm2(q.mul(0.09).add(vec2(t.mul(0.05), t.mul(0.03))));
+    const small = fbm2(q.mul(0.45).sub(vec2(t.mul(0.08), 0)));
+    return big.mul(1.6).add(small.mul(0.35));
+  },
+  {
+    name: "swell",
+    type: "float",
+    inputs: [
+      { name: "p", type: "vec2" },
+      { name: "t", type: "float" },
+    ],
+  },
+);
+const swell = (/** @type {TSLNode} */ p) => swellAt(p, cloudTime);
 
 const ROCK_C = vec2(0, (PLATFORM_NORTH + PLATFORM_SOUTH) / 2);
 const ROCK_HALF = vec2(

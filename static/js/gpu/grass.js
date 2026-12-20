@@ -4,7 +4,6 @@
 // objects it must not grow under.
 import {
   Color,
-  Fn,
   If,
   Vector2,
   DoubleSide,
@@ -38,19 +37,18 @@ import {
   glowMats,
 } from "../core/config.js";
 import { U_GRASS, WIND } from "../grass/mask.js";
-import { floorMod, wrappedSin } from "./math.js";
+import { floorMod, wrappedSin, nodeFn } from "./math.js";
 import { cloudTime } from "./uniforms.js";
 import { trailLookup } from "./trail.js";
+
+/** @typedef {import("../grass/blades.js").GrassRing} GrassRing */
 
 const MASK = U_GRASS.grassMask.value;
 const WIDTH = PLATFORM_WIDTH;
 const DEPTH = PLATFORM_SOUTH - PLATFORM_NORTH;
 
 // 1 where grass may grow, 0 under objects, with a crisp edge
-/**
- * @param {{ x: { add: (arg0: number) => { (): any; new (): any; div: { (arg0: number): any; new (): any; }; }; }; y: { sub: (arg0: number) => { (): any; new (): any; div: { (arg0: number): any; new (): any; }; }; }; }} xz
- */
-export function grassOk(xz) {
+export function grassOk(/** @type {TSLNode} */ xz) {
   const at = vec2(
     xz.x.add(WIDTH / 2).div(WIDTH),
     xz.y.sub(PLATFORM_NORTH).div(DEPTH),
@@ -70,28 +68,22 @@ const wind = vec2(WIND.x, WIND.y);
 
 // One material for all three rings, so WebGPU builds one pipeline instead of
 // three: what differs per ring are uniforms, read from the mesh being drawn.
-const perRing = (
-  /** @type {{ (ring: any): any; (ring: any): any; (arg0: any): any; }} */ read,
-) =>
-  uniform(0).onObjectUpdate((/** @type {any} */ { object }) =>
-    read(object.userData.ring),
-  );
-const tile = perRing((/** @type {{ tile: any; }} */ ring) => ring.tile);
-const inner = uniform(new Vector2()).onObjectUpdate(
-  (/** @type {any} */ { object }) =>
-    inner.value.set(...object.userData.ring.inn),
+/** @returns {GrassRing} the ring of the mesh being drawn */
+const ringOf = (/** @type {import("three").NodeFrame} */ { object }) =>
+  /** @type {import("three").Object3D} */ (object).userData.ring;
+const perRing = (/** @type {(ring: GrassRing) => number} */ read) =>
+  uniform(0).onObjectUpdate((frame) => read(ringOf(frame)));
+const tile = perRing((ring) => ring.tile);
+const inner = uniform(new Vector2()).onObjectUpdate((frame) =>
+  inner.value.set(...ringOf(frame).inn),
 );
-const outer = uniform(new Vector2()).onObjectUpdate(
-  (/** @type {any} */ { object }) =>
-    outer.value.set(...object.userData.ring.out),
+const outer = uniform(new Vector2()).onObjectUpdate((frame) =>
+  outer.value.set(...ringOf(frame).out),
 );
-const trailed = perRing((/** @type {{ trail: any; }} */ ring) => ring.trail);
+const trailed = perRing((ring) => ring.trail);
 
 // how much of this ring is here at this distance: it thins out blade by blade
-/**
- * @param {any} dist
- */
-function ringShare(dist) {
+function ringShare(/** @type {TSLNode} */ dist) {
   const fadeOut = select(
     outer.y.greaterThan(outer.x),
     float(1).sub(smoothstep(outer.x, outer.y, dist)),
@@ -106,7 +98,7 @@ function ringShare(dist) {
 }
 
 // the inner ring only: near an object, blades fan away from it
-const fanned = Fn((/** @type {any[]} */ [root]) => {
+const fanned = nodeFn(([root]) => {
   const away = vec2(0, 0).toVar();
   If(trailed.greaterThan(0.5), () => {
     const e = 0.3;
@@ -120,7 +112,7 @@ const fanned = Fn((/** @type {any[]} */ [root]) => {
   return away;
 });
 // the inner ring only: trampled? (xy: pushed away from your path, z: how flat)
-const trampled = Fn((/** @type {any[]} */ [root]) => {
+const trampled = nodeFn(([root]) => {
   const trample = vec4(0, 0, 0, 0).toVar();
   If(trailed.greaterThan(0.5), () => {
     trample.assign(trailLookup(root.div(64)));
@@ -129,11 +121,7 @@ const trampled = Fn((/** @type {any[]} */ [root]) => {
 });
 
 // how the wind moves a blade rooted here: the gust, its lean and a flutter
-/**
- * @param {any} root
- * @param {{ w: { mul: (arg0: number) => any; }; }} seed
- */
-function windAt(root, seed) {
+function windAt(/** @type {TSLNode} */ root, /** @type {TSLNode} */ seed) {
   const sin = wrappedSin;
   const phase = dot(root, wind).sub(cloudTime.mul(5)); // gusts travel downwind at 5 m/s
   const side = dot(root, vec2(wind.y.negate(), wind.x));

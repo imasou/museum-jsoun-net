@@ -10,7 +10,11 @@ export const U_CLOUD = {
   cloudSteps: { value: 5 },
   sunDir: { value: SUNDIR },
 };
-export const shareCloud = (/** @type {{ uniforms: any; }} */ mat) => {
+/**
+ * @template {THREE.ShaderMaterial} M
+ * @param {M} mat
+ */
+export const shareCloud = (mat) => {
   Object.assign(mat.uniforms, U_CLOUD);
   return mat;
 }; // clones copy uniforms; point them back at the shared ones
@@ -35,7 +39,7 @@ export const CLOUD_GLSL = `uniform float cloudTime, cloudSteps; uniform vec3 sun
     return smoothstep(0.3, 0.55, exp(-od * 0.5));   // steepened: a shadow is clearly in shade or clearly in sun, with a soft edge between
   }`;
 export const std = (
-  /** @type {number} */ c,
+  /** @type {THREE.ColorRepresentation} */ c,
   /** @type {number} */ rough,
   glow = 0,
   emissive = 0xffffff,
@@ -47,9 +51,7 @@ export const std = (
     emissiveIntensity: glow,
   });
   m.shadowSide = THREE.FrontSide; // the shadow map holds the faces that face the sun (not the far side of each solid), so a shadow starts exactly at the object's foot
-  m.onBeforeCompile = (
-    /** @type {{ uniforms: any; vertexShader: string; fragmentShader: string; }} */ sh,
-  ) => {
+  m.onBeforeCompile = (sh) => {
     // the sun's light on this surface is cut by whatever cloud sits between it and the sun (the sky light is not)
     Object.assign(sh.uniforms, U_CLOUD);
     sh.vertexShader = sh.vertexShader

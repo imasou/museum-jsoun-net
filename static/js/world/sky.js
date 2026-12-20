@@ -71,6 +71,7 @@ export const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   depthWrite: false,
 });
+/** @type {THREE.Mesh<THREE.BufferGeometry, THREE.Material>} */
 export const sky = new THREE.Mesh(
   new THREE.SphereGeometry(700, 32, 16),
   skyMat,
@@ -128,6 +129,7 @@ export const oceanMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
+/** @type {THREE.Mesh<THREE.BufferGeometry, THREE.Material>} */
 export const land = new THREE.Mesh(new THREE.CircleGeometry(880, 48), oceanMat);
 land.rotation.x = -Math.PI / 2;
 land.frustumCulled = false;

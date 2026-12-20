@@ -91,7 +91,8 @@ canvas.addEventListener("pointerup", (e) => {
     loci.map((l) => l.g),
     true,
   )[0];
-  let o = hit && hit.object;
+  /** @type {THREE.Object3D | null | undefined} */
+  let o = hit?.object;
   while (o && !o.userData.locus) o = o.parent;
   if (o && o.userData.locus.roomIndex === roomOf())
     open(o.userData.locus, true);

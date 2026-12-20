@@ -18,8 +18,11 @@ import {
   vec4,
 } from "three";
 import { IS_TOUCH } from "../core/config.js";
-import { camera, renderer, scene } from "../core/renderer.js";
+import { camera, gpuRenderer, scene } from "../core/renderer.js";
 import { post, renderTarget } from "../view/panini.js";
+
+// only loaded with ?webgpu, where the renderer is the WebGPURenderer
+const renderer = /** @type {import("three").WebGPURenderer} */ (gpuRenderer);
 
 const aspect = uniform(1);
 const d = uniform(0.6);
@@ -30,7 +33,10 @@ const shift = uniform(post.uniforms.shift.value);
 const expo = uniform(1);
 
 const scenePass = pass(scene, camera, { samples: IS_TOUCH ? 2 : 4 });
-const colour = scenePass.getTextureNode();
+const colour =
+  /** @type {import("three").ShaderNodeObject<import("three").TextureNode>} */ (
+    /** @type {unknown} */ (scenePass.getTextureNode())
+  );
 // draw at the size the quality settings chose (render scale, zoom), as the WebGL
 // path does, not at the canvas size the pass would pick by itself
 scenePass.setSize = function () {
