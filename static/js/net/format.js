@@ -2,7 +2,7 @@
 // The plain-text form of a palace, used by edit.html:
 //   # module        a building
 //   ## week         a floor of it (items before the first one go on "week 1")
-//   title | shape | #colour, then picture: and recall: lines, for each item
+//   title | shape | #colour, then picture: (optional) and recall: lines, for each item
 import { MAX_ITEMS, MAX_MODULES, MAX_WEEKS } from "../../modules.js";
 
 /** @typedef {import("../../modules.js").Module} Module */
@@ -20,9 +20,11 @@ const item = (/** @type {Locus} */ l) =>
     [l.title.replaceAll("|", "/"), l.shape, hex(l.color)]
       .filter(Boolean)
       .join(" | "),
-    `picture: ${line(l.image)}`,
+    l.image ? `picture: ${line(l.image)}` : "",
     `recall: ${line(l.recall)}`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
 /** @param {Module[]} modules */
 export function toText(modules) {

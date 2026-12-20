@@ -6,6 +6,7 @@ import { unlock } from "../player/mouse.js";
 import { roomOf } from "../player/physics.js";
 import { target } from "./aim.js";
 import { MODULES, ROOMS } from "../../data.js";
+import { SHAPES } from "../../modules.js";
 
 const form = select("#editor");
 const field = /** @type {any} */ (
@@ -13,6 +14,7 @@ const field = /** @type {any} */ (
 );
 /** @type {{ index: number } | null} */
 let at = null;
+field.shape.replaceChildren(...SHAPES.map((s) => new Option(s)));
 
 function show() {
   const item = target();

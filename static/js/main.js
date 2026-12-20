@@ -45,6 +45,7 @@ import { movePeers, updatePeerTrails } from "./net/peers.js";
 import { predict } from "./net/prediction.js";
 import { send } from "./net/live.js";
 import { player } from "./player/physics.js";
+import { showFloors } from "./world/halls.js";
 import "./ui/editor.js";
 import "./player/combat.js";
 import "./ui/commands.js";
@@ -118,6 +119,7 @@ function frame(now) {
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);
   updateScenery();
+  showFloors(player.y);
   gpu?.syncNodes(); // the node shaders read the same sky and clock
   updateHint(reading);
   updateCompass();

@@ -177,17 +177,69 @@ function makeTable() {
   return table;
 }
 
+// Items stand round each floor on a square 6.8 m from its centre, clockwise
+// from the south door, leaving gaps at the door and beside the stairs (the
+// flights run along the east and west walls between z = ±3.6).
+const RING = 6.8,
+  DOOR_GAP = 2.4,
+  [STAIR_GAP0, STAIR_GAP1] = [3.1, 6.1];
+/** @type {[number, number, number, number][]} */
+const ROUTE = [
+  [-DOOR_GAP, RING, -RING, RING],
+  [-RING, RING, -RING, STAIR_GAP1],
+  [-RING, STAIR_GAP0, -RING, -STAIR_GAP0],
+  [-RING, -STAIR_GAP1, -RING, -RING],
+  [-RING, -RING, RING, -RING],
+  [RING, -RING, RING, -STAIR_GAP1],
+  [RING, -STAIR_GAP0, RING, STAIR_GAP0],
+  [RING, STAIR_GAP1, RING, RING],
+  [RING, RING, DOOR_GAP, RING],
+];
+const ROUTE_LENGTH = ROUTE.reduce(
+  (sum, [x0, z0, x1, z1]) => sum + Math.hypot(x1 - x0, z1 - z0),
+  0,
+);
+/** the spot (relative to the floor's centre) of item k of n */
+function spot(/** @type {number} */ k, /** @type {number} */ n) {
+  let left = ((k + 0.5) / n) * ROUTE_LENGTH;
+  for (const [x0, z0, x1, z1] of ROUTE) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    if (left <= len) {
+      const t = left / len;
+      return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
+    }
+    left -= len;
+  }
+  return [DOOR_GAP, RING];
+}
+
+// each floor's items are drawn only while you are on that floor or next to it
+/** @type {Map<number, THREE.Group>} */
+const floorItems = new Map();
+function itemsOn(/** @type {number} */ base) {
+  let group = floorItems.get(base);
+  if (!group) {
+    group = new THREE.Group();
+    floorItems.set(base, group);
+    scene.add(group);
+  }
+  return group;
+}
+/** show the items of the floors near height y */
+export function showFloors(/** @type {number} */ y) {
+  for (const [base, group] of floorItems)
+    group.visible = Math.abs(base - y) < FLOOR_HEIGHT * 1.5;
+}
+
 /**
  * @param {any} l
  * @param {number} k
  * @param {{ room: any, i: number, hx: number, base: number }} where
  */
 function placeLocus(l, k, { room, i, hx, base }) {
-  // two clockwise arcs around the hall that skip the south door (angle 0 = south, 180 = north)
-  const s = ((k + 0.5) / room.loci.length) * 240;
-  const a = ((s <= 120 ? 40 + s : 80 + s) * Math.PI) / 180;
-  const px = hx - Math.sin(a) * 5.6,
-    pz = Math.cos(a) * 5.6;
+  const [ox, oz] = spot(k, room.loci.length);
+  const px = hx + ox,
+    pz = oz;
   const dx = hx - px,
     dz = -pz,
     len = Math.hypot(dx, dz);
@@ -203,7 +255,7 @@ function placeLocus(l, k, { room, i, hx, base }) {
   obj.position.y = TABLE_HEIGHT;
   obj.rotation.y = yaw + (((k * 37 + i * 17) % 11) - 5) * 0.05; // the item faces the viewer, a little askew
   g.add(obj);
-  scene.add(g);
+  itemsOn(base).add(g);
   solid(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5, base, base + TABLE_HEIGHT);
   const rec = {
     ...l,

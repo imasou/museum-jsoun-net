@@ -7,6 +7,34 @@ import { state } from "../core/state.js";
 import { lockIn, unlock } from "../player/mouse.js";
 import { loci } from "../world/halls.js";
 
+// ---- maths: $…$ inline and $$…$$ on its own line, drawn by KaTeX ----------------------
+/**
+ * Fill an element with text whose maths is typeset. Card text comes from
+ * anyone with the edit key, so the plain parts go in as text nodes and KaTeX
+ * gets trust: false (no links, no raw HTML).
+ * @param {Element} element
+ * @param {string} text
+ */
+function typeset(element, text) {
+  const tex = globalThis.katex;
+  if (!tex) return void (element.textContent = text);
+  const parts = text.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/);
+  element.replaceChildren(
+    ...parts.map((part, i) => {
+      if (i % 2 === 0) return document.createTextNode(part);
+      const display = part.startsWith("$$");
+      const span = document.createElement(display ? "div" : "span");
+      const source = part.slice(display ? 2 : 1, display ? -2 : -1);
+      tex.render(source, span, {
+        displayMode: display,
+        throwOnError: false,
+        trust: false,
+      });
+      return span;
+    }),
+  );
+}
+
 // ---- card, travel --------------------------------------------------------------------
 /**
  * @param {any} l
@@ -49,9 +77,9 @@ export function open(l, travel) {
   const was = card.classList.contains("on");
   state.current = l;
   select("#c-meta").textContent = `${l.room} · ${l.k}/${l.of}`;
-  select("#c-title").textContent = l.title;
-  select("#c-image").textContent = l.image;
-  select("#c-recall").textContent = l.recall;
+  typeset(select("#c-title"), l.title);
+  select("#c-image").textContent = l.image ?? "";
+  typeset(select("#c-recall"), l.recall);
   card.classList.add("on");
   state.grace = performance.now() + 500;
   unlock(); // free the cursor so the card's buttons can be clicked

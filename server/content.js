@@ -4,6 +4,7 @@ import {
   MAX_ITEMS,
   MAX_MODULES,
   MAX_WEEKS,
+  SHAPES,
   asModules,
   floorsOf,
   hueFor,
@@ -11,8 +12,6 @@ import {
 
 /** @typedef {import("../static/modules.js").Module} Module */
 /** @typedef {import("../static/modules.js").Locus} Locus */
-
-const SHAPES = ["book", "open", "page", "stack"];
 
 export const text = (
   /** @type {any} */ value,
