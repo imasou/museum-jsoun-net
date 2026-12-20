@@ -177,40 +177,42 @@ function makeTable() {
   return table;
 }
 
-// Items stand round each floor on a square 6.8 m from its centre, clockwise
-// from the south door, leaving gaps at the door and beside the stairs (the
-// flights run along the east and west walls between z = ±3.6).
-const RING = 6.8,
-  DOOR_GAP = 2.4,
-  [STAIR_GAP0, STAIR_GAP1] = [3.1, 6.1];
-/** @type {[number, number, number, number][]} */
-const ROUTE = [
-  [-DOOR_GAP, RING, -RING, RING],
-  [-RING, RING, -RING, STAIR_GAP1],
-  [-RING, STAIR_GAP0, -RING, -STAIR_GAP0],
-  [-RING, -STAIR_GAP1, -RING, -RING],
-  [-RING, -RING, RING, -RING],
-  [RING, -RING, RING, -STAIR_GAP1],
-  [RING, -STAIR_GAP0, RING, STAIR_GAP0],
-  [RING, STAIR_GAP1, RING, RING],
-  [RING, RING, DOOR_GAP, RING],
+// Items stand in islands: small rings of up to five tables, each ring facing
+// its own middle, where you stand to read them. The islands go round the floor
+// clockwise from the south door, clear of the door's path and of the stairs
+// along the east and west walls.
+const ISLAND_SIZE = 5,
+  ISLAND_RADIUS = 1.65, // middle of the island to a table's centre
+  READ_AT = 1.2; // where you stand: this far from the table, towards the middle
+/** island middles in route order, relative to the floor's centre */
+const ISLANDS = [
+  [-4.7, 5.3],
+  [-5.1, 0],
+  [-4.7, -5.4],
+  [4.7, -5.4],
+  [5.1, 0],
+  [4.7, 5.3],
 ];
-const ROUTE_LENGTH = ROUTE.reduce(
-  (sum, [x0, z0, x1, z1]) => sum + Math.hypot(x1 - x0, z1 - z0),
-  0,
-);
-/** the spot (relative to the floor's centre) of item k of n */
+/**
+ * Item k of n: its table's spot and the middle of its island, relative to the
+ * floor's centre.
+ * @returns {[number, number, number, number]}
+ */
 function spot(/** @type {number} */ k, /** @type {number} */ n) {
-  let left = ((k + 0.5) / n) * ROUTE_LENGTH;
-  for (const [x0, z0, x1, z1] of ROUTE) {
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    if (left <= len) {
-      const t = left / len;
-      return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
-    }
-    left -= len;
-  }
-  return [DOOR_GAP, RING];
+  const groups = Math.ceil(n / ISLAND_SIZE),
+    g = Math.floor((k * groups) / n), // balanced groups, in order
+    first = Math.ceil((g * n) / groups),
+    size = Math.ceil(((g + 1) * n) / groups) - first;
+  const [cx, cz] =
+    ISLANDS[Math.round((g * (ISLANDS.length - 1)) / Math.max(1, groups - 1))];
+  const turn = Math.atan2(cx, cz) + Math.PI, // the first table faces back along the route
+    a = turn - ((k - first + 0.5) / size) * Math.PI * 2;
+  return [
+    cx + Math.sin(a) * ISLAND_RADIUS,
+    cz + Math.cos(a) * ISLAND_RADIUS,
+    cx,
+    cz,
+  ];
 }
 
 // each floor's items are drawn only while you are on that floor or next to it
@@ -237,23 +239,24 @@ export function showFloors(/** @type {number} */ y) {
  * @param {{ room: any, i: number, hx: number, base: number }} where
  */
 function placeLocus(l, k, { room, i, hx, base }) {
-  const [ox, oz] = spot(k, room.loci.length);
+  const [ox, oz, cx, cz] = spot(k, room.loci.length);
   const px = hx + ox,
     pz = oz;
-  const dx = hx - px,
-    dz = -pz,
+  const dx = hx + cx - px,
+    dz = cz - pz,
     len = Math.hypot(dx, dz);
-  const sx = px + (dx / len) * 2.6,
-    sz = pz + (dz / len) * 2.6,
+  const sx = px + (dx / len) * READ_AT,
+    sz = pz + (dz / len) * READ_AT,
     yaw = Math.atan2(sx - px, sz - pz);
   const g = makeTable();
   g.position.set(px, base, pz);
+  g.rotation.y = yaw + (((k * 53 + i * 29) % 9) - 4) * 0.04; // tables a little askew
   const obj = makeObj(
     l.shape,
     l.color ?? PALETTE[loci.length % PALETTE.length],
   );
   obj.position.y = TABLE_HEIGHT;
-  obj.rotation.y = yaw + (((k * 37 + i * 17) % 11) - 5) * 0.05; // the item faces the viewer, a little askew
+  obj.rotation.y = (((k * 37 + i * 17) % 11) - 5) * 0.05; // the item faces the reader (the table already does), a little askew
   g.add(obj);
   itemsOn(base).add(g);
   solid(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5, base, base + TABLE_HEIGHT);
@@ -270,10 +273,10 @@ function placeLocus(l, k, { room, i, hx, base }) {
     yaw,
     g,
     lvl: base,
-    vx: px + ((sx - px) / 2.6) * 1.9,
-    vz: pz + ((sz - pz) / 2.6) * 1.9,
-    vy: base + TABLE_HEIGHT + 1.45,
-    vp: -Math.atan2(1.35, 1.9),
+    vx: sx,
+    vz: sz,
+    vy: base + TABLE_HEIGHT + 1.15,
+    vp: -Math.atan2(1.05, READ_AT),
   };
   g.userData.locus = rec;
   rec.source = l; // the saved item, for the editor
@@ -371,8 +374,9 @@ function floorBeams(hx, base) {
 }
 
 /**
- * The ceiling of floor w: a plain roof on the top floor, otherwise the next
- * floor, with a hole for the stairs from w and a rail round the hole.
+ * The ceiling of floor w: the next floor, or on the top floor the roof, with
+ * a hole for the stairs from w and a rail round the hole; the roof also has
+ * railings round its edge.
  * @param {number} hx
  * @param {number} w
  * @param {boolean} top
@@ -387,7 +391,6 @@ function ceiling(hx, w, top) {
   ];
   const y0 = floorY(w) + HALL_HEIGHT,
     y1 = floorY(w + 1);
-  if (top) return void block(x0, z0, x1, z1, y0, y1, floorMat);
   const band = stairBand(w);
   const [h0, h1] = [hx + band.x0, hx + band.x1];
   const [hz0, hz1] = [-STAIR_START - 0.05, STAIR_START + 0.3];
@@ -415,6 +418,22 @@ function ceiling(hx, w, top) {
     y1 + 1,
     blockMat,
   ); // across the far end
+  if (top) roofRails(x0, z0, x1, z1, y1);
+}
+
+/** railings round the edge of the roof */
+function roofRails(
+  /** @type {number} */ x0,
+  /** @type {number} */ z0,
+  /** @type {number} */ x1,
+  /** @type {number} */ z1,
+  /** @type {number} */ y,
+) {
+  const t = 0.1;
+  block(x0, z0, x1, z0 + t, y, y + 1, blockMat);
+  block(x0, z1 - t, x1, z1, y, y + 1, blockMat);
+  block(x0, z0, x0 + t, z1, y, y + 1, blockMat);
+  block(x1 - t, z0, x1, z1, y, y + 1, blockMat);
 }
 
 /**
@@ -451,7 +470,8 @@ for (let b = 0; b < HALL_COUNT; b++) {
     floorWalls(hx, floorY(w));
     floorBeams(hx, floorY(w));
     ceiling(hx, w, w === n - 1);
-    if (w < n - 1) {
+    {
+      // stairs up to the next floor, or from the top floor onto the roof
       const band = stairBand(w);
       const tops = Array.from(
         { length: STEPS },

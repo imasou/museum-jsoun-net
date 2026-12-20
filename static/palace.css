@@ -270,7 +270,6 @@ header button + button {
   padding: 5rem 3rem 3rem;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   border-width: 0 0 0 1px;
   transform: translateX(100%);
   visibility: hidden;
@@ -284,6 +283,13 @@ header button + button {
   transition:
     transform 0.35s ease,
     visibility 0s;
+}
+/* the header and prev/next stay put; only the middle changes, and scrolls if long */
+#c-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 1rem 0;
 }
 #c-meta {
   margin: 0;
