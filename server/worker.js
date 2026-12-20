@@ -1,3 +1,4 @@
+// @ts-check
 // One shared palace: saved content, edits, and everyone's positions.
 import { ROOMS } from "../static/content.js";
 import { change, replace, text } from "./content.js";
@@ -7,6 +8,9 @@ class RateLimiter {
   constructor() {
     this.requests = new Map(); // ip -> { count, windowStart }
   }
+  /**
+   * @param {string} ip
+   */
   check(ip, maxRequests = 30, windowMs = 60000) {
     const now = Date.now();
     const entry = this.requests.get(ip);
@@ -26,7 +30,17 @@ class RateLimiter {
   }
 }
 
+/** @typedef {import("../types/protocol").Visible} Visible */
+/** @typedef {import("../types/protocol").ClientMessage} ClientMessage */
+/** @typedef {import("../types/protocol").ServerMessage} ServerMessage */
+/**
+ * What the server keeps for each connection: what others see, plus its own books.
+ * @typedef {Visible & { sent: number, seen: number, named?: boolean, at?: number,
+ *   vx?: number, vz?: number, sprintOff?: boolean, lastSwing?: number }} Player
+ */
+
 const MAX_PER_IP = 3;
+/** @type {import("../types/protocol").Device[]} */
 const DEVICES = ["phone", "tablet", "laptop", "desktop"];
 const IDLE_MS = 120000; // silent this long: the page is frozen or gone
 // Bodies are circles of this radius. Overlapping players push each other with
@@ -63,10 +77,15 @@ const SPRINT_SPEED = 3;
 const SPRINT_BONUS = 1.4;
 
 const HEX = /^[0-9a-f]{1,3000}$/;
-const finite = (n) => Number.isFinite(n);
-const number = (n, fallback) => (finite(n) ? n : fallback);
+const finite = (/** @type {unknown} */ n) => Number.isFinite(n);
+const number = (/** @type {any} */ n, /** @type {number} */ fallback) =>
+  finite(n) ? n : fallback;
 
 export class Palace {
+  /**
+   * @param {{ blockConcurrencyWhile: (fn: () => Promise<void>) => void, storage: { get: (key: string) => Promise<any>, put: (key: string, value: any) => Promise<void> } }} state
+   * @param {any} env
+   */
   constructor(state, env) {
     this.state = state;
     this.env = env;
@@ -92,6 +111,9 @@ export class Palace {
   }
 
   // null if this address may connect, otherwise the refusal
+  /**
+   * @param {Request} request
+   */
   refuse(request) {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     if (ip === "unknown") return null; // local development
@@ -102,6 +124,9 @@ export class Palace {
     return null;
   }
 
+  /**
+   * @param {Request} request
+   */
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/api/palace")
@@ -119,6 +144,10 @@ export class Palace {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /**
+   * @param {ServerMessage} message
+   * @param {WebSocket} [except] the sender, who already knows
+   */
   send(message, except) {
     const data = JSON.stringify(message);
     for (const socket of this.players.keys()) {
@@ -131,18 +160,30 @@ export class Palace {
     }
   }
 
+  /**
+   * @param {WebSocket} socket
+   * @param {Request} request
+   */
   join(socket, request) {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     this.ips.set(socket, ip);
     this.ipCounts.set(ip, (this.ipCounts.get(ip) ?? 0) + 1);
-    const player = { id: this.nextId++, name: "guest", x: 0, y: 0, z: 62 };
-    Object.assign(player, {
+    /** @type {Player} */
+    const player = {
+      id: this.nextId++,
+      name: "guest",
+      device: "desktop",
+      x: 0,
+      y: 0,
+      z: 62,
       yaw: 0,
       pitch: 0,
       zoom: 1,
+      grounded: true,
+      ping: null,
       sent: 0,
       seen: Date.now(),
-    });
+    };
     const angle = Math.random() * Math.PI * 2; // spread the spawns out
     const radius = 3 + Math.random() * 2;
     player.x = Math.sin(angle) * radius;
@@ -157,16 +198,22 @@ export class Palace {
     const you = this.visible(player);
     const now = this.now();
     socket.send(JSON.stringify({ type: "welcome", now, you, others }));
-    socket.addEventListener("message", (e) => this.receive(socket, e.data));
+    socket.addEventListener("message", (/** @type {{ data: unknown; }} */ e) =>
+      this.receive(socket, e.data),
+    );
     socket.addEventListener("close", () => this.drop(socket));
     socket.addEventListener("error", () => this.drop(socket));
   }
 
   // what other players are allowed to know about someone
+  /** @param {Player} player @returns {Visible} */
   visible({ id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping }) {
     return { id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping };
   }
 
+  /**
+   * @param {WebSocket} socket
+   */
   drop(socket) {
     const player = this.players.get(socket);
     if (!player) return; // already gone: close and error both land here
@@ -182,11 +229,21 @@ export class Palace {
   }
 
   // phone, tablet, laptop or desktop: shown as an icon by the name
+  /**
+   * @param {Player} player
+   * @param {unknown} device
+   */
   setDevice(player, device) {
-    player.device = DEVICES.includes(device) ? device : "desktop";
+    player.device = DEVICES.find((kind) => kind === device) ?? "desktop";
   }
 
   // the first name makes someone visible: only then do the others hear of them
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} player
+   * @param {any} name
+   * @param {unknown} [device]
+   */
   rename(socket, player, name, device) {
     player.name = text(name, 20).trim() || "guest";
     if (device !== undefined || !player.device) this.setDevice(player, device);
@@ -196,6 +253,11 @@ export class Palace {
     this.send({ type: "move", ...this.visible(player) }, socket);
   }
 
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} player
+   * @param {Record<string, any>} message
+   */
   move(socket, player, message) {
     const { x, y, z, yaw, pitch, zoom, seq } = message;
     if (![x, y, z, yaw].every(finite)) return;
@@ -218,12 +280,21 @@ export class Palace {
 
   // answers a ping at once; the client times the round trip and reports the
   // last one it measured, which is shown to everyone in the tab list
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} player
+   * @param {Record<string, any>} message
+   */
   ping(socket, player, message) {
     const ms = Number(message.ms);
     player.ping = finite(ms) && ms >= 0 && ms < 10000 ? Math.round(ms) : null;
     socket.send(JSON.stringify({ type: "pong", t: number(message.t, 0) }));
   }
 
+  /**
+   * @param {Player} player
+   * @param {Record<string, any>} message
+   */
   async setTime(player, message) {
     const sec = Number(message.sec);
     if (!finite(sec) || !this.allowed(message.key)) return false;
@@ -233,12 +304,22 @@ export class Palace {
     return true;
   }
 
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} player
+   * @param {Record<string, any>} message
+   */
   relayKey(socket, player, message) {
     if (typeof message.key !== "string" || !HEX.test(message.key)) return;
     this.publicKeys.set(player.id, message.key);
     this.send({ type: "e2e_key", from: player.id, key: message.key }, socket);
   }
 
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} player
+   * @param {Record<string, any>} message
+   */
   relayChat(socket, player, message) {
     const { to, ciphertext, iv } = message;
     if (!HEX.test(ciphertext) || !HEX.test(iv) || !finite(to)) return;
@@ -252,11 +333,14 @@ export class Palace {
       if (p.id === to && other !== socket) other.send(reply);
   }
 
+  /** @param {WebSocket} socket @param {unknown} data */
   async receive(socket, data) {
     const player = this.players.get(socket);
     if (!player) return; // a message that arrives after the connection closed
     player.seen = Date.now();
     this.sweep();
+    // untrusted: it has the shape of a ClientMessage only if the sender is honest
+    /** @type {Record<string, any>} */
     let message;
     try {
       message = JSON.parse(String(data).slice(0, 8000));
@@ -264,6 +348,7 @@ export class Palace {
       return;
     }
     if (!message || typeof message !== "object") return;
+    /** @type {Record<string, (() => unknown) | undefined>} */
     const handlers = {
       name: () => this.rename(socket, player, message.name, message.device),
       device: () => this.setDevice(player, message.device),
@@ -298,6 +383,11 @@ export class Palace {
   }
 
   // speed from the last two positions, smoothed
+  /**
+   * @param {Player} player
+   * @param {number} x
+   * @param {number} z
+   */
   track(player, x, z) {
     const now = Date.now();
     const dt = Math.min(
@@ -317,8 +407,13 @@ export class Palace {
   }
 
   // tell one player to add speed; their own physics does the rest
+  /**
+   * @param {WebSocket} socket
+   * @param {number} vx
+   * @param {number} vz
+   */
   push(socket, vx, vz, vy = 0, replace = false) {
-    const cap = (v) => Math.max(-12, Math.min(12, v));
+    const cap = (/** @type {number} */ v) => Math.max(-12, Math.min(12, v));
     const message = { type: "push", vx: cap(vx), vz: cap(vz), vy, replace };
     try {
       socket.send(JSON.stringify(message));
@@ -329,6 +424,10 @@ export class Palace {
 
   // Overlapping players trade momentum and are eased apart, with no walls
   // and no snapping: each gets an impulse and moves by its own physics.
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} a
+   */
   collide(socket, a) {
     const now = Date.now();
     for (const [other, b] of this.players) {
@@ -342,7 +441,10 @@ export class Palace {
       this.touched.set(key, now);
       const nx = d > 1e-6 ? dx / d : 1;
       const nz = d > 1e-6 ? dz / d : 0;
-      const closing = Math.max(0, -((a.vx - b.vx) * nx + (a.vz - b.vz) * nz));
+      const closing = Math.max(
+        0,
+        -(((a.vx ?? 0) - (b.vx ?? 0)) * nx + ((a.vz ?? 0) - (b.vz ?? 0)) * nz),
+      );
       const j = (closing * (1 + BOUNCE)) / 2 + ((BODY * 2 - d) * SPRING) / 2;
       const push = Math.min(MAX_PUSH, j);
       this.push(socket, nx * push, nz * push);
@@ -352,11 +454,22 @@ export class Palace {
 
   // how far along the ray a capsule (segment y0..y1 above (x, z), radius r) is
   // hit, or null if it is missed: the side tube and both rounded ends
+  /**
+   * @param {{ x: any; y: any; z: any; }} o
+   * @param {{ x: any; y: any; z: any; }} d
+   * @param {{ x: number; z: number; }} at
+   * @param {number} y0
+   * @param {number} y1
+   * @param {number} r
+   */
   rayCapsule(o, d, at, y0, y1, r) {
     const ox = o.x - at.x;
     const oz = o.z - at.z;
+    /**
+     * @type {number | null}
+     */
     let best = null;
-    const keep = (t) => {
+    const keep = (/** @type {number} */ t) => {
       if (t >= 0 && (best === null || t < best)) best = t;
     };
     const flat = d.x * d.x + d.z * d.z;
@@ -384,6 +497,10 @@ export class Palace {
   }
 
   // the closest player the attacker's look ray hits within reach
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} a
+   */
   target(socket, a) {
     const eye = { x: a.x, y: a.y + EYE, z: a.z };
     const dir = {
@@ -410,6 +527,10 @@ export class Palace {
   }
 
   // right click, the 1.7 way (see the notes at the top)
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} a
+   */
   hit(socket, a) {
     const now = Date.now();
     if (!a.named || now - (a.lastSwing ?? 0) < 50) return; // one tick of spam guard
@@ -428,22 +549,35 @@ export class Palace {
     this.send({ type: "hurt", id: best.b.id }); // everyone sees the red flash
   }
 
+  /**
+   * @param {string} key
+   */
   allowed(key) {
     const wanted = String(this.env.EDIT_KEY ?? "").trim();
     return wanted !== "" && typeof key === "string" && key.trim() === wanted;
   }
 
   // says why, so a missing secret is not mistaken for a mistyped key
+  /**
+   * @param {WebSocket} socket
+   */
   refused(socket) {
     const set = String(this.env.EDIT_KEY ?? "").trim() !== "";
     socket.send(JSON.stringify({ type: "refused", keySet: set }));
   }
 
+  /**
+   * @param {any[]} rooms
+   */
   async store(rooms) {
     await this.state.storage.put("rooms", rooms);
     this.send({ type: "changed" });
   }
 
+  /**
+   * @param {WebSocket} socket
+   * @param {Record<string, any>} message
+   */
   async save(socket, message) {
     const rooms = this.allowed(message.key)
       ? change(await this.rooms(), message)
@@ -452,6 +586,9 @@ export class Palace {
     else this.refused(socket);
   }
 
+  /**
+   * @param {Request} request
+   */
   async put(request) {
     const body = await request.text();
     if (body.length > 200000) return new Response("too big", { status: 413 });
@@ -471,6 +608,10 @@ export class Palace {
 }
 
 export default {
+  /**
+   * @param {Request} request
+   * @param {{ PALACE: any, ASSETS: any }} env
+   */
   fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (path === "/api/palace" || path === "/api/live")

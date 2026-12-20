@@ -1,3 +1,4 @@
+// @ts-check
 // The flattened trail left in the grass, in node form (the GLSL is in
 // grass/trail.js): a 64 m wrapping map of how flat each spot is and which way it
 // was pushed, rewritten each frame from where you walked.
@@ -92,7 +93,13 @@ quad.frustumCulled = false;
 scene.add(quad);
 
 // the texture nodes that read the trail: they follow the newest map
+/**
+ * @type {any[]}
+ */
 const readers = [];
+/**
+ * @param {any} uvNode
+ */
 export function trailLookup(uvNode) {
   const node = texture(targets[0].texture, uvNode, 0);
   readers.push(node);
@@ -108,6 +115,12 @@ export function clearTrail() {
   renderer.setRenderTarget(null);
 }
 
+/**
+ * @param {any} dt
+ * @param {any} on
+ * @param {{ x: any; z: any; }} a
+ * @param {{ x: any; z: any; }} b
+ */
 export function writeGpuTrail(dt, on, a, b) {
   previous.value = targets[current].texture;
   from.value.set(a.x, a.z);

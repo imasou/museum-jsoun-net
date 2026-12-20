@@ -1,3 +1,4 @@
+// @ts-check
 // Sky, sea and distant land.
 import * as THREE from "three";
 import {

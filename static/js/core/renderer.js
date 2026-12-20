@@ -1,3 +1,4 @@
+// @ts-check
 // The WebGL renderer, scene and camera.
 import * as THREE from "three";
 import { BACKGROUND, IS_TOUCH, select } from "./config.js";
@@ -6,6 +7,9 @@ import { BACKGROUND, IS_TOUCH, select } from "./config.js";
 // WebGL 2 by itself where the browser has no WebGPU
 export const GPU = location.search.includes("webgpu");
 const Renderer = GPU ? THREE.WebGPURenderer : THREE.WebGLRenderer;
+/**
+ * @type {{ init: () => any; backend: { isWebGPUBackend: any; }; setPixelRatio: (arg0: number) => void; shadowMap: { enabled: boolean; type: any; }; domElement: any; setRenderTarget: (arg0: null) => void; clear: () => void; render: (arg0: any, arg1: any) => void; getPixelRatio: () => any; setSize: (arg0: number, arg1: number, arg2: boolean) => void; transparent: boolean; compileAsync: (arg0: any, arg1: any) => any; setAnimationLoop: (arg0: (now: any) => void) => void; }}
+ */
 export let renderer;
 try {
   renderer = new Renderer({ canvas: select("#c"), antialias: true });
@@ -31,7 +35,7 @@ if (!GPU && renderer.domElement) {
   const canvas = renderer.domElement;
   canvas.addEventListener(
     "webglcontextlost",
-    (e) => {
+    (/** @type {Event} */ e) => {
       console.error("[renderer] WebGL context lost:", e);
       e.preventDefault();
       select("#hint").textContent = "webgl context lost, reload page";

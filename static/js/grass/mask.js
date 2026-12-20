@@ -1,3 +1,4 @@
+// @ts-check
 // Where grass may grow.
 import * as THREE from "three";
 import {
@@ -7,7 +8,7 @@ import {
   PLATFORM_WIDTH,
   WALL_THICKNESS,
 } from "../core/config.js";
-import { HALL_COUNT, hallX, solids } from "../world/halls.js";
+import { HALL_COUNT, hallX, isCircle, solids } from "../world/halls.js";
 
 // ---- grass and wind -------------------------------------------------------------------
 // Every blade is placed on the GPU from a fixed seed, wrapped around you, so the lawn is always under your feet and costs nothing to move. A mask keeps
@@ -18,7 +19,13 @@ const MPX = 8,
   MW = Math.ceil(PLATFORM_WIDTH * MPX),
   MD = Math.ceil((PLATFORM_SOUTH - PLATFORM_NORTH) * MPX); // grass mask: 8 pixels per metre, so grass meets the edge of every object
 const maskData = new Uint8Array(MW * MD).fill(255);
-const clearRect = (x0, z0, x1, z1, m = 0) => {
+const clearRect = (
+  /** @type {number} */ x0,
+  /** @type {number} */ z0,
+  /** @type {number} */ x1,
+  /** @type {number} */ z1,
+  m = 0,
+) => {
   // zero every mask pixel whose centre lies inside the rectangle grown by m
   const i0 = Math.max(0, Math.floor((x0 - m + PLATFORM_WIDTH / 2) * MPX) - 1),
     i1 = Math.min(MW - 1, Math.ceil((x1 + m + PLATFORM_WIDTH / 2) * MPX) + 1);
@@ -40,7 +47,7 @@ for (let i = 0; i < HALL_COUNT; i++)
     HALL_HALF + WALL_THICKNESS / 2,
   ); // under each hall
 solids.forEach((o) => {
-  if (o.cx === undefined && o.y0 < 0.1 && o.y1 > 0.1)
+  if (!isCircle(o) && o.y0 < 0.1 && o.y1 > 0.1)
     clearRect(o.x0, o.z0, o.x1, o.z1);
 }); // under blocks, stairs, pillars, walls: grass grows right up to their feet
 clearRect(

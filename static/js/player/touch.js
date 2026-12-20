@@ -1,3 +1,4 @@
+// @ts-check
 // Touch controls for phones.
 import * as THREE from "three";
 import { IS_TOUCH, select } from "../core/config.js";
@@ -17,9 +18,10 @@ import { toggleTablist } from "../ui/tablist.js";
 // touch: drag to look, tap an object
 const ray = new THREE.Raycaster();
 // the left side of the screen is a walking stick that appears under your thumb, anywhere else looks around; both at once work
+/** @type {{ id: number | null, x: number, y: number, dx: number, dy: number }} */
 export const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 },
   stickEl = select("#stick"),
-  knob = stickEl.firstElementChild,
+  knob = /** @type {HTMLElement} */ (stickEl.firstElementChild),
   REACH = 50;
 
 export function dropStick() {
@@ -99,6 +101,11 @@ export const jumpBtn = select("#jump"),
   openBtn = select("#open");
 
 // a button that does something while a finger is on it
+/**
+ * @param {string} id
+ * @param {() => unknown} down
+ * @param {() => unknown} up
+ */
 function holdButton(id, down, up) {
   const button = select(id);
   button.addEventListener("pointerdown", (e) => {
@@ -141,7 +148,7 @@ if (IS_TOUCH) {
     try {
       if (!document.fullscreenElement)
         await document.documentElement.requestFullscreen();
-      await screen.orientation.lock("landscape");
+      await /** @type {any} */ (screen.orientation).lock("landscape");
     } catch (e) {} // iPhones allow neither
   });
 }

@@ -1,3 +1,4 @@
+// @ts-check
 // Entry point: loads every file in order and runs the frame loop.
 import "./core/config.js";
 import "./core/state.js";
@@ -60,6 +61,10 @@ gpu?.useNodeShaders();
 let last = 0;
 
 // moving away puts the item down
+/**
+ * @param {{ forward: any; strafe: any; turn: any; tilt: any; }} input
+ * @param {any} reading
+ */
 function putDownIfMoved(input, reading) {
   const moved =
     input.forward || input.strafe || input.turn || input.tilt || keys[" "];
@@ -67,7 +72,7 @@ function putDownIfMoved(input, reading) {
 }
 
 function draw() {
-  if (GPU) return gpu.drawWide();
+  if (gpu) return gpu.drawWide();
   renderer.setRenderTarget(renderTarget);
   renderer.render(scene, camera);
   renderer.setRenderTarget(null);
@@ -76,6 +81,10 @@ function draw() {
 
 // at most 20 updates a second go to the server, whatever the frame rate
 let lastSent = 0;
+/**
+ * @param {number} now
+ * @param {number} seq
+ */
 function sendState(now, seq) {
   if (now - lastSent < 40) return; // a hidden tab's timer is 50 ms, give or take
   lastSent = now;
@@ -84,6 +93,9 @@ function sendState(now, seq) {
   send({ type: "move", x, y, z, yaw, pitch, zoom: state.zoom, grounded, seq });
 }
 
+/**
+ * @param {number} dt
+ */
 function growTrails(dt) {
   if (drawn.grass <= 0) return;
   const on = state.wasGrounded && !state.tween;
@@ -92,6 +104,9 @@ function growTrails(dt) {
 }
 
 // Errors are left to surface: a swallowed error is what hid a NaN camera.
+/**
+ * @param {number} now
+ */
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   if (last) watchSpeed(now - last);

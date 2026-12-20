@@ -1,3 +1,4 @@
+// @ts-check
 // Ctrl shortcuts and accidental closing.
 // A page cannot stop Ctrl+W, Ctrl+T or Ctrl+N: browsers keep those for
 // themselves. What it can do is ask "leave this page?" before the tab goes,
@@ -14,7 +15,12 @@ addEventListener("keydown", (e) => {
   if (!e.ctrlKey && !e.metaKey) return;
   if (e.shiftKey) return;
   if (!locked() && KEPT.has(e.key.toLowerCase())) return;
-  if (e.target.closest?.("input, textarea, select")) return; // copy and paste
+  if (
+    /** @type {Element | null} */ (e.target)?.closest?.(
+      "input, textarea, select",
+    )
+  )
+    return; // copy and paste
   e.preventDefault();
 });
 
@@ -23,7 +29,7 @@ let followed = false;
 document.addEventListener(
   "click",
   (e) => {
-    if (e.target.closest?.("a[href]")) followed = true;
+    if (/** @type {Element} */ (e.target).closest?.("a[href]")) followed = true;
   },
   true,
 );

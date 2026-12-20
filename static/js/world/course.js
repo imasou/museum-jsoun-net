@@ -1,3 +1,4 @@
+// @ts-check
 // Jump blocks, stairs and obstacles for movement.
 import { block, slab, solid } from "./halls.js";
 import * as THREE from "three";
@@ -10,12 +11,19 @@ import { scene } from "../core/renderer.js";
 );
 // a straight flight of stairs (16 steps, 0.2 up, 0.4 along) to a platform, then a flight down the far side
 // each flight is ONE mesh (a stepped profile pulled along x), so there are no seams between steps for light to leak through; the per-step boxes are only for collision
+/**
+ * @param {number} x0
+ * @param {number} x1
+ * @param {number} zStart
+ * @param {any[]} tops
+ * @param {number} run
+ */
 function flight(x0, x1, zStart, tops, run) {
   // tops[k] is the height of step k, which runs from zStart - k*run to zStart - (k+1)*run
   const u0 = -zStart,
     shape = new THREE.Shape(); // profile in (u = -z, height); it sinks 5 cm below the floor so nothing is coplanar with it
   shape.moveTo(u0, -0.05);
-  tops.forEach((t, k) => {
+  tops.forEach((/** @type {any} */ t, /** @type {number} */ k) => {
     shape.lineTo(u0 + k * run, t);
     shape.lineTo(u0 + (k + 1) * run, t);
   });
@@ -28,7 +36,7 @@ function flight(x0, x1, zStart, tops, run) {
   m.position.set(x0, 0, 0);
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
-  tops.forEach((t, k) =>
+  tops.forEach((/** @type {any} */ t, /** @type {number} */ k) =>
     solid(x0, zStart - (k + 1) * run, x1, zStart - k * run, 0, t),
   );
 }

@@ -1,11 +1,19 @@
+// @ts-check
 // The rules every saved palace follows, whichever editor it came from.
 const SHAPES = ["book", "open", "page", "stack"];
 export const MAX_ROOMS = 8;
 export const MAX_ITEMS = 12;
 
-export const text = (value, max) => String(value ?? "").slice(0, max);
+export const text = (
+  /** @type {any} */ value,
+  /** @type {number | undefined} */ max,
+) => String(value ?? "").slice(0, max);
 
+/**
+ * @param {{ title: any; shape: string; image: any; recall: any; color: any; }} l
+ */
 function cleanLocus(l) {
+  /** @type {{ title: string, shape: string, image: string, recall: string, color?: string | number }} */
   const locus = {
     title: text(l?.title, 60) || "untitled",
     shape: SHAPES.includes(l?.shape) ? l.shape : "book",
@@ -18,9 +26,16 @@ function cleanLocus(l) {
   return locus;
 }
 
-const hasItems = (rooms) => rooms.some((room) => room.loci.length > 0);
+const hasItems = (/** @type {any[]} */ rooms) =>
+  rooms.some(
+    (/** @type {{ loci: string | any[]; }} */ room) => room.loci.length > 0,
+  );
 
 // one item: index -1 adds, locus null removes
+/**
+ * @param {{ loci: any[] }[]} rooms
+ * @param {{ room: number, index: number, locus: any }} edit
+ */
 function editItem(rooms, { room, index, locus }) {
   const list = rooms[room]?.loci;
   if (!list) return false;
@@ -32,6 +47,10 @@ function editItem(rooms, { room, index, locus }) {
   return true;
 }
 
+/**
+ * @param {{ name: string, hue: number, loci: any[] }[]} rooms
+ * @param {{ op: string, room: number, name?: string }} edit
+ */
 function editRoom(rooms, { op, room, name }) {
   const title = text(name, 40).trim();
   if (op === "add" && title && rooms.length < MAX_ROOMS)
@@ -44,19 +63,32 @@ function editRoom(rooms, { op, room, name }) {
 }
 
 // apply a change to a copy; null if it breaks a rule
+/**
+ * @param {any} current
+ * @param {Record<string, any>} message a validated "edit" or "room" message
+ */
 export function change(current, message) {
   const rooms = structuredClone(current);
-  const apply = message.type === "room" ? editRoom : editItem;
-  return apply(rooms, message) && hasItems(rooms) ? rooms : null;
+  const done =
+    message.type === "room"
+      ? editRoom(rooms, /** @type {any} */ (message))
+      : editItem(rooms, /** @type {any} */ (message));
+  return done && hasItems(rooms) ? rooms : null;
 }
 
 // a whole palace from the text editor; rooms keep their colour and blocks
+/**
+ * @param {any[]} current
+ * @param {any[]} wanted
+ */
 export function replace(current, wanted) {
   if (!Array.isArray(wanted) || !wanted.length || wanted.length > MAX_ROOMS)
     return null;
   const rooms = wanted.map((room, i) => {
     const name = text(room?.name, 40) || "room";
-    const old = current.find((r) => r.name === name);
+    const old = current.find(
+      (/** @type {{ name: string; }} */ r) => r.name === name,
+    );
     const loci = Array.isArray(room?.loci) ? room.loci : [];
     return {
       hue: (i * 0.17) % 1,

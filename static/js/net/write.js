@@ -1,10 +1,11 @@
+// @ts-check
 // The text editor page: load the palace, edit it, save it back.
 import { ROOMS } from "../../data.js";
 import { fromText, toText } from "./format.js";
 
-const form = document.querySelector("#write");
-const note = document.querySelector("#note");
-const { palace, key } = form.elements;
+const form = /** @type {HTMLFormElement} */ (document.querySelector("#write"));
+const note = /** @type {HTMLElement} */ (document.querySelector("#note"));
+const { palace, key } = /** @type {any} */ (form.elements);
 
 palace.value = toText(ROOMS);
 key.value = localStorage.getItem("palace-key") ?? "";
@@ -20,6 +21,6 @@ form.addEventListener("submit", async (e) => {
     });
     note.textContent = await reply.text();
   } catch (error) {
-    note.textContent = error.message;
+    note.textContent = /** @type {Error} */ (error).message;
   }
 });

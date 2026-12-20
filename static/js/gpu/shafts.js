@@ -1,3 +1,4 @@
+// @ts-check
 // The light shafts in node form (the GLSL is in world/shafts.js). One difference:
 // the GLSL version also asks the sun's shadow map whether light really arrives
 // (a shadow node here sent the node builder into endless recursion alongside
@@ -24,6 +25,9 @@ import {
 import { cloudSun } from "./cloud.js";
 import { rayColour, rayK } from "./uniforms.js";
 
+/**
+ * @param {{ uniforms: { lo: { value: any; }; hi: { value: any; }; }; }} old
+ */
 function shaftMaterial(old) {
   const lo = uniform(old.uniforms.lo.value);
   const hi = uniform(old.uniforms.hi.value);
@@ -57,6 +61,9 @@ function shaftMaterial(old) {
 }
 
 // every hall shares one shader material: give each its node twin
+/**
+ * @param {{ children: any; }} rays
+ */
 export function swapShafts(rays) {
   const twins = new Map();
   for (const mesh of rays.children) {

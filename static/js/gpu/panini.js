@@ -1,3 +1,4 @@
+// @ts-check
 // The wide-angle pass in node form (the GLSL is in view/panini.js): the scene is
 // drawn flat and wide, then remapped in one pass that also does the focus zoom
 // and slides the picture over to the free half.

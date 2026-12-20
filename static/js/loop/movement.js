@@ -1,3 +1,4 @@
+// @ts-check
 // Moves the player: travel to an item, walking, jumping and collision.
 import {
   ACCEL,
@@ -25,6 +26,10 @@ import { stick } from "../player/touch.js";
 
 let sinceTrail = 0;
 
+/**
+ * @param {{ tilt: number; }} input
+ * @param {number} dt
+ */
 function look(input, dt) {
   if (input.tilt) {
     const pitch = player.pitch + input.tilt * 1.6 * dt;
@@ -33,8 +38,12 @@ function look(input, dt) {
   if (keys.End) player.pitch *= Math.exp(-10 * dt);
 }
 
+/**
+ * @param {number} dt
+ */
 function travel(dt) {
   const tween = state.tween;
+  if (!tween) return;
   tween.t = Math.min(1, tween.t + dt / 0.9);
   const e = tween.t * tween.t * (3 - 2 * tween.t);
   player.x = tween.x + (tween.b.sx - tween.x) * e;
@@ -45,6 +54,9 @@ function travel(dt) {
   if (tween.t === 1) state.tween = null;
 }
 
+/**
+ * @param {number} dt
+ */
 function applyFriction(dt) {
   const speed = Math.hypot(player.vx, player.vz);
   if (!speed) return;
@@ -54,6 +66,11 @@ function applyFriction(dt) {
   player.vz *= kept;
 }
 
+/**
+ * @param {{ forward: any; strafe: any; turn: any; }} input
+ * @param {boolean} grounded
+ * @param {number} dt
+ */
 function walk(input, grounded, dt) {
   const { forward, strafe, turn } = input;
   player.yaw += turn * 2.6 * dt;
@@ -74,6 +91,9 @@ function walk(input, grounded, dt) {
 }
 
 // slide along whatever you touch, losing only the speed that went into it
+/**
+ * @param {number} h
+ */
 function slide(h) {
   player.x += player.vx * h;
   player.z += player.vz * h;
@@ -90,6 +110,9 @@ function slide(h) {
 }
 
 // step up and down, fall, and bump your head
+/**
+ * @param {number} h
+ */
 function settleHeight(h) {
   const floor = groundAt(player.x, player.z, player.y);
   const drop = player.y - floor;
@@ -116,6 +139,10 @@ function settleHeight(h) {
 }
 
 // remember free standing spots, at least 1.5 m apart, for "unstuck"
+/**
+ * @param {boolean} grounded
+ * @param {number} dt
+ */
 function rememberSpot(grounded, dt) {
   sinceTrail += dt;
   if (sinceTrail <= 0.25 || state.tween || !grounded) return;
@@ -132,6 +159,10 @@ function rememberSpot(grounded, dt) {
   }
 }
 
+/**
+ * @param {any} input
+ * @param {number} dt
+ */
 export function movePlayer(input, dt) {
   look(input, dt);
   const ground = groundAt(player.x, player.z, player.y);

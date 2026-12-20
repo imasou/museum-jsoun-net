@@ -1,3 +1,4 @@
+// @ts-check
 // The day and night cycle.
 import * as THREE from "three";
 import {
@@ -25,6 +26,9 @@ const DAY_SKY = new THREE.Color(0xeceaff),
 const NOON_SUN = new THREE.Color(0xfff2dc),
   LOW_SUN = new THREE.Color(0xff9a4a),
   MOONLIGHT = new THREE.Color(0xaac4ff);
+/**
+ * @param {number} sec
+ */
 export function setTime(sec) {
   const a = Math.PI / 2 + (sec / DAY_LEN) * Math.PI * 2; // 0 = sunrise, PI/2 = noon, PI = sunset
   const el = Math.sin(a) * Math.sin(NOON_EL); // height of the sun, -1 to 1
