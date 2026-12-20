@@ -36,7 +36,9 @@ class RateLimiter {
 /**
  * What the server keeps for each connection: what others see, plus its own books.
  * @typedef {Visible & { sent: number, seen: number, named?: boolean, at?: number,
- *   vx?: number, vz?: number, sprintOff?: boolean, lastSwing?: number }} Player
+ *   vx?: number, vz?: number, sprintOff?: boolean, lastSwing?: number,
+ *   hurtUntil?: number, past?: Spot[] }} Player
+ * @typedef {{ at: number, x: number, y: number, z: number }} Spot
  */
 
 const MAX_PER_IP = 3;
@@ -75,6 +77,15 @@ const KB_UP = 6.6;
 // half walking speed) counts as a sprint hit: 1.4 times the sideways knockback.
 const SPRINT_SPEED = 3;
 const SPRINT_BONUS = 1.4;
+// Lag compensation: you aim at others where your screen shows them, which is
+// where they were a little while ago (their trip here, your trip back, and the
+// 100 ms your page draws them behind to keep them smooth). A swing is checked
+// against where the target was over that stretch: your ping plus DRAWN_BEHIND
+// plus SLACK, but never more than LOOK_BACK.
+const DRAWN_BEHIND = 100;
+const SLACK = 100;
+const LOOK_BACK = 600;
+const RELAY_GAP = 30; // ms: a player's moves are passed on at most this often
 
 const HEX = /^[0-9a-f]{1,3000}$/;
 const finite = (/** @type {unknown} */ n) => Number.isFinite(n);
@@ -263,6 +274,7 @@ export class Palace {
     if (![x, y, z, yaw].every(finite)) return;
     if (Math.abs(x) > 1000 || Math.abs(z) > 1000 || Math.abs(y) > 100) return;
     this.track(player, x, z);
+    this.remember(player, x, y, z);
     Object.assign(player, { x, y, z, yaw });
     player.grounded = message.grounded !== false;
     player.pitch = number(pitch, 0);
@@ -273,9 +285,10 @@ export class Palace {
     socket.send(JSON.stringify(reply));
     this.collide(socket, player);
     const now = Date.now();
-    if (!player.named || now - player.sent < 50) return; // at most 20 a second
+    if (!player.named || now - player.sent < RELAY_GAP) return;
     player.sent = now;
-    this.send({ type: "move", ...this.visible(player) }, socket);
+    const t = finite(message.t) ? message.t : undefined; // their clock, passed on
+    this.send({ type: "move", ...this.visible(player), t }, socket);
   }
 
   // answers a ping at once; the client times the round trip and reports the
@@ -357,7 +370,7 @@ export class Palace {
         !(await this.setTime(player, message)) && this.refused(socket),
       e2e_key: () => this.relayKey(socket, player, message),
       e2e_chat: () => this.relayChat(socket, player, message),
-      hit: () => this.hit(socket, player),
+      hit: () => this.hit(socket, player, message),
       ping: () => this.ping(socket, player, message),
       edit: () => this.save(socket, message),
       room: () => this.save(socket, message),
@@ -404,6 +417,20 @@ export class Palace {
     // forward) and built up speed again
     if (Math.hypot(player.vx, player.vz) < SPRINT_SPEED)
       player.sprintOff = false;
+  }
+
+  // where this player has been lately, for checking swings at them
+  /**
+   * @param {Player} player
+   * @param {number} x
+   * @param {number} y
+   * @param {number} z
+   */
+  remember(player, x, y, z) {
+    const at = Date.now();
+    const past = (player.past ??= []);
+    past.push({ at, x, y, z });
+    while (past.length > 1 && past[0].at < at - LOOK_BACK) past.shift();
   }
 
   // tell one player to add speed; their own physics does the rest
@@ -496,30 +523,54 @@ export class Palace {
     return best;
   }
 
-  // the closest player the attacker's look ray hits within reach
+  // How far along the look ray `b` is hit, at any of the spots they were in
+  // over the last `back` ms (and where they are now), or null if never.
   /**
-   * @param {WebSocket} socket
-   * @param {Player} a
+   * @param {{ x: number, y: number, z: number }} eye
+   * @param {{ x: number, y: number, z: number }} dir
+   * @param {Player} b
+   * @param {number} back
    */
-  target(socket, a) {
-    const eye = { x: a.x, y: a.y + EYE, z: a.z };
-    const dir = {
-      x: -Math.sin(a.yaw) * Math.cos(a.pitch),
-      y: Math.sin(a.pitch),
-      z: -Math.cos(a.yaw) * Math.cos(a.pitch),
-    };
+  hitAlong(eye, dir, b, back) {
+    const since = Date.now() - back;
+    const spots = (b.past ?? []).filter((s) => s.at >= since);
     const r = BODY + HIT_MARGIN;
     let best = null;
-    for (const [other, b] of this.players) {
-      if (other === socket || !b.named) continue;
+    for (const s of [...spots, b]) {
       const t = this.rayCapsule(
         eye,
         dir,
-        b,
-        b.y + BODY,
-        b.y + BODY_HEIGHT - BODY,
+        s,
+        s.y + BODY,
+        s.y + BODY_HEIGHT - BODY,
         r,
       );
+      if (t !== null && (best === null || t < best)) best = t;
+    }
+    return best;
+  }
+
+  // the closest player the attacker's look ray hits within reach, where the
+  // attacker saw them (see LOOK_BACK)
+  /**
+   * @param {WebSocket} socket
+   * @param {Player} a
+   * @param {Record<string, any>} message the swing, with where they looked
+   */
+  target(socket, a, message) {
+    const yaw = number(message.yaw, a.yaw);
+    const pitch = number(message.pitch, a.pitch);
+    const eye = { x: a.x, y: a.y + EYE, z: a.z };
+    const dir = {
+      x: -Math.sin(yaw) * Math.cos(pitch),
+      y: Math.sin(pitch),
+      z: -Math.cos(yaw) * Math.cos(pitch),
+    };
+    const back = Math.min(LOOK_BACK, (a.ping ?? 0) + DRAWN_BEHIND + SLACK);
+    let best = null;
+    for (const [other, b] of this.players) {
+      if (other === socket || !b.named) continue;
+      const t = this.hitAlong(eye, dir, b, back);
       if (t !== null && t <= HIT_REACH && (!best || t < best.t))
         best = { other, b, t };
     }
@@ -530,12 +581,13 @@ export class Palace {
   /**
    * @param {WebSocket} socket
    * @param {Player} a
+   * @param {Record<string, any>} message
    */
-  hit(socket, a) {
+  hit(socket, a, message) {
     const now = Date.now();
     if (!a.named || now - (a.lastSwing ?? 0) < 50) return; // one tick of spam guard
     a.lastSwing = now;
-    const best = this.target(socket, a);
+    const best = this.target(socket, a, message);
     if (!best || now < (best.b.hurtUntil ?? 0)) return; // missed, or still protected
     best.b.hurtUntil = now + HURT_TIME;
     const dx = best.b.x - a.x;

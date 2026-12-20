@@ -33,11 +33,13 @@ export type ClientMessage =
       zoom: number;
       grounded?: boolean;
       seq?: number;
+      /** the sender's clock (ms) when this position was true: others space their updates by it */
+      t?: number;
     }
   | { type: "time"; sec: number; key: string }
   | { type: "e2e_key"; key: string }
   | { type: "e2e_chat"; to: number; ciphertext: string; iv: string }
-  | { type: "hit" }
+  | { type: "hit"; yaw: number; pitch: number }
   | { type: "ping"; t: number; ms: number | null }
   | { type: "edit"; key: string; room: number; index: number; locus: unknown }
   | { type: "room"; key: string; op: string; room: number; name?: string };
@@ -50,7 +52,7 @@ export type ServerMessage =
       you: Visible & { publicKey?: string };
       others: (Visible & { publicKey?: string })[];
     }
-  | ({ type: "move" } & Visible)
+  | ({ type: "move"; t?: number } & Visible)
   | { type: "join"; id: number; name: string }
   | { type: "leave"; id: number; name: string }
   | { type: "reconciled"; seq: number; x: number; y: number; z: number; yaw: number; pitch: number; zoom: number }
