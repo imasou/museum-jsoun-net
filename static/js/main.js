@@ -90,7 +90,8 @@ function sendState(now, seq) {
   lastSent = now;
   const { x, y, z, yaw, pitch } = player;
   const grounded = state.wasGrounded;
-  send({ type: "move", x, y, z, yaw, pitch, zoom: state.zoom, grounded, seq });
+  const zoom = state.zoom;
+  send({ type: "move", x, y, z, yaw, pitch, zoom, grounded, seq, t: now });
 }
 
 /**

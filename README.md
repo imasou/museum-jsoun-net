@@ -165,6 +165,8 @@ Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
 
 Everyone joins one palace with a username. Press `i` (or `edit`) facing an item to change it, or in a hall to add one. Press `r` (or `rooms`) to add, rename or remove rooms. Saving needs the edit key.
 
+Other players are drawn 100 ms in the past, blended between their updates (`static/js/net/smoothing.js`), so they move evenly however the network bunches the updates. Each update carries the sender's clock for this. Because of that delay, the server checks a swing against where the target was over the last moment (your ping plus 200 ms, at most 600 ms), and uses the direction you were looking when you swung (`hitAlong` in `server/worker.js`).
+
 For bulk writing, open `/edit.html`: the whole palace as text, saved in one go. `static/content.js` is only the starting content.
 
 ```sh
