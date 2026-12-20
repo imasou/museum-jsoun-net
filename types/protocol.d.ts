@@ -41,8 +41,12 @@ export type ClientMessage =
   | { type: "e2e_chat"; to: number; ciphertext: string; iv: string }
   | { type: "hit"; yaw: number; pitch: number }
   | { type: "ping"; t: number; ms: number | null }
+  /** room: the floor (index into the flat list of every week of every module) */
   | { type: "edit"; key: string; room: number; index: number; locus: unknown }
-  | { type: "room"; key: string; op: string; room: number; name?: string };
+  | { type: "room"; key: string; op: RoomOp; room: number; name?: string };
+
+/** what the rooms panel and commands can do, from the floor you are on */
+export type RoomOp = "module" | "week" | "renamemodule" | "renameweek" | "removeweek";
 
 // Worker -> page
 export type ServerMessage =

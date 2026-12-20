@@ -63,7 +63,7 @@ function find(words) {
 function tp(words) {
   const { room, item } = find(words);
   const target = item ?? loci.find((l) => l.roomIndex === room);
-  if (!words || !target) return say("usage: tp <room or item>");
+  if (!words || !target) return say("usage: tp <floor or item>");
   open(target, true);
   say(`going to ${target.title}`);
 }
@@ -140,14 +140,15 @@ function addItem(words) {
   say(`adding "${title}" to ${ROOMS[room].name}...`);
 }
 
+// from the floor you are on: its module, or its week
 /**
- * @param {string} op
+ * @param {import("../../../types/protocol").RoomOp} op
  * @param {string} words
  */
 function roomOp(op, words) {
   const room = Math.max(0, roomOf());
   send({ type: "room", op, key: key(), room, name: words });
-  say(`${op} room...`);
+  say(`${op}...`);
 }
 
 const COMMANDS = {
@@ -173,9 +174,11 @@ const COMMANDS = {
 
   renderer: renderer_,
   add: addItem,
-  newroom: (/** @type {any} */ w) => roomOp("add", w),
-  renameroom: (/** @type {any} */ w) => roomOp("rename", w),
-  delroom: () => roomOp("remove", ""),
+  newmodule: (/** @type {string} */ w) => roomOp("module", w),
+  newweek: (/** @type {string} */ w) => roomOp("week", w),
+  renamemodule: (/** @type {string} */ w) => roomOp("renamemodule", w),
+  renameweek: (/** @type {string} */ w) => roomOp("renameweek", w),
+  delweek: () => roomOp("removeweek", ""),
   clear: () => log.replaceChildren(),
   fingerprint: showFingerprint,
 };

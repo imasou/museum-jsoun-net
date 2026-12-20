@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { scene } from "../core/renderer.js";
 import {
+  PALACE_TOP,
   PLATFORM_NORTH,
   PLATFORM_SOUTH,
   PLATFORM_WIDTH,
@@ -29,7 +30,7 @@ export function fitShadow() {
   const d = new THREE.Vector3();
   for (const sx of [-1, 1])
     for (const z of [PLATFORM_NORTH, PLATFORM_SOUTH])
-      for (const y of [-1, 7]) {
+      for (const y of [-1, PALACE_TOP]) {
         // the platform's corners, seen from the sun
         d.set((sx * PLATFORM_WIDTH) / 2, y, z).sub(SHADOW_CENTRE);
         half = Math.max(
@@ -45,10 +46,10 @@ export function fitShadow() {
     top: half,
     bottom: -half,
     near: 1,
-    far: 260,
+    far: 260 + PALACE_TOP,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.position.copy(SHADOW_CENTRE).addScaledVector(SUNDIR, 110); // far enough back that tall things anywhere up-sun still cast
+  sun.position.copy(SHADOW_CENTRE).addScaledVector(SUNDIR, 110 + PALACE_TOP); // far enough back that tall things anywhere up-sun still cast
 }
 fitShadow();
 sun.shadow.bias = -0.0002;

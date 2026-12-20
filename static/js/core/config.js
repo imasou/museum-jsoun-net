@@ -1,6 +1,6 @@
 // @ts-check
 // Constants, shared uniforms and the saved settings.
-import { ROOMS } from "../../data.js";
+import { MODULES } from "../../data.js";
 import * as THREE from "three";
 
 /**
@@ -35,8 +35,12 @@ export const HALL_HEIGHT = 5,
   HALL_HALF = 10,
   WALL_THICKNESS = 0.6,
   HALL_SPACING = 26; // hall height, hall half-size (wall centre lines), wall thickness, spacing between halls
-export const ROOM_TOTAL = Math.max(1, ROOMS.length),
-  PLATFORM_WIDTH = ROOM_TOTAL * HALL_SPACING + 40,
+// one building per module, one floor per week; a floor is a hall plus its slab
+export const BUILDINGS = Math.max(1, MODULES.length),
+  FLOOR_HEIGHT = HALL_HEIGHT + 0.4,
+  STOREYS = Math.max(1, ...MODULES.map((m) => m.weeks.length)),
+  PALACE_TOP = STOREYS * FLOOR_HEIGHT + 2, // the highest roof, with room to spare
+  PLATFORM_WIDTH = BUILDINGS * HALL_SPACING + 40,
   PLATFORM_NORTH = -24,
   PLATFORM_SOUTH = 70; // the platform: x within +-PW/2, z from PZ0 to PZ1
 export const START = {
