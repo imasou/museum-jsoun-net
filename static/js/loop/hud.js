@@ -4,6 +4,7 @@ import { IS_TOUCH, select } from "../core/config.js";
 import { locked } from "../player/mouse.js";
 import { openBtn } from "../player/touch.js";
 import { target } from "../ui/aim.js";
+import { typeset } from "../ui/tex.js";
 
 let shown = "";
 
@@ -27,6 +28,6 @@ export function updateHint(reading) {
   if (openBtn.hidden === openable) openBtn.hidden = !openable;
   if (message !== shown) {
     shown = message;
-    select("#hint").textContent = message;
+    typeset(select("#hint"), message);
   }
 }
