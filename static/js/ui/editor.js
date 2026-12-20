@@ -5,7 +5,7 @@ import { send } from "../net/live.js";
 import { unlock } from "../player/mouse.js";
 import { roomOf } from "../player/physics.js";
 import { target } from "./aim.js";
-import { ROOMS } from "../../data.js";
+import { MODULES, ROOMS } from "../../data.js";
 
 const form = select("#editor");
 const field = /** @type {any} */ (
@@ -17,14 +17,9 @@ let at = null;
 function show() {
   const item = target();
   const room = item ? item.roomIndex : Math.max(0, roomOf());
-  const choices = ROOMS.map(
-    (
-      /** @type {{ name: string | undefined; }} */ r,
-      /** @type {string | undefined} */ i,
-    ) => new Option(r.name, String(i)),
-  );
+  const choices = ROOMS.map((r, i) => new Option(r.name, String(i)));
   field.room.replaceChildren(...choices);
-  field.room.value = room;
+  field.room.value = String(room);
   const locus = item?.source ?? {};
   at = { index: item ? ROOMS[room].loci.indexOf(item.source) : -1 };
   for (const name of ["heading", "image", "recall"])
@@ -74,16 +69,17 @@ const roomField = /** @type {any} */ (
 );
 const chosen = () => Number(roomField.room.value);
 
+// the week's own name, to start renaming from
+const weekName = () => {
+  const floor = ROOMS[chosen()];
+  return MODULES[floor.module].weeks[floor.week].name;
+};
+
 function showRooms() {
-  const list = ROOMS.map(
-    (
-      /** @type {{ name: string | undefined; }} */ room,
-      /** @type {string | undefined} */ i,
-    ) => new Option(room.name, i),
-  );
+  const list = ROOMS.map((room, i) => new Option(room.name, String(i)));
   roomField.room.replaceChildren(...list);
-  roomField.room.value = Math.max(0, roomOf());
-  roomField.title.value = ROOMS[chosen()].name;
+  roomField.room.value = String(Math.max(0, roomOf()));
+  roomField.title.value = weekName();
   roomField.key.value = localStorage.getItem("palace-key") ?? "";
   select("#rooms-note").textContent = "";
   unlock();
@@ -91,7 +87,7 @@ function showRooms() {
 }
 
 /**
- * @param {string} op
+ * @param {import("../../../types/protocol").RoomOp} op
  */
 function saveRoom(op) {
   const key = roomField.key.value;
@@ -107,12 +103,17 @@ rooms.addEventListener("keydown", (e) => {
 });
 rooms.addEventListener("submit", (e) => e.preventDefault());
 roomField.room.addEventListener("change", () => {
-  roomField.title.value = ROOMS[chosen()].name;
+  roomField.title.value = weekName();
 });
-roomField.add.addEventListener("click", () => saveRoom("add"));
-roomField.rename.addEventListener("click", () => saveRoom("rename"));
-roomField.remove.addEventListener("click", () => {
-  if (confirm("remove this room and everything in it?")) saveRoom("remove");
+for (const op of /** @type {const} */ ([
+  "module",
+  "week",
+  "renamemodule",
+  "renameweek",
+]))
+  roomField[op].addEventListener("click", () => saveRoom(op));
+roomField.removeweek.addEventListener("click", () => {
+  if (confirm("remove this week and everything on it?")) saveRoom("removeweek");
 });
 roomField.cancel.addEventListener("click", () => (rooms.hidden = true));
 select("#open-rooms").addEventListener("click", showRooms);

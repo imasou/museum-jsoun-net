@@ -4,8 +4,8 @@ import {
   BODY_HEIGHT,
   BODY_RADIUS,
   EYE_HEIGHT,
+  FLOOR_HEIGHT,
   GROUND_RADIUS,
-  HALL_HEIGHT,
   START,
   STEP_HEIGHT,
 } from "../core/config.js";
@@ -15,9 +15,11 @@ import {
   HALL_COUNT,
   HALL_INNER,
   baseAt,
+  floorIndex,
   hallX,
   isCircle,
   solids,
+  storeys,
 } from "../world/halls.js";
 
 // ---- player --------------------------------------------------------------------------
@@ -174,14 +176,17 @@ export function groundAt(x, z, y) {
   }
   return h;
 }
+// the floor you are on (an index into ROOMS), or -1 outside; on the stairs it
+// is whichever floor your feet are nearer
 export const roomOf = () => {
-  for (let i = 0; i < HALL_COUNT; i++)
-    if (
-      Math.abs(player.x - hallX(i)) < HALL_INNER - 0.3 &&
-      Math.abs(player.z) < HALL_INNER - 0.3 &&
-      player.y < HALL_HEIGHT
-    )
-      return i;
+  for (let b = 0; b < HALL_COUNT; b++) {
+    const inside =
+      Math.abs(player.x - hallX(b)) < HALL_INNER - 0.3 &&
+      Math.abs(player.z) < HALL_INNER - 0.3;
+    if (!inside) continue;
+    const w = Math.round(player.y / FLOOR_HEIGHT);
+    return w >= 0 && w < storeys(b) ? floorIndex(b, w) : -1;
+  }
   return -1;
 };
 export const wrap = (/** @type {number} */ a) =>

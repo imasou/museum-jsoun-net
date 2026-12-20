@@ -1,6 +1,8 @@
 // @ts-check
 // The platform, the halls and the items in them.
 import {
+  BUILDINGS,
+  FLOOR_HEIGHT,
   HALL_HALF,
   HALL_HEIGHT,
   HALL_SPACING,
@@ -8,7 +10,6 @@ import {
   PLATFORM_NORTH,
   PLATFORM_SOUTH,
   PLATFORM_WIDTH,
-  ROOM_TOTAL,
   TABLE_HEIGHT,
   U_RAYCOL,
   U_RAYK,
@@ -24,15 +25,16 @@ import {
   woodMat,
 } from "./materials.js";
 import { scene } from "../core/renderer.js";
-import { ROOMS } from "../../data.js";
+import { MODULES, ROOMS } from "../../data.js";
 import { shareCloud } from "./clouds.js";
 import { beam, shaftMat } from "./shafts.js";
 import * as THREE from "three";
 import { makeObj } from "./items.js";
 
 // ---- the playground ------------------------------------------------------------------
-// One flat platform in the sea. Each ROOMS entry is a plain hall (walls, windows, flat roof) in a row along the
-// north edge. South of the halls is a test course (jump blocks, stairs, pillars, corners, a low tunnel) for movement.
+// One flat platform in the sea. Each module is a building in a row along the north edge, one floor (a plain hall
+// with windows) per week, joined by stairs. South of them is a test course (jump blocks, stairs, pillars, corners,
+// a low tunnel) for movement.
 /**
  * A box (x0, z0, x1, z1) or a circle (cx, cz, r); both have a height range y0..y1.
  * @typedef {{ x0: number, z0: number, x1: number, z1: number, y0: number, y1: number,
@@ -49,9 +51,16 @@ export const isCircle = (o) => o.cx !== undefined; // boxes { x0, z0, x1, z1, y0
  * @type {any[]}
  */
 export const loci = [];
-export const HALL_COUNT = ROOM_TOTAL,
+export const HALL_COUNT = BUILDINGS,
   hallX = (/** @type {number} */ i) =>
     (i - (HALL_COUNT - 1) / 2) * HALL_SPACING;
+/** how many floors building b has (an empty module still gets one) */
+export const storeys = (/** @type {number} */ b) =>
+  Math.max(1, MODULES[b]?.weeks.length ?? 0);
+export const floorY = (/** @type {number} */ w) => w * FLOOR_HEIGHT;
+/** the floor (index into ROOMS) of building b, week w, or -1 */
+export const floorIndex = (/** @type {number} */ b, /** @type {number} */ w) =>
+  ROOMS.findIndex((f) => f.module === b && f.week === w);
 export const baseAt = (/** @type {number} */ x, /** @type {number} */ z) =>
   Math.abs(x) <= PLATFORM_WIDTH / 2 &&
   z >= PLATFORM_NORTH &&
@@ -144,11 +153,11 @@ scene.add(
 ); // the platform: green on top (y = 0), pale stone down the sides
 
 // -- the halls
-const win = (/** @type {number} */ c) => ({
+const win = (/** @type {number} */ c, base = 0) => ({
   a: c - 1.2,
   b: c + 1.2,
-  y0: 1.0,
-  y1: 3.7,
+  y0: base + 1.0,
+  y1: base + 3.7,
 });
 const doorway = (/** @type {number} */ c) => ({
   a: c - 1.6,
@@ -171,9 +180,9 @@ function makeTable() {
 /**
  * @param {any} l
  * @param {number} k
- * @param {{ room: any, i: number, hx: number }} where
+ * @param {{ room: any, i: number, hx: number, base: number }} where
  */
-function placeLocus(l, k, { room, i, hx }) {
+function placeLocus(l, k, { room, i, hx, base }) {
   // two clockwise arcs around the hall that skip the south door (angle 0 = south, 180 = north)
   const s = ((k + 0.5) / room.loci.length) * 240;
   const a = ((s <= 120 ? 40 + s : 80 + s) * Math.PI) / 180;
@@ -186,7 +195,7 @@ function placeLocus(l, k, { room, i, hx }) {
     sz = pz + (dz / len) * 2.6,
     yaw = Math.atan2(sx - px, sz - pz);
   const g = makeTable();
-  g.position.set(px, 0, pz);
+  g.position.set(px, base, pz);
   const obj = makeObj(
     l.shape,
     l.color ?? PALETTE[loci.length % PALETTE.length],
@@ -195,7 +204,7 @@ function placeLocus(l, k, { room, i, hx }) {
   obj.rotation.y = yaw + (((k * 37 + i * 17) % 11) - 5) * 0.05; // the item faces the viewer, a little askew
   g.add(obj);
   scene.add(g);
-  solid(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5, 0, TABLE_HEIGHT);
+  solid(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5, base, base + TABLE_HEIGHT);
   const rec = {
     ...l,
     room: room.name,
@@ -208,10 +217,10 @@ function placeLocus(l, k, { room, i, hx }) {
     sz,
     yaw,
     g,
-    lvl: 0,
+    lvl: base,
     vx: px + ((sx - px) / 2.6) * 1.9,
     vz: pz + ((sz - pz) / 2.6) * 1.9,
-    vy: TABLE_HEIGHT + 1.45,
+    vy: base + TABLE_HEIGHT + 1.45,
     vp: -Math.atan2(1.35, 1.9),
   };
   g.userData.locus = rec;
@@ -219,106 +228,189 @@ function placeLocus(l, k, { room, i, hx }) {
   loci.push(rec);
 }
 
-for (let i = 0; i < HALL_COUNT; i++) {
-  const hx = hallX(i),
-    room = ROOMS[i];
-  wall(
-    "z",
-    hx - HALL_HALF,
-    -HALL_HALF - WALL_THICKNESS / 2,
-    HALL_HALF + WALL_THICKNESS / 2,
-    0,
-    HALL_HEIGHT,
-    WALL_THICKNESS,
-    [win(-6), win(0), win(6)],
-  ); // west
-  wall(
-    "z",
-    hx + HALL_HALF,
-    -HALL_HALF - WALL_THICKNESS / 2,
-    HALL_HALF + WALL_THICKNESS / 2,
-    0,
-    HALL_HEIGHT,
-    WALL_THICKNESS,
-    [win(-6), win(0), win(6)],
-  ); // east
-  wall(
-    "x",
-    -HALL_HALF,
-    hx - HALL_HALF + WALL_THICKNESS / 2,
-    hx + HALL_HALF - WALL_THICKNESS / 2,
-    0,
-    HALL_HEIGHT,
-    WALL_THICKNESS,
-    [win(hx - 5.5), win(hx + 5.5)],
-  ); // north
-  wall(
-    "x",
-    HALL_HALF,
-    hx - HALL_HALF + WALL_THICKNESS / 2,
-    hx + HALL_HALF - WALL_THICKNESS / 2,
-    0,
-    HALL_HEIGHT,
-    WALL_THICKNESS,
-    [win(hx - 6.5), doorway(hx), win(hx + 6.5)],
-  ); // south, with the door
-  block(
-    hx - HALL_HALF - WALL_THICKNESS / 2,
-    -HALL_HALF - WALL_THICKNESS / 2,
-    hx + HALL_HALF + WALL_THICKNESS / 2,
-    HALL_HALF + WALL_THICKNESS / 2,
-    HALL_HEIGHT,
-    HALL_HEIGHT + 0.4,
-    floorMat,
-  ); // roof
-  scene.add(
-    box(
-      2 * HALL_HALF + WALL_THICKNESS,
-      0.02,
-      2 * HALL_HALF + WALL_THICKNESS,
-      floorMat,
-      hx,
-      0,
-      0,
-    ),
-  ); // a white floor, 1 cm proud of the lawn (visual only; you still stand on y = 0)
+// a straight flight of stairs as ONE mesh (a stepped profile pulled along x), so no seams leak light; the
+// per-step boxes are only for collision. tops[k] is step k's height above y0; step k runs from
+// zStart - k*run to zStart - (k+1)*run
+/**
+ * @param {number} x0
+ * @param {number} x1
+ * @param {number} zStart
+ * @param {number[]} tops
+ * @param {number} run
+ */
+export function flight(x0, x1, zStart, tops, run, y0 = 0) {
+  const u0 = -zStart,
+    shape = new THREE.Shape(); // profile in (u = -z, height); it sinks 5 cm below the floor so nothing is coplanar with it
+  shape.moveTo(u0, -0.05);
+  tops.forEach((t, k) => {
+    shape.lineTo(u0 + k * run, t);
+    shape.lineTo(u0 + (k + 1) * run, t);
+  });
+  shape.lineTo(u0 + tops.length * run, -0.05);
+  const m = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false }),
+    blockMat,
+  );
+  m.rotation.y = Math.PI / 2;
+  m.position.set(x0, y0, 0);
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+  tops.forEach((t, k) =>
+    solid(x0, zStart - (k + 1) * run, x1, zStart - k * run, y0, y0 + t),
+  );
+}
 
-  // sun or moon through whichever openings face it, only inside this hall
+// ---- the buildings: one per module, one floor per week ----------------------------------
+// Stairs climb north along a side wall, east from even floors and west from odd ones, so each flight comes up
+// through a hole in the floor above while the next flight starts on the other side. 18 steps of 0.3 m.
+const STEPS = 18,
+  RUN = 0.4,
+  STAIR_START = (STEPS * RUN) / 2, // z where a flight starts; it ends at -STAIR_START
+  STAIR_WIDTH = 2;
+/** the stairs' x range from floor w up, relative to the building's centre */
+function stairBand(/** @type {number} */ w) {
+  const outer = HALL_INNER - 0.05;
+  return w % 2 === 0
+    ? { x0: outer - STAIR_WIDTH, x1: outer, open: outer - STAIR_WIDTH }
+    : { x0: -outer, x1: -outer + STAIR_WIDTH, open: -outer + STAIR_WIDTH };
+}
+
+/**
+ * The four walls of a floor; only the ground floor has a door.
+ * @param {number} hx
+ * @param {number} base
+ */
+function floorWalls(hx, base) {
+  const [y0, y1, t] = [base, base + HALL_HEIGHT, WALL_THICKNESS];
+  const along = [-HALL_HALF - t / 2, HALL_HALF + t / 2];
+  const across = [hx - HALL_HALF + t / 2, hx + HALL_HALF - t / 2];
+  const sides = [win(-6, base), win(0, base), win(6, base)];
+  wall("z", hx - HALL_HALF, along[0], along[1], y0, y1, t, sides); // west
+  wall("z", hx + HALL_HALF, along[0], along[1], y0, y1, t, sides); // east
+  const north = [win(hx - 5.5, base), win(hx + 5.5, base)];
+  wall("x", -HALL_HALF, across[0], across[1], y0, y1, t, north);
+  const middle = base === 0 ? doorway(hx) : win(hx, base);
+  const south = [win(hx - 6.5, base), middle, win(hx + 6.5, base)];
+  wall("x", HALL_HALF, across[0], across[1], y0, y1, t, south);
+}
+
+/**
+ * Sun or moon through whichever openings face it, only inside this floor.
+ * @param {number} hx
+ * @param {number} base
+ */
+function floorBeams(hx, base) {
   const sm = shareCloud(shaftMat.clone());
   sm.uniforms.k = U_RAYK;
   sm.uniforms.col = U_RAYCOL;
-  sm.uniforms.lo.value.set(hx - HALL_INNER, 0, -HALL_INNER);
-  sm.uniforms.hi.value.set(hx + HALL_INNER, HALL_HEIGHT, HALL_INNER);
+  sm.uniforms.lo.value.set(hx - HALL_INNER, base, -HALL_INNER);
+  sm.uniforms.hi.value.set(hx + HALL_INNER, base + HALL_HEIGHT, HALL_INNER);
+  const y = base + 1.0;
   for (const c of [-6, 0, 6]) {
-    beam(hx - HALL_INNER, 1.0, c - 1.2, 0, 2.4, 2.7, 1, 0, sm); // west windows
-    beam(hx + HALL_INNER, 1.0, c - 1.2, 0, 2.4, 2.7, -1, 0, sm); // east windows
+    beam(hx - HALL_INNER, y, c - 1.2, 0, 2.4, 2.7, 1, 0, sm); // west windows
+    beam(hx + HALL_INNER, y, c - 1.2, 0, 2.4, 2.7, -1, 0, sm); // east windows
   }
   for (const c of [hx - 5.5, hx + 5.5])
-    beam(c - 1.2, 1.0, -HALL_INNER, 2.4, 0, 2.7, 0, 1, sm); // north windows
+    beam(c - 1.2, y, -HALL_INNER, 2.4, 0, 2.7, 0, 1, sm); // north windows
   for (const c of [hx - 6.5, hx + 6.5])
-    beam(c - 1.2, 1.0, HALL_INNER, 2.4, 0, 2.7, 0, -1, sm); // south windows
-  beam(hx - 1.6, 0, HALL_INNER, 3.2, 0, 3.8, 0, -1, sm); // the doorway
+    beam(c - 1.2, y, HALL_INNER, 2.4, 0, 2.7, 0, -1, sm); // south windows
+  if (base === 0) beam(hx - 1.6, 0, HALL_INNER, 3.2, 0, 3.8, 0, -1, sm);
+  else beam(hx - 1.2, y, HALL_INNER, 2.4, 0, 2.7, 0, -1, sm); // the middle south window
+}
 
-  if (!room) continue;
-  (room.blocks || []).forEach(
-    (
-      /** @type {{ x: number; w: number; z: number; d: number; h: any; }} */ b,
-    ) => {
-      // optional extra steps and platforms, measured from the hall centre
-      block(
-        hx + b.x - b.w / 2,
-        b.z - b.d / 2,
-        hx + b.x + b.w / 2,
-        b.z + b.d / 2,
-        0,
-        b.h,
-        blockMat,
+/**
+ * The ceiling of floor w: a plain roof on the top floor, otherwise the next
+ * floor, with a hole for the stairs from w and a rail round the hole.
+ * @param {number} hx
+ * @param {number} w
+ * @param {boolean} top
+ */
+function ceiling(hx, w, top) {
+  const t = WALL_THICKNESS;
+  const [x0, x1, z0, z1] = [
+    hx - HALL_HALF - t / 2,
+    hx + HALL_HALF + t / 2,
+    -HALL_HALF - t / 2,
+    HALL_HALF + t / 2,
+  ];
+  const y0 = floorY(w) + HALL_HEIGHT,
+    y1 = floorY(w + 1);
+  if (top) return void block(x0, z0, x1, z1, y0, y1, floorMat);
+  const band = stairBand(w);
+  const [h0, h1] = [hx + band.x0, hx + band.x1];
+  const [hz0, hz1] = [-STAIR_START - 0.05, STAIR_START + 0.3];
+  block(x0, z0, x1, hz0, y0, y1, floorMat); // north of the hole
+  block(x0, hz1, x1, z1, y0, y1, floorMat); // south of it
+  block(x0, hz0, Math.min(h0, h1), hz1, y0, y1, floorMat); // beside it
+  block(Math.max(h0, h1), hz0, x1, hz1, y0, y1, floorMat);
+  const rail = hx + band.open,
+    side = Math.sign(band.open);
+  block(
+    rail - side * 0.05,
+    hz0 + 0.6,
+    rail + side * 0.05,
+    hz1,
+    y1,
+    y1 + 1,
+    blockMat,
+  ); // along the open side, clear of the top step
+  block(
+    Math.min(h0, h1),
+    hz1 - 0.1,
+    Math.max(h0, h1),
+    hz1,
+    y1,
+    y1 + 1,
+    blockMat,
+  ); // across the far end
+}
+
+/**
+ * A floor's extra blocks and its items.
+ * @param {number} b
+ * @param {number} w
+ * @param {number} hx
+ */
+function furnish(b, w, hx) {
+  const i = floorIndex(b, w),
+    room = ROOMS[i],
+    base = floorY(w);
+  if (!room) return;
+  for (const k of room.blocks ?? []) {
+    // optional extra steps and platforms, measured from the floor's centre
+    const [bx, bz] = [hx + k.x, k.z];
+    block(
+      bx - k.w / 2,
+      bz - k.d / 2,
+      bx + k.w / 2,
+      bz + k.d / 2,
+      base,
+      base + k.h,
+      blockMat,
+    );
+  }
+  room.loci.forEach((l, k) => placeLocus(l, k, { room, i, hx, base }));
+}
+
+for (let b = 0; b < HALL_COUNT; b++) {
+  const hx = hallX(b),
+    n = storeys(b);
+  for (let w = 0; w < n; w++) {
+    floorWalls(hx, floorY(w));
+    floorBeams(hx, floorY(w));
+    ceiling(hx, w, w === n - 1);
+    if (w < n - 1) {
+      const band = stairBand(w);
+      const tops = Array.from(
+        { length: STEPS },
+        (_, k) => ((k + 1) * FLOOR_HEIGHT) / STEPS,
       );
-    },
-  );
-  room.loci.forEach((/** @type {any} */ l, /** @type {any} */ k) =>
-    placeLocus(l, k, { room, i, hx }),
-  );
+      flight(hx + band.x0, hx + band.x1, STAIR_START, tops, RUN, floorY(w));
+    }
+    furnish(b, w, hx);
+  }
+  const span = 2 * HALL_HALF + WALL_THICKNESS;
+  scene.add(box(span, 0.02, span, floorMat, hx, 0, 0)); // a white ground floor, 1 cm proud of the lawn (visual only)
 }
 loci.forEach((l, i) => {
   l.i = i;

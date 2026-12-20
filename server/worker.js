@@ -1,6 +1,7 @@
 // @ts-check
 // One shared palace: saved content, edits, and everyone's positions.
-import { ROOMS } from "../static/content.js";
+import { MODULES } from "../static/content.js";
+import { asModules } from "../static/modules.js";
 import { change, replace, text } from "./content.js";
 
 // Simple in-memory rate limiter (per Durable Object instance)
@@ -113,8 +114,13 @@ export class Palace {
     });
   }
 
+  // the saved palace; one saved before modules (under "rooms", kept as it was)
+  // reads as one module per old room
   async rooms() {
-    return (await this.state.storage.get("rooms")) ?? structuredClone(ROOMS);
+    const storage = this.state.storage;
+    const saved =
+      (await storage.get("modules")) ?? asModules(await storage.get("rooms"));
+    return saved ?? structuredClone(MODULES);
   }
 
   now() {
@@ -619,10 +625,10 @@ export class Palace {
   }
 
   /**
-   * @param {any[]} rooms
+   * @param {import("../static/modules.js").Module[]} modules
    */
-  async store(rooms) {
-    await this.state.storage.put("rooms", rooms);
+  async store(modules) {
+    await this.state.storage.put("modules", modules);
     this.send({ type: "changed" });
   }
 
@@ -652,7 +658,8 @@ export class Palace {
     }
     if (!this.allowed(message?.key))
       return new Response("wrong key", { status: 403 });
-    const rooms = replace(await this.rooms(), message.rooms);
+    const wanted = message.modules ?? message.rooms; // rooms: an older edit page
+    const rooms = replace(await this.rooms(), wanted);
     if (!rooms) return new Response("nothing to save", { status: 400 });
     await this.store(rooms);
     return new Response("saved");

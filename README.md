@@ -5,7 +5,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 
 **Features**
 
-- Rooms and the things to remember in them are listed in one file, `static/data.js`
+- One building per module and one floor per week, with stairs between the floors; the sample palace is in `static/content.js`
 - First-person walking and jumping, with a card for each item and a set route through them
 - A day/night cycle: 10 minutes from noon to midnight and 10 back
 - Touch controls on phones, played in landscape
@@ -35,7 +35,9 @@ No packages to install. Reload the page to pick up edits in `static/`.
 static/
   index.html      page and HUD
   palace.css      HUD styling
-  data.js         your rooms and items
+  content.js      the sample palace (modules, weeks, items)
+  modules.js      the palace's shape, shared with the server
+  data.js         loads the saved palace (or the sample)
   js/main.js      loads everything, runs the frame loop
   js/core/        constants, shared state, renderer
   js/world/       light, sky, clouds, halls, items, course, day and night
@@ -52,7 +54,7 @@ public/           generated output (git-ignored)
 
 ## Maintaining
 
-- Rooms and items are edited in `static/data.js`; no code changes are needed.
+- Modules, weeks and items are edited in the palace (`i`, `r`), in `/edit.html`, or in `static/content.js` for the sample; no code changes are needed.
 - Each file in `static/js/` has one job and imports what it uses. Avoid import cycles between code that runs on load.
 - A value that one file changes and another reads goes in `static/js/core/state.js`.
 - `static/vendor/` is third-party code: replace it whole, never edit it.
@@ -82,7 +84,11 @@ npx -p typescript@5.7.2 tsc -p .         # the same check CI runs
 
 ## Adding to the palace
 
-`static/data.js` lists rooms; the order of the items in a room is the route. Each item has:
+A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a building in a row along the north edge, and each week is one floor of it, week 1 on the ground floor. Stairs go up the east wall from even floors and the west wall from odd ones, through a railed hole in the floor above. The order of the items on a floor is the route. Limits: 8 modules, 14 weeks a module, 12 items a week.
+
+A palace saved before modules (a list of rooms) still loads: each old room becomes a module with one week. It is saved in the new shape (storage key `modules`) the next time something is edited, and the old `rooms` entry is left as it was.
+
+Each item has:
 
 | field | meaning |
 | --- | --- |
@@ -150,20 +156,22 @@ Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
 | `key <password>` | save edit key for this browser |
 | `name <username>` | set your display name |
 | `who` | list online players |
-| `tp <room or item>` | teleport to room or item |
+| `tp <floor or item>` | teleport to a floor (module · week) or item |
 | `home` | return to start position |
 | `time` | show current day/night cycle |
 | `time <sec>` or `time <hh:mm>` | set shared time (requires edit key) |
 | `renderer` | show WebGL/WebGPU backend |
-| `add <title> \| <shape> \| <#colour>` | add item to current room |
-| `newroom <name>` | add new room |
-| `renameroom <name>` | rename current room |
-| `delroom` | remove current room |
+| `add <title> \| <shape> \| <#colour>` | add item to the floor you are on |
+| `newmodule <name>` | add a module (a new building) |
+| `newweek [name]` | add a week (a new top floor) to this module |
+| `renamemodule <name>` | rename this module |
+| `renameweek <name>` | rename this week |
+| `delweek` | remove this week (the last week removes the module) |
 | `clear` | clear command log |
 
 ## Multiplayer and editing
 
-Everyone joins one palace with a username. Press `i` (or `edit`) facing an item to change it, or in a hall to add one. Press `r` (or `rooms`) to add, rename or remove rooms. Saving needs the edit key.
+Everyone joins one palace with a username. Press `i` (or `edit`) facing an item to change it, or in a hall to add one. Press `r` (or `rooms`) to add, rename or remove modules and weeks. Saving needs the edit key.
 
 Other players are drawn 100 ms in the past, blended between their updates (`static/js/net/smoothing.js`), so they move evenly however the network bunches the updates. Each update carries the sender's clock for this. Because of that delay, the server checks a swing against where the target was over the last moment (your ping plus 200 ms, at most 600 ms), and uses the direction you were looking when you swung (`hitAlong` in `server/worker.js`).
 
