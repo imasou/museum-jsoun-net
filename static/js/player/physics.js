@@ -1,3 +1,4 @@
+// @ts-check
 // The player's body: collision, ground and ceiling.
 import {
   BODY_HEIGHT,
@@ -15,11 +16,15 @@ import {
   HALL_INNER,
   baseAt,
   hallX,
+  isCircle,
   solids,
 } from "../world/halls.js";
 
 // ---- player --------------------------------------------------------------------------
 export const player = { ...START };
+/**
+ * @type {any[]}
+ */
 export const trail = []; // recent spots you stood on freely, for unstuck
 export let inspect = { x: 0, y: EYE_HEIGHT, z: 0, yaw: 0, pitch: 0 };
 
@@ -36,13 +41,17 @@ export const body = new THREE.Mesh(
 body.castShadow = true;
 scene.add(body);
 
+/**
+ * @param {number} x
+ * @param {number} z
+ */
 function blocked(x, z) {
   // would a capsule at (x, z) overlap anything that is in the way at its body height?
   const lo = player.y + STEP_HEIGHT,
     hi = player.y + BODY_HEIGHT - 0.01;
   for (const o of solids) {
     if (o.on === false || o.y1 <= lo || o.y0 >= hi) continue;
-    if (o.cx !== undefined) {
+    if (isCircle(o)) {
       if (Math.hypot(x - o.cx, z - o.cz) < o.r + BODY_RADIUS) return true;
       continue;
     }
@@ -52,7 +61,13 @@ function blocked(x, z) {
   }
   return false;
 }
-export const free = (x, z) => !blocked(x, z);
+export const free = (/** @type {number} */ x, /** @type {number} */ z) =>
+  !blocked(x, z);
+/**
+ * @param {number} x
+ * @param {number} z
+ * @param {number} y
+ */
 export function unembedAt(x, z, y) {
   // push the point (x, z) out of anything at the body height of a body with feet y; returns how far you were pushed
   let tx = 0,
@@ -65,7 +80,7 @@ export function unembedAt(x, z, y) {
       if (o.on === false || o.y1 <= lo || o.y0 >= hi) continue;
       let nx = 0,
         nz = 0;
-      if (o.cx !== undefined) {
+      if (isCircle(o)) {
         const dx = x - o.cx,
           dz = z - o.cz,
           d = Math.hypot(dx, dz),
@@ -117,23 +132,30 @@ export function unembed() {
   }
   return push;
 }
+/**
+ * @param {number} y
+ */
 export function ceilingAt(y) {
   // the lowest underside above a head at feet height y that your circle is under
   let c = Infinity;
   for (const o of solids) {
     if (o.on === false || o.y0 < y + BODY_HEIGHT - 0.05 || o.y0 >= c) continue;
-    const near =
-      o.cx !== undefined
-        ? Math.hypot(player.x - o.cx, player.z - o.cz) < o.r + BODY_RADIUS
-        : (() => {
-            const dx = Math.max(o.x0 - player.x, 0, player.x - o.x1),
-              dz = Math.max(o.z0 - player.z, 0, player.z - o.z1);
-            return dx * dx + dz * dz < BODY_RADIUS * BODY_RADIUS;
-          })();
+    const near = isCircle(o)
+      ? Math.hypot(player.x - o.cx, player.z - o.cz) < o.r + BODY_RADIUS
+      : (() => {
+          const dx = Math.max(o.x0 - player.x, 0, player.x - o.x1),
+            dz = Math.max(o.z0 - player.z, 0, player.z - o.z1);
+          return dx * dx + dz * dz < BODY_RADIUS * BODY_RADIUS;
+        })();
     if (near) c = o.y0;
   }
   return c;
 }
+/**
+ * @param {number} x
+ * @param {number} z
+ * @param {number} y
+ */
 export function groundAt(x, z, y) {
   // the highest thing you could stand on: anything whose top is within a step of your feet and under your feet's circle
   let h = baseAt(x, z);
@@ -141,7 +163,7 @@ export function groundAt(x, z, y) {
   for (const o of solids) {
     if (o.on === false || o.y1 > reach || o.y1 <= h) continue;
     let near;
-    if (o.cx !== undefined)
+    if (isCircle(o))
       near = Math.hypot(x - o.cx, z - o.cz) < o.r + GROUND_RADIUS;
     else {
       const dx = Math.max(o.x0 - x, 0, x - o.x1),
@@ -162,5 +184,5 @@ export const roomOf = () => {
       return i;
   return -1;
 };
-export const wrap = (a) =>
+export const wrap = (/** @type {number} */ a) =>
   ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;

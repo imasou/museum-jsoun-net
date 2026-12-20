@@ -1,3 +1,4 @@
+// @ts-check
 // The wide-angle remapping pass.
 import * as THREE from "three";
 import { IS_TOUCH } from "../core/config.js";

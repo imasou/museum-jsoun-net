@@ -1,3 +1,4 @@
+// @ts-check
 // GLSL added to the standard material to shape and sway the blades.
 import * as THREE from "three";
 import { GROUND } from "../world/materials.js";

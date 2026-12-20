@@ -1,3 +1,4 @@
+// @ts-check
 // The flattened trail left in the grass, in node form (the GLSL is in
 // grass/trail.js): a 64 m wrapping map of how flat each spot is and which way it
 // was pushed, rewritten each frame from where you walked.
@@ -27,8 +28,11 @@ import {
   vec2,
   vec4,
 } from "three";
-import { renderer } from "../core/renderer.js";
+import { gpuRenderer } from "../core/renderer.js";
 import { floorMod } from "./math.js";
+
+// only loaded with ?webgpu, where the renderer is the WebGPURenderer
+const renderer = /** @type {import("three").WebGPURenderer} */ (gpuRenderer);
 
 const SIZE = 256;
 const targets = [0, 1].map(
@@ -92,7 +96,11 @@ quad.frustumCulled = false;
 scene.add(quad);
 
 // the texture nodes that read the trail: they follow the newest map
+/** @type {import("three").ShaderNodeObject<import("three").TextureNode>[]} */
 const readers = [];
+/**
+ * @param {TSLNode} uvNode
+ */
 export function trailLookup(uvNode) {
   const node = texture(targets[0].texture, uvNode, 0);
   readers.push(node);
@@ -108,6 +116,12 @@ export function clearTrail() {
   renderer.setRenderTarget(null);
 }
 
+/**
+ * @param {number} dt
+ * @param {boolean} on
+ * @param {{ x: number; z: number }} a
+ * @param {{ x: number; z: number }} b
+ */
 export function writeGpuTrail(dt, on, a, b) {
   previous.value = targets[current].texture;
   from.value.set(a.x, a.z);

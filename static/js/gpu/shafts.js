@@ -1,3 +1,4 @@
+// @ts-check
 // The light shafts in node form (the GLSL is in world/shafts.js). One difference:
 // the GLSL version also asks the sun's shadow map whether light really arrives
 // (a shadow node here sent the node builder into endless recursion alongside
@@ -24,7 +25,7 @@ import {
 import { cloudSun } from "./cloud.js";
 import { rayColour, rayK } from "./uniforms.js";
 
-function shaftMaterial(old) {
+function shaftMaterial(/** @type {ShaderMaterial} */ old) {
   const lo = uniform(old.uniforms.lo.value);
   const hi = uniform(old.uniforms.hi.value);
   const along = attribute("along", "float");
@@ -57,12 +58,16 @@ function shaftMaterial(old) {
 }
 
 // every hall shares one shader material: give each its node twin
-export function swapShafts(rays) {
+/** @typedef {import("three").ShaderMaterial} ShaderMaterial */
+/** @typedef {import("three").Mesh<any, ShaderMaterial | NodeMaterial>} Beam */
+export function swapShafts(/** @type {import("three").Group} */ rays) {
+  /** @type {Map<ShaderMaterial, NodeMaterial>} */
   const twins = new Map();
-  for (const mesh of rays.children) {
-    if (!twins.has(mesh.material)) {
-      twins.set(mesh.material, shaftMaterial(mesh.material));
-    }
-    mesh.material = twins.get(mesh.material);
+  for (const child of rays.children) {
+    const mesh = /** @type {Beam} */ (child);
+    const old = /** @type {ShaderMaterial} */ (mesh.material);
+    let twin = twins.get(old);
+    if (!twin) twins.set(old, (twin = shaftMaterial(old)));
+    mesh.material = twin;
   }
 }

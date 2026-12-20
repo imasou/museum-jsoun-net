@@ -1,9 +1,11 @@
+// @ts-check
 // What the keys and the walking stick are asking for this frame.
 import { state } from "../core/state.js";
 import { keys } from "../player/keyboard.js";
 import { stick } from "../player/touch.js";
 
-const held = (...names) => (names.some((name) => keys[name]) ? 1 : 0);
+const held = (/** @type {string[]} */ ...names) =>
+  names.some((name) => keys[name]) ? 1 : 0;
 
 export function readInput() {
   // arrows turn, or strafe while Alt is held

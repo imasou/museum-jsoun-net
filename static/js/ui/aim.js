@@ -1,3 +1,4 @@
+// @ts-check
 // Screen to scene mapping and the item being faced.
 import { post } from "../view/panini.js";
 import * as THREE from "three";
@@ -5,6 +6,10 @@ import { player, roomOf } from "../player/physics.js";
 import { loci } from "../world/halls.js";
 
 // screen position -> where that point sits in the flat render (mirrors the shader below)
+/**
+ * @param {number} nx
+ * @param {number} ny
+ */
 export function toSource(nx, ny) {
   const u = post.uniforms,
     d = u.d.value,

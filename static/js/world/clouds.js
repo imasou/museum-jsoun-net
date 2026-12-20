@@ -1,3 +1,4 @@
+// @ts-check
 // The cloud field shared by sky, ground, sea and shafts.
 import { SUNDIR, glowMats } from "../core/config.js";
 import * as THREE from "three";
@@ -9,6 +10,10 @@ export const U_CLOUD = {
   cloudSteps: { value: 5 },
   sunDir: { value: SUNDIR },
 };
+/**
+ * @template {THREE.ShaderMaterial} M
+ * @param {M} mat
+ */
 export const shareCloud = (mat) => {
   Object.assign(mat.uniforms, U_CLOUD);
   return mat;
@@ -33,7 +38,12 @@ export const CLOUD_GLSL = `uniform float cloudTime, cloudSteps; uniform vec3 sun
     for (int i = 0; i < 8; i++) { if (float(i) >= cloudSteps) break; od += cl_dens(p + sunDir * (t0 + (float(i) + 0.5) * dt)) * dt * 0.09; }
     return smoothstep(0.3, 0.55, exp(-od * 0.5));   // steepened: a shadow is clearly in shade or clearly in sun, with a soft edge between
   }`;
-export const std = (c, rough, glow = 0, emissive = 0xffffff) => {
+export const std = (
+  /** @type {THREE.ColorRepresentation} */ c,
+  /** @type {number} */ rough,
+  glow = 0,
+  emissive = 0xffffff,
+) => {
   const m = new THREE.MeshStandardMaterial({
     color: c,
     roughness: rough,

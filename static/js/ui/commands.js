@@ -1,6 +1,7 @@
+// @ts-check
 // The command line: press / (or t) to type a command or chat, /help lists them.
 import { START, select } from "../core/config.js";
-import { GPU, renderer } from "../core/renderer.js";
+import { GPU, onWebGPU } from "../core/renderer.js";
 import { ROOMS } from "../../data.js";
 import { peerIds, peerList, peerName, peerNames } from "../net/peers.js";
 import {
@@ -19,17 +20,24 @@ import { open } from "./card.js";
 const box = select("#cmd");
 const log = select("#cmd-log");
 const scroll = select("#cmd-scroll");
-const input = select("#cmd-in");
+const input = /** @type {HTMLInputElement} */ (select("#cmd-in"));
+/**
+ * @type {any[]}
+ */
 const history = [];
 let hideTimer = 0;
 
+/**
+ * @param {string} line
+ * @param {string | undefined} [cls]
+ */
 function say(line, cls) {
   const div = Object.assign(document.createElement("div"), {
     textContent: line,
   });
   if (cls) div.className = cls;
   log.append(div);
-  while (log.children.length > 8) log.firstChild.remove();
+  while (log.children.length > 8) log.firstChild?.remove();
   box.classList.add("show");
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => box.classList.remove("show"), 8000);
@@ -37,13 +45,21 @@ function say(line, cls) {
 
 const key = () => localStorage.getItem("palace-key") ?? "";
 
+/**
+ * @param {string} words
+ */
 function find(words) {
   const want = words.toLowerCase();
-  const room = ROOMS.findIndex((r) => r.name.toLowerCase().includes(want));
+  const room = ROOMS.findIndex((/** @type {{ name: string; }} */ r) =>
+    r.name.toLowerCase().includes(want),
+  );
   const item = loci.find((l) => l.title.toLowerCase().includes(want));
   return { room, item };
 }
 
+/**
+ * @param {any} words
+ */
 function tp(words) {
   const { room, item } = find(words);
   const target = item ?? loci.find((l) => l.roomIndex === room);
@@ -55,8 +71,11 @@ function tp(words) {
 // the day is 20 minutes: noon at 0, sunset 5 minutes in, midnight at 10
 const PHASES = { noon: 0, sunset: 300, midnight: 600, sunrise: 900 };
 
+/**
+ * @param {string} arg
+ */
 function parseTime(arg) {
-  if (arg in PHASES) return PHASES[arg];
+  if (arg in PHASES) return PHASES[/** @type {keyof typeof PHASES} */ (arg)];
   const m = arg.match(/^(\d+)(?::(\d{1,2}))?$/);
   if (!m) return null;
   return arg.includes(":")
@@ -64,6 +83,9 @@ function parseTime(arg) {
     : Number(arg);
 }
 
+/**
+ * @param {any} arg
+ */
 function setTimeArg(arg) {
   const sec = parseTime(arg);
   if (sec === null)
@@ -75,6 +97,9 @@ function setTimeArg(arg) {
   say(`time set to ${arg}`);
 }
 
+/**
+ * @param {string} words
+ */
 function time(words) {
   const arg = words.trim();
   if (arg) return setTimeArg(arg);
@@ -87,6 +112,9 @@ function time(words) {
   );
 }
 
+/**
+ * @param {string} words
+ */
 function settime(words) {
   const arg = words.trim();
   if (!arg) return say("usage: settime <seconds or hh:mm>");
@@ -94,13 +122,17 @@ function settime(words) {
 }
 
 function renderer_() {
-  const backend =
-    GPU && renderer.backend?.isWebGPUBackend ? "WebGPU" : "WebGL 2";
+  const backend = onWebGPU ? "WebGPU" : "WebGL 2";
   say(`drawing with ${backend}${GPU ? " (node shaders)" : ""}`);
 }
 
+/**
+ * @param {{ split: (arg0: string) => { (): any; new (): any; map: { (arg0: (s: any) => any): [any, any, any]; new (): any; }; }; }} words
+ */
 function addItem(words) {
-  const [title, shape, color] = words.split("|").map((s) => s.trim());
+  const [title, shape, color] = words
+    .split("|")
+    .map((/** @type {string} */ s) => s.trim());
   if (!title) return say("usage: add <title> | <shape> | <#colour>");
   const locus = { title, shape, color, image: "", recall: "" };
   const room = Math.max(0, roomOf());
@@ -108,6 +140,10 @@ function addItem(words) {
   say(`adding "${title}" to ${ROOMS[room].name}...`);
 }
 
+/**
+ * @param {string} op
+ * @param {string} words
+ */
 function roomOp(op, words) {
   const room = Math.max(0, roomOf());
   send({ type: "room", op, key: key(), room, name: words });
@@ -116,11 +152,11 @@ function roomOp(op, words) {
 
 const COMMANDS = {
   help: () => say(`commands: ${Object.keys(COMMANDS).join(" ")}`),
-  key: (w) =>
+  key: (/** @type {string} */ w) =>
     w
       ? (localStorage.setItem("palace-key", w), say("edit key saved"))
       : say(key() ? "an edit key is saved" : "usage: key <edit key>"),
-  name: (w) =>
+  name: (/** @type {string} */ w) =>
     w
       ? (setName(w), say(`you are ${w.slice(0, 20)}`))
       : say("usage: name <username>"),
@@ -137,14 +173,17 @@ const COMMANDS = {
 
   renderer: renderer_,
   add: addItem,
-  newroom: (w) => roomOp("add", w),
-  renameroom: (w) => roomOp("rename", w),
+  newroom: (/** @type {any} */ w) => roomOp("add", w),
+  renameroom: (/** @type {any} */ w) => roomOp("rename", w),
   delroom: () => roomOp("remove", ""),
   clear: () => log.replaceChildren(),
   fingerprint: showFingerprint,
 };
 
 // compare this code with the other person's, out loud, to rule out a swapped key
+/**
+ * @param {string} name
+ */
 async function showFingerprint(name) {
   const person = peerList().find(
     (p) => p.name.toLowerCase() === name.toLowerCase(),
@@ -155,14 +194,23 @@ async function showFingerprint(name) {
   say(code ? `${person.name}: ${code}` : "no key from them yet");
 }
 
+/**
+ * @param {string} line
+ */
 function run(line) {
   if (!line.startsWith("/")) return chat(line);
   const [name, ...rest] = line.replace(/^\//, "").trim().split(/\s+/);
-  const command = COMMANDS[name.toLowerCase()];
+  const command =
+    /** @type {Record<string, ((rest: string) => void) | undefined>} */ (
+      /** @type {unknown} */ (COMMANDS)
+    )[name.toLowerCase()];
   if (command) command(rest.join(" "));
   else say(`unknown command: ${name} (try help)`);
 }
 
+/**
+ * @param {string} message
+ */
 async function chat(message) {
   const text = message.trim();
   if (!text) return;
@@ -233,7 +281,12 @@ input.addEventListener("blur", () => {
 addEventListener("keydown", (e) => {
   if (e.key !== "/" && e.key !== "t" && e.key !== "'") return;
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.target.closest?.("input, textarea, select")) return;
+  if (
+    /** @type {Element | null} */ (e.target)?.closest?.(
+      "input, textarea, select",
+    )
+  )
+    return;
   e.preventDefault();
   openChat(e.key === "/" ? "/" : ""); // "/" starts a command, t starts chat
 });

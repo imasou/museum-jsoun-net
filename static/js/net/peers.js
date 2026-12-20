@@ -1,9 +1,33 @@
+// @ts-check
 // Other people: a plain figure with a name over it, matte white, with two black eyes.
 import * as THREE from "three";
 import { BODY_RADIUS, BODY_HEIGHT, EYE_HEIGHT } from "../core/config.js";
 import { writeTrail } from "../grass/trail.js";
 import { drawDevice } from "../ui/devices.js";
 
+/** @typedef {import("../../../types/protocol").Device} Device */
+/** @typedef {{ x: number, z: number }} Spot */
+/**
+ * @typedef {object} Peer
+ * @property {number} id
+ * @property {string} name
+ * @property {Device} device
+ * @property {THREE.Mesh<THREE.CapsuleGeometry, THREE.MeshLambertMaterial>} figure
+ * @property {THREE.Group} eyeGroup
+ * @property {THREE.Mesh[]} eyes
+ * @property {THREE.Sprite} label
+ * @property {THREE.Vector3} to where the figure is heading (capsule centre)
+ * @property {{ x: number, y: number, z: number }} target their feet, as sent
+ * @property {Spot | null} last their last trail point
+ * @property {number} yaw
+ * @property {number} pitch
+ * @property {number} zoom
+ * @property {{ yaw: number, pitch: number, zoom: number }} shown eased copies
+ * @property {boolean} grounded
+ * @property {number | null} [ping]
+ * @property {number} [hurt] seconds of red flash left
+ */
+/** @type {Map<number, Peer>} */
 const peers = new Map();
 // match player capsule: radius 0.4, total height 2.1 -> cylinder length = 2.1 - 0.8 = 1.3
 // center at feet + 1.05
@@ -23,12 +47,16 @@ const EYE_GROUP_Y = EYE_HEIGHT - CAPSULE_CENTER_Y, // 0.65 above capsule center
   EYE_SIZE_Z = 0.22; // elongated along Z (depth)
 
 // the name over someone's head, with their device's icon before it
+/**
+ * @param {string} name
+ * @param {Device} device
+ */
 function label(name, device) {
   const canvas = Object.assign(document.createElement("canvas"), {
     width: 512,
     height: 128,
   });
-  const pen = canvas.getContext("2d");
+  const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   pen.font = "600 56px 'JetBrains Mono', ui-monospace, monospace";
   pen.textAlign = "left";
   pen.textBaseline = "middle";
@@ -48,6 +76,10 @@ function label(name, device) {
   return sprite;
 }
 
+/**
+ * @param {string} name
+ * @param {Device} device
+ */
 function makeFigure(name, device) {
   const figure = new THREE.Mesh(body, skin.clone()); // own colour: it can flash
   figure.castShadow = true;
@@ -72,11 +104,15 @@ function makeFigure(name, device) {
   return { figure, eyeGroup, eyes, nameLabel };
 }
 
-function resolveTarget(peer) {
+function resolveTarget(/** @type {Peer} */ peer) {
   // server handles collision; just update visual target (capsule center)
   peer.to.set(peer.target.x, peer.target.y + CAPSULE_CENTER_Y, peer.target.z);
 }
 
+/**
+ * @param {THREE.Scene} scene
+ * @param {import("../../../types/protocol").Visible} peer
+ */
 export function addPeer(
   scene,
   { id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping },
@@ -124,6 +160,10 @@ export function addPeer(
   resolveTarget(peer);
 }
 
+/**
+ * @param {THREE.Scene} scene
+ * @param {number} id
+ */
 export function removePeer(scene, id) {
   const peer = peers.get(id);
   if (peer) {
@@ -140,11 +180,16 @@ export function removePeer(scene, id) {
 
 export const peerCount = () => peers.size;
 export const peerNames = () => [...peers.values()].map((p) => p.name);
-export const peerName = (id) => peers.get(Number(id))?.name ?? "someone";
+export const peerName = (/** @type {any} */ id) =>
+  peers.get(Number(id))?.name ?? "someone";
 export const peerIds = () => [...peers.values()].map((p) => p.id);
 
 // Updates arrive at most 20 a second; the figure turns and squints toward them
 // a little every frame instead of in steps. Yaw takes the short way round.
+/**
+ * @param {Peer} peer
+ * @param {number} k
+ */
 function easeLook(peer, k) {
   const { shown } = peer;
   const turn = ((peer.yaw - shown.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
@@ -165,22 +210,33 @@ function squintEyes() {
 const WHITE = new THREE.Color(0xffffff);
 const DEEP_RED = new THREE.Color(0x8a0808);
 const FLASH = 0.5; // seconds
-const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));
+const easeOutExpo = (/** @type {number} */ t) =>
+  t >= 1 ? 1 : 1 - 2 ** (-10 * t);
 
 // a hit turns the figure deep red, fading back to white
+/**
+ * @param {any} id
+ */
 export function flashPeer(id) {
   const peer = peers.get(Number(id));
   if (peer) peer.hurt = FLASH;
 }
 
+/**
+ * @param {Peer} peer
+ * @param {number} dt
+ */
 function tint(peer, dt) {
-  if (!(peer.hurt > 0)) return;
+  if (!peer.hurt || peer.hurt <= 0) return;
   peer.hurt = Math.max(0, peer.hurt - dt);
   const left = 1 - peer.hurt / FLASH; // 0 at the hit, 1 when over
   const k = left >= 1 ? 0 : 1 - easeOutExpo(left); // red, easing out
   peer.figure.material.color.lerpColors(WHITE, DEEP_RED, k);
 }
 
+/**
+ * @param {number} dt
+ */
 export function movePeers(dt) {
   // faster interpolation for 20ms tick rate (50Hz)
   const k = 1 - Math.exp(-20 * dt);
@@ -195,7 +251,7 @@ export function movePeers(dt) {
 }
 
 // the grass trail of every peer: the same flattened path, on their own footsteps
-export function updatePeerTrails(dt) {
+export function updatePeerTrails(/** @type {number} */ dt) {
   for (const peer of peers.values()) {
     const on = peer.grounded !== false; // only the ground takes a footprint
     const b = { x: peer.target.x, z: peer.target.z };

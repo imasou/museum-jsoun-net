@@ -1,3 +1,4 @@
+// @ts-check
 // The pollen in node form (the GLSL is in grass/motes.js). WebGPU draws points
 // one pixel wide, so each mote is a small camera-facing quad instead.
 import {
@@ -74,6 +75,9 @@ function quads() {
 const MASK = U_GRASS.grassMask.value;
 
 // 1 over the lawn, 0 under the halls (the same lookup the blades use)
+/**
+ * @param {TSLNode} p
+ */
 function lawn(p) {
   const at = vec2(
     p.x.add(PLATFORM_WIDTH / 2).div(PLATFORM_WIDTH),

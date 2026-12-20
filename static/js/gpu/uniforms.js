@@ -1,3 +1,4 @@
+// @ts-check
 // The shared values the node (TSL) shaders read: the same ones the GLSL shaders
 // get, copied once a frame. Vectors are shared by reference, so they follow by
 // themselves; plain numbers are copied in sync().

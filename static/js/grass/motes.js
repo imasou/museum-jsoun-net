@@ -1,3 +1,4 @@
+// @ts-check
 // Pale motes drifting downwind.
 import * as THREE from "three";
 import { U_CLOUD } from "../world/clouds.js";

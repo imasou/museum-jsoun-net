@@ -1,3 +1,4 @@
+// @ts-check
 // The day and night cycle.
 import * as THREE from "three";
 import {
@@ -13,7 +14,7 @@ import {
 } from "../core/config.js";
 import { fitShadow, hemi, sun } from "./light.js";
 import { GLOW } from "./materials.js";
-import { scene } from "../core/renderer.js";
+import { background } from "../core/renderer.js";
 import { sweepBeams } from "./shafts.js";
 
 // ---- day and night -------------------------------------------------------------------
@@ -25,6 +26,9 @@ const DAY_SKY = new THREE.Color(0xeceaff),
 const NOON_SUN = new THREE.Color(0xfff2dc),
   LOW_SUN = new THREE.Color(0xff9a4a),
   MOONLIGHT = new THREE.Color(0xaac4ff);
+/**
+ * @param {number} sec
+ */
 export function setTime(sec) {
   const a = Math.PI / 2 + (sec / DAY_LEN) * Math.PI * 2; // 0 = sunrise, PI/2 = noon, PI = sunset
   const el = Math.sin(a) * Math.sin(NOON_EL); // height of the sun, -1 to 1
@@ -58,9 +62,7 @@ export function setTime(sec) {
   const daylight = ramp(el, -0.35, 0.35);
   U_RAYK.value = THREE.MathUtils.lerp(0.3, 0.5, daylight) * up;
   U_RAYCOL.value.copy(MOON_RAY).lerp(SUN_RAY, daylight);
-  scene.background
-    .setRGB(1, 1, 1)
-    .lerp(new THREE.Color(0.008, 0.012, 0.04), night);
+  background.setRGB(1, 1, 1).lerp(new THREE.Color(0.008, 0.012, 0.04), night);
   document.body.classList.toggle("night", night > 0.5);
   fitShadow();
   sweepBeams();

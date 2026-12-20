@@ -1,3 +1,4 @@
+// @ts-check
 // The platform, the halls and the items in them.
 import {
   HALL_HALF,
@@ -32,22 +33,54 @@ import { makeObj } from "./items.js";
 // ---- the playground ------------------------------------------------------------------
 // One flat platform in the sea. Each ROOMS entry is a plain hall (walls, windows, flat roof) in a row along the
 // north edge. South of the halls is a test course (jump blocks, stairs, pillars, corners, a low tunnel) for movement.
-export const solids = []; // boxes { x0, z0, x1, z1, y0, y1 } and circles { cx, cz, r, y0, y1 }: they stop you, and their tops are floors
+/**
+ * A box (x0, z0, x1, z1) or a circle (cx, cz, r); both have a height range y0..y1.
+ * @typedef {{ x0: number, z0: number, x1: number, z1: number, y0: number, y1: number,
+ *   on: boolean, cx?: number, cz?: number, r?: number }} Solid
+ */
+/** @type {Solid[]} */
+export const solids = [];
+/**
+ * @param {Solid} o
+ * @returns {o is Solid & { cx: number, cz: number, r: number }}
+ */
+export const isCircle = (o) => o.cx !== undefined; // boxes { x0, z0, x1, z1, y0, y1 } and circles { cx, cz, r, y0, y1 }: they stop you, and their tops are floors
+/**
+ * @type {any[]}
+ */
 export const loci = [];
 export const HALL_COUNT = ROOM_TOTAL,
-  hallX = (i) => (i - (HALL_COUNT - 1) / 2) * HALL_SPACING;
-export const baseAt = (x, z) =>
+  hallX = (/** @type {number} */ i) =>
+    (i - (HALL_COUNT - 1) / 2) * HALL_SPACING;
+export const baseAt = (/** @type {number} */ x, /** @type {number} */ z) =>
   Math.abs(x) <= PLATFORM_WIDTH / 2 &&
   z >= PLATFORM_NORTH &&
   z <= PLATFORM_SOUTH
     ? 0
     : -Infinity;
 
+/**
+ * @param {number} x0
+ * @param {number} z0
+ * @param {number} x1
+ * @param {number} z1
+ * @param {number} y0
+ * @param {number} y1
+ */
 export function solid(x0, z0, x1, z1, y0, y1) {
+  /** @type {Solid} */
   const o = { x0, z0, x1, z1, y0, y1, on: true };
   solids.push(o);
   return o;
 }
+/**
+ * @param {number} x0
+ * @param {number} z0
+ * @param {number} x1
+ * @param {number} z1
+ * @param {number} y0
+ * @param {number} y1
+ */
 export function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
   scene.add(
     box(
@@ -63,8 +96,23 @@ export function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
   return solid(x0, z0, x1, z1, y0, y1);
 }
 // a wall along x (axis "x", z = f) or along z, thickness t, with openings [{ a, b, y0, y1 }] measured along it
+/**
+ * @param {string} axis
+ * @param {number} f
+ * @param {number} a0
+ * @param {number} a1
+ * @param {number} y0
+ * @param {number} y1
+ * @param {number} t
+ * @param {any[]} [ops]
+ */
 function wall(axis, f, a0, a1, y0, y1, t, ops = []) {
-  const put = (s0, s1, ya, yb) => {
+  const put = (
+    /** @type {number} */ s0,
+    /** @type {number} */ s1,
+    /** @type {number} */ ya,
+    /** @type {number} */ yb,
+  ) => {
     if (s1 - s0 < 0.01 || yb - ya < 0.01) return;
     s0 -= 0.01;
     s1 += 0.01; // pieces overlap a hair, so no light or shadow gets through the seams
@@ -96,8 +144,18 @@ scene.add(
 ); // the platform: green on top (y = 0), pale stone down the sides
 
 // -- the halls
-const win = (c) => ({ a: c - 1.2, b: c + 1.2, y0: 1.0, y1: 3.7 });
-const doorway = (c) => ({ a: c - 1.6, b: c + 1.6, y0: 0, y1: 3.8 });
+const win = (/** @type {number} */ c) => ({
+  a: c - 1.2,
+  b: c + 1.2,
+  y0: 1.0,
+  y1: 3.7,
+});
+const doorway = (/** @type {number} */ c) => ({
+  a: c - 1.6,
+  b: c + 1.6,
+  y0: 0,
+  y1: 3.8,
+});
 export const HALL_INNER = HALL_HALF - WALL_THICKNESS / 2; // distance from a hall's centre to its inner wall faces
 // a small table for the thing to rest on
 function makeTable() {
@@ -110,6 +168,11 @@ function makeTable() {
   return table;
 }
 
+/**
+ * @param {any} l
+ * @param {number} k
+ * @param {{ room: any, i: number, hx: number }} where
+ */
 function placeLocus(l, k, { room, i, hx }) {
   // two clockwise arcs around the hall that skip the south door (angle 0 = south, 180 = north)
   const s = ((k + 0.5) / room.loci.length) * 240;
@@ -237,24 +300,36 @@ for (let i = 0; i < HALL_COUNT; i++) {
   beam(hx - 1.6, 0, HALL_INNER, 3.2, 0, 3.8, 0, -1, sm); // the doorway
 
   if (!room) continue;
-  (room.blocks || []).forEach((b) => {
-    // optional extra steps and platforms, measured from the hall centre
-    block(
-      hx + b.x - b.w / 2,
-      b.z - b.d / 2,
-      hx + b.x + b.w / 2,
-      b.z + b.d / 2,
-      0,
-      b.h,
-      blockMat,
-    );
-  });
-  room.loci.forEach((l, k) => placeLocus(l, k, { room, i, hx }));
+  (room.blocks || []).forEach(
+    (
+      /** @type {{ x: number; w: number; z: number; d: number; h: any; }} */ b,
+    ) => {
+      // optional extra steps and platforms, measured from the hall centre
+      block(
+        hx + b.x - b.w / 2,
+        b.z - b.d / 2,
+        hx + b.x + b.w / 2,
+        b.z + b.d / 2,
+        0,
+        b.h,
+        blockMat,
+      );
+    },
+  );
+  room.loci.forEach((/** @type {any} */ l, /** @type {any} */ k) =>
+    placeLocus(l, k, { room, i, hx }),
+  );
 }
 loci.forEach((l, i) => {
   l.i = i;
 });
 
 // -- the test course, south of the halls. Add or move anything here.
-export const slab = (x, z, w, d, h, y0 = 0) =>
-  block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y0, y0 + h, blockMat);
+export const slab = (
+  /** @type {number} */ x,
+  /** @type {number} */ z,
+  /** @type {number} */ w,
+  /** @type {number} */ d,
+  /** @type {number} */ h,
+  y0 = 0,
+) => block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y0, y0 + h, blockMat);

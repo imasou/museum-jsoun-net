@@ -1,3 +1,4 @@
+// @ts-check
 // Client-Side Prediction and Server Reconciliation
 // - Client predicts movement locally, stores history by sequence number
 // - Client sends inputs + sequence number to server (20Hz)
@@ -30,8 +31,11 @@ function snapshotPlayer() {
 
 // The server only knows position and facing. Anything it leaves out
 // (speed, step smoothing, ground contact) stays as the client has it.
+/**
+ * @param {Record<string, any>} snap
+ */
 function applyMotion(snap) {
-  for (const key of ["vx", "vz", "vy"])
+  for (const key of /** @type {const} */ (["vx", "vz", "vy"]))
     if (Number.isFinite(snap[key])) player[key] = snap[key];
   if (Number.isFinite(snap.stepOff)) state.stepOff = snap.stepOff;
   if (typeof snap.wasGrounded === "boolean")
@@ -39,13 +43,20 @@ function applyMotion(snap) {
 }
 
 // Restore player state
+/**
+ * @param {Record<string, any>} snap
+ */
 function restorePlayer(snap) {
-  for (const key of ["x", "y", "z", "yaw", "pitch"])
+  for (const key of /** @type {const} */ (["x", "y", "z", "yaw", "pitch"]))
     if (Number.isFinite(snap[key])) player[key] = snap[key];
   applyMotion(snap);
 }
 
 // Run one step of movement and remember where it ended.
+/**
+ * @param {{ forward: number; strafe: number; turn: number; tilt: number; }} input
+ * @param {number} dt
+ */
 export function predict(input, dt) {
   const seq = ++sequence;
   movePlayer(input, dt);
@@ -60,6 +71,10 @@ export function predict(input, dt) {
 
 // Reconcile with the server: nudge toward its answer instead of snapping.
 // Only a large gap (a teleport, a fall into the sea) is taken at once.
+/**
+ * @param {{ type?: "reconciled"; seq?: number; x: any; y: any; z: any; yaw?: number; pitch?: number; zoom?: number; }} serverState
+ * @param {number} serverSeq
+ */
 export function reconcile(serverState, serverSeq) {
   const predicted = predictionHistory.get(serverSeq);
   for (const seq of predictionHistory.keys())

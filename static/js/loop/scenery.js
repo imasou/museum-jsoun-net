@@ -1,3 +1,4 @@
+// @ts-check
 // Moves the sky, sea and distant land along with the player and the clock.
 import { OCEAN_Y, REDUCED_MOTION } from "../core/config.js";
 import { camera } from "../core/renderer.js";

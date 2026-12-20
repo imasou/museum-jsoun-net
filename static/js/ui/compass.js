@@ -1,3 +1,4 @@
+// @ts-check
 // The heading strip along the top of the screen.
 import { select } from "../core/config.js";
 import * as THREE from "three";
@@ -25,8 +26,9 @@ const compassEl = select("#compass"),
     const k = ((d % 360) + 360) % 360,
       x = (d + 360) * CPX;
     html += `<i class="${k % 45 === 0 ? "major" : ""}" style="left:${x}px"></i>`;
-    if (NAMES[k])
-      html += `<b class="${NAMES[k].length === 1 ? "cardinal" : ""}" style="left:${x}px">${NAMES[k]}</b>`;
+    const label = /** @type {Record<number, string>} */ (NAMES)[k];
+    if (label)
+      html += `<b class="${label.length === 1 ? "cardinal" : ""}" style="left:${x}px">${label}</b>`;
   }
   compassTrack.innerHTML = html;
 }

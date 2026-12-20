@@ -1,0 +1,64 @@
+// The messages between the page (static/js/net/) and the Worker (server/worker.js).
+// Types only: nothing here is shipped. A field renamed on one side but not the
+// other now fails `tsc`, instead of quietly doing nothing in the browser.
+
+export type Device = "phone" | "tablet" | "laptop" | "desktop";
+
+/** What others see of a player. */
+export interface Visible {
+  id: number;
+  name: string;
+  device: Device;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  zoom: number;
+  grounded: boolean;
+  ping: number | null;
+}
+
+// page -> Worker
+export type ClientMessage =
+  | { type: "name"; name: string; device: Device }
+  | { type: "device"; device: Device }
+  | {
+      type: "move";
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      pitch: number;
+      zoom: number;
+      grounded?: boolean;
+      seq?: number;
+    }
+  | { type: "time"; sec: number; key: string }
+  | { type: "e2e_key"; key: string }
+  | { type: "e2e_chat"; to: number; ciphertext: string; iv: string }
+  | { type: "hit" }
+  | { type: "ping"; t: number; ms: number | null }
+  | { type: "edit"; key: string; room: number; index: number; locus: unknown }
+  | { type: "room"; key: string; op: string; room: number; name?: string };
+
+// Worker -> page
+export type ServerMessage =
+  | {
+      type: "welcome";
+      now: number;
+      you: Visible & { publicKey?: string };
+      others: (Visible & { publicKey?: string })[];
+    }
+  | ({ type: "move" } & Visible)
+  | { type: "join"; id: number; name: string }
+  | { type: "leave"; id: number; name: string }
+  | { type: "reconciled"; seq: number; x: number; y: number; z: number; yaw: number; pitch: number; zoom: number }
+  | { type: "push"; vx: number; vz: number; vy: number; replace: boolean }
+  | { type: "hurt"; id: number }
+  | { type: "pong"; t: number }
+  | { type: "time"; now: number; by?: string }
+  | { type: "changed" }
+  | { type: "refused"; keySet: boolean }
+  | { type: "e2e_key"; from: number; key: string }
+  | { type: "e2e_chat"; from: number; ciphertext: string; iv: string };

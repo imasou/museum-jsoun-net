@@ -21,3 +21,6 @@ handoff.md
 # local secrets
 .dev.vars
 .wrangler/
+
+# type definitions (npm ci)
+node_modules/
