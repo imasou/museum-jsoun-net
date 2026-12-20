@@ -11,6 +11,16 @@ import { FRAGMENT_NORMAL, VERTEX_BODY, VERTEX_DECLARATIONS } from "./shader.js";
 // the lawn, in three rings so it reaches the horizon: a dense ring of detailed blades around you, then thinner rings of simpler blades. Blade size depends
 // only on distance (so a ring's blades match its neighbour's where they overlap), and rings blend by thinning out blade by blade, not by shrinking, so there is
 // no visible edge to a ring.
+/**
+ * @typedef {object} GrassRing
+ * @property {number} tile wrap size (m)
+ * @property {[number, number]} inn where the ring fades in (m from you)
+ * @property {[number, number]} out where it fades out
+ * @property {[number, number]} n blade counts at low and high grass
+ * @property {number} verts vertices per blade
+ * @property {number} trail 1 if it reads the trail and the edge push
+ */
+/** @type {GrassRing[]} */
 export const GRASS_RINGS = [
   // tile: wrap size (m); inn/out: where the ring fades in and out (m from you); n: blade counts at low/high; trail: reads the trail and edge push
   {
@@ -88,7 +98,7 @@ function seededRandom(seed) {
 }
 
 /**
- * @param {{ tile?: number; inn?: number[]; out?: number[]; n: any; verts: any; trail?: number; }} ring
+ * @param {GrassRing} ring
  * @param {number} k
  */
 function ringGeometry(ring, k) {
@@ -107,9 +117,7 @@ function ringGeometry(ring, k) {
   return geo;
 }
 
-/**
- * @param {{ tile: any; inn: any; out: any; n?: number[]; verts?: number; trail: any; }} ring
- */
+/** @param {GrassRing} ring */
 function ringMaterial(ring) {
   const mat = std(0xffffff, 1, GLOW, GROUND);
   mat.vertexColors = true;
@@ -122,10 +130,8 @@ function ringMaterial(ring) {
     gTrail: { value: ring.trail },
   };
   // identical text for every ring (only uniforms differ): one shared program
-  mat.onBeforeCompile = (
-    /** @type {{ uniforms: any; vertexShader: string; fragmentShader: string; }} */ shader,
-  ) => {
-    lighting(shader);
+  mat.onBeforeCompile = (shader, renderer) => {
+    lighting(shader, renderer);
     Object.assign(shader.uniforms, U_GRASS, U_TRAIL, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", VERTEX_DECLARATIONS)
@@ -140,6 +146,7 @@ function ringMaterial(ring) {
 
 export const grassRings = GRASS_RINGS.map((ring, k) => {
   const geo = ringGeometry(ring, k);
+  /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.Material>} */
   const mesh = new THREE.Mesh(geo, ringMaterial(ring));
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;

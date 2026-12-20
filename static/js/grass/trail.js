@@ -59,13 +59,14 @@ if (!GPU) {
   renderer.setRenderTarget(null);
 }
 let trailI = 0;
-/** @type {{ x: number, z: number } | null} */
+/** @type {Spot | null} */
 let trailLast = null;
+/** @typedef {{ x: number, z: number }} Spot */
 /**
- * @param {any} dt
- * @param {any} on
- * @param {{ x: any; z: any; }} a
- * @param {{ x: any; z: any; }} b
+ * @param {number} dt
+ * @param {boolean} on
+ * @param {Spot} a
+ * @param {Spot} b
  */
 function writeFrame(dt, on, a, b) {
   if (gpuTrail) return gpuTrail.writeGpuTrail(dt, on, a, b);
@@ -87,7 +88,7 @@ function writeFrame(dt, on, a, b) {
   }
 }
 /**
- * @param {any} dt
+ * @param {number} dt
  * @param {boolean} on
  */
 export function updateTrail(dt, on) {
@@ -101,10 +102,10 @@ export function updateTrail(dt, on) {
 }
 // add the path segment of another walker (a peer) to the same trail
 /**
- * @param {any} dt
+ * @param {number} dt
  * @param {boolean} on
- * @param {any} a
- * @param {{ x: any; z: any; }} b
+ * @param {Spot} a
+ * @param {Spot} b
  */
 export function writeTrail(dt, on, a, b) {
   writeFrame(dt, on, a, b);

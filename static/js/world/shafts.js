@@ -61,7 +61,7 @@ scene.add(rays);
 // an opening in a wall: corner (ox, oy, oz), running (ux, uz) along the wall, h tall, (nx, nz) pointing into the room.
 // The prism is swept away from the sun until its top edge reaches the floor, and re-swept as the sun moves.
 /**
- * @type {{ m: any; unit: any; ox: any; oy: any; oz: any; ux: any; uz: any; h: any; nx: any; nz: any; }[]}
+ * @type {{ m: THREE.Mesh; unit: THREE.TypedArray; ox: number; oy: number; oz: number; ux: number; uz: number; h: number; nx: number; nz: number; }[]}
  */
 const beams = [],
   sweep = new THREE.Vector3();

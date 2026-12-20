@@ -71,7 +71,14 @@ Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted b
 
 ### Type checking
 
-The code stays plain JavaScript with no build step. Every file in `server/` and `static/` starts with `// @ts-check` and is checked by `tsc` in `strict` mode using JSDoc types (`static/vendor/` is third-party and left out). The message shapes both sides must agree on live in `types/protocol.d.ts` (types only, never shipped), so renaming or dropping a field on one side fails the check on the other. `types/events.d.ts` types the `palace:*` events, `types/modules.d.ts` stubs `three` and `types/workers.d.ts` adds the two Cloudflare Workers APIs. New files should start with `// @ts-check` too. Where the DOM or Three.js is too dynamic to type, a JSDoc `any` cast is fine; say why in a comment if it is not obvious.
+The code stays plain JavaScript with no build step. Every file in `server/` and `static/` starts with `// @ts-check` and is checked by `tsc` in `strict` mode using JSDoc types (`static/vendor/` is third-party and left out). The message shapes both sides must agree on live in `types/protocol.d.ts` (types only, never shipped), so renaming or dropping a field on one side fails the check on the other. `types/events.d.ts` types the `palace:*` events and `types/workers.d.ts` adds the two Cloudflare Workers APIs. New files should start with `// @ts-check` too.
+
+Three.js is typed with `@types/three` 0.170.0, pinned in `package.json` to match the vendored r170. It is only for the checker: the site still loads `static/vendor/`, and `npm ci` is needed only to run `tsc`. The page maps `three` to the WebGL build, or with `?webgpu` to the WebGPU build, so `types/three.d.ts` checks every `three` import against both. That means a node (TSL) name used outside `js/gpu/` would not be caught; keep those in `js/gpu/`, which only loads with `?webgpu`. `types/nodes.d.ts` adds `TSLNode` (any node value) and `TSLValue` (a node or a plain number) for the node code. Where @types/three 0.170 lags Three r170 there is one cast, with a comment: `nodeFn`/`layoutFn` in `js/gpu/math.js` (`Fn` with arguments, and `setLayout`), `shadowNode` in `js/gpu/sunshade.js`, and `gpuRenderer` in `core/renderer.js` (the renderer seen as the `WebGPURenderer` it is with `?webgpu`). When upgrading Three, bump `@types/three` to the same version and let `tsc` list what changed.
+
+```sh
+npm ci                                   # once
+npx -p typescript@5.7.2 tsc -p .         # the same check CI runs
+```
 
 ## Adding to the palace
 

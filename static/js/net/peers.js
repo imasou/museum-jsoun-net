@@ -5,6 +5,29 @@ import { BODY_RADIUS, BODY_HEIGHT, EYE_HEIGHT } from "../core/config.js";
 import { writeTrail } from "../grass/trail.js";
 import { drawDevice } from "../ui/devices.js";
 
+/** @typedef {import("../../../types/protocol").Device} Device */
+/** @typedef {{ x: number, z: number }} Spot */
+/**
+ * @typedef {object} Peer
+ * @property {number} id
+ * @property {string} name
+ * @property {Device} device
+ * @property {THREE.Mesh<THREE.CapsuleGeometry, THREE.MeshLambertMaterial>} figure
+ * @property {THREE.Group} eyeGroup
+ * @property {THREE.Mesh[]} eyes
+ * @property {THREE.Sprite} label
+ * @property {THREE.Vector3} to where the figure is heading (capsule centre)
+ * @property {{ x: number, y: number, z: number }} target their feet, as sent
+ * @property {Spot | null} last their last trail point
+ * @property {number} yaw
+ * @property {number} pitch
+ * @property {number} zoom
+ * @property {{ yaw: number, pitch: number, zoom: number }} shown eased copies
+ * @property {boolean} grounded
+ * @property {number | null} [ping]
+ * @property {number} [hurt] seconds of red flash left
+ */
+/** @type {Map<number, Peer>} */
 const peers = new Map();
 // match player capsule: radius 0.4, total height 2.1 -> cylinder length = 2.1 - 0.8 = 1.3
 // center at feet + 1.05
@@ -26,7 +49,7 @@ const EYE_GROUP_Y = EYE_HEIGHT - CAPSULE_CENTER_Y, // 0.65 above capsule center
 // the name over someone's head, with their device's icon before it
 /**
  * @param {string} name
- * @param {any} device
+ * @param {Device} device
  */
 function label(name, device) {
   const canvas = Object.assign(document.createElement("canvas"), {
@@ -54,8 +77,8 @@ function label(name, device) {
 }
 
 /**
- * @param {any} name
- * @param {any} device
+ * @param {string} name
+ * @param {Device} device
  */
 function makeFigure(name, device) {
   const figure = new THREE.Mesh(body, skin.clone()); // own colour: it can flash
@@ -81,16 +104,13 @@ function makeFigure(name, device) {
   return { figure, eyeGroup, eyes, nameLabel };
 }
 
-/**
- * @param {{ to: { set: (arg0: any, arg1: any, arg2: any) => void; }; target: { x: any; y: number; z: any; }; }} peer
- */
-function resolveTarget(peer) {
+function resolveTarget(/** @type {Peer} */ peer) {
   // server handles collision; just update visual target (capsule center)
   peer.to.set(peer.target.x, peer.target.y + CAPSULE_CENTER_Y, peer.target.z);
 }
 
 /**
- * @param {{ add: (arg0: any) => void; }} scene
+ * @param {THREE.Scene} scene
  * @param {import("../../../types/protocol").Visible} peer
  */
 export function addPeer(
@@ -141,7 +161,7 @@ export function addPeer(
 }
 
 /**
- * @param {{ remove: (arg0: any) => void; }} scene
+ * @param {THREE.Scene} scene
  * @param {number} id
  */
 export function removePeer(scene, id) {
@@ -167,7 +187,7 @@ export const peerIds = () => [...peers.values()].map((p) => p.id);
 // Updates arrive at most 20 a second; the figure turns and squints toward them
 // a little every frame instead of in steps. Yaw takes the short way round.
 /**
- * @param {{ yaw?: any; pitch?: any; zoom?: any; shown?: any; }} peer
+ * @param {Peer} peer
  * @param {number} k
  */
 function easeLook(peer, k) {
@@ -203,11 +223,11 @@ export function flashPeer(id) {
 }
 
 /**
- * @param {{ hurt: number; figure: { material: { color: { lerpColors: (arg0: any, arg1: any, arg2: number) => void; }; }; }; }} peer
+ * @param {Peer} peer
  * @param {number} dt
  */
 function tint(peer, dt) {
-  if (!(peer.hurt > 0)) return;
+  if (!peer.hurt || peer.hurt <= 0) return;
   peer.hurt = Math.max(0, peer.hurt - dt);
   const left = 1 - peer.hurt / FLASH; // 0 at the hit, 1 when over
   const k = left >= 1 ? 0 : 1 - easeOutExpo(left); // red, easing out
@@ -231,10 +251,7 @@ export function movePeers(dt) {
 }
 
 // the grass trail of every peer: the same flattened path, on their own footsteps
-/**
- * @param {any} dt
- */
-export function updatePeerTrails(dt) {
+export function updatePeerTrails(/** @type {number} */ dt) {
   for (const peer of peers.values()) {
     const on = peer.grounded !== false; // only the ground takes a footprint
     const b = { x: peer.target.x, z: peer.target.z };

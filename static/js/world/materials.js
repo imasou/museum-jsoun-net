@@ -17,7 +17,7 @@ export const box = (
   /** @type {number} */ w,
   /** @type {number} */ h,
   /** @type {number} */ d,
-  /** @type {any[]} */ m,
+  /** @type {THREE.Material | THREE.Material[]} */ m,
   x = 0,
   y = 0,
   z = 0,

@@ -284,7 +284,7 @@ for (let i = 0; i < HALL_COUNT; i++) {
   ); // a white floor, 1 cm proud of the lawn (visual only; you still stand on y = 0)
 
   // sun or moon through whichever openings face it, only inside this hall
-  const sm = shareCloud(/** @type {any} */ (shaftMat).clone());
+  const sm = shareCloud(shaftMat.clone());
   sm.uniforms.k = U_RAYK;
   sm.uniforms.col = U_RAYCOL;
   sm.uniforms.lo.value.set(hx - HALL_INNER, 0, -HALL_INNER);

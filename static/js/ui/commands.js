@@ -1,7 +1,7 @@
 // @ts-check
 // The command line: press / (or t) to type a command or chat, /help lists them.
 import { START, select } from "../core/config.js";
-import { GPU, renderer } from "../core/renderer.js";
+import { GPU, onWebGPU } from "../core/renderer.js";
 import { ROOMS } from "../../data.js";
 import { peerIds, peerList, peerName, peerNames } from "../net/peers.js";
 import {
@@ -122,8 +122,7 @@ function settime(words) {
 }
 
 function renderer_() {
-  const backend =
-    GPU && renderer.backend?.isWebGPUBackend ? "WebGPU" : "WebGL 2";
+  const backend = onWebGPU ? "WebGPU" : "WebGL 2";
   say(`drawing with ${backend}${GPU ? " (node shaders)" : ""}`);
 }
 

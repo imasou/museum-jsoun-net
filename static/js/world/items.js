@@ -7,7 +7,7 @@ import { box, pageMat } from "./materials.js";
 // ---- books and pages -----------------------------------------------------------------
 /**
  * @param {string} kind
- * @param {any} color
+ * @param {THREE.ColorRepresentation} color
  */
 export function makeObj(kind, color) {
   // lies flat: the group's origin sits on the surface it rests on

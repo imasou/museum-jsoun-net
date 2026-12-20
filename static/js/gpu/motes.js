@@ -76,7 +76,7 @@ const MASK = U_GRASS.grassMask.value;
 
 // 1 over the lawn, 0 under the halls (the same lookup the blades use)
 /**
- * @param {{ x: { add: (arg0: number) => { (): any; new (): any; div: { (arg0: number): any; new (): any; }; }; }; z: { sub: (arg0: number) => { (): any; new (): any; div: { (arg0: number): any; new (): any; }; }; }; }} p
+ * @param {TSLNode} p
  */
 function lawn(p) {
   const at = vec2(
