@@ -366,7 +366,6 @@ header button + button {
   display: flex;
   gap: 1rem;
   align-items: center;
-  margin-left: auto;
   font-size: 0.75rem;
   color: var(--muted);
 }
