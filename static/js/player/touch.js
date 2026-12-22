@@ -140,13 +140,24 @@ openBtn.onclick = () => {
 // landscape: where the browser allows it, the first tap goes full screen and locks the turn; elsewhere the page asks you to rotate
 if (IS_TOUCH) {
   document.body.classList.add("touch");
-  // one row of buttons at the top: chat, players, edit and rooms
-  const bar = select("#touchbar");
-  bar.append(
+  // everything but the thumb controls is in one menu, top left
+  const menu = select("#menu"),
+    menuButton = select("#open-menu");
+  menu.append(
+    select("#open-study"),
     select("#open-editor"),
     select("#open-rooms"),
-    select("#open-study"),
+    select("#open-settings"),
+    select("#unstuck"),
+    select("header > a"),
   );
+  const showMenu = (/** @type {boolean} */ on) => {
+    menu.hidden = !on;
+    menuButton.setAttribute("aria-expanded", String(on));
+  };
+  menuButton.onclick = () => showMenu(menu.hidden);
+  menu.addEventListener("click", () => showMenu(false)); // each choice closes it
+  canvas.addEventListener("pointerdown", () => showMenu(false));
   select("#open-editor").textContent = "edit"; // no keys to name on a phone
   select("#open-rooms").textContent = "rooms";
   select("#open-study").textContent = "study";
