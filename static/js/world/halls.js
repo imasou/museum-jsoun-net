@@ -27,7 +27,7 @@ import {
 import { scene } from "../core/renderer.js";
 import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
-import { beam, limitBeams, shaftMat } from "./shafts.js";
+import { beam, limitBeams, settleBeams, shaftMat } from "./shafts.js";
 import * as THREE from "three";
 import { dark, makeObj } from "./items.js";
 import { byMaterial, merge } from "./merge.js";
@@ -548,6 +548,7 @@ for (let b = 0; b < HALL_COUNT; b++) {
   const span = 2 * HALL_HALF + WALL_THICKNESS;
   scene.add(box(span, 0.02, span, floorMat, hx, 0, 0)); // a white ground floor, 1 cm proud of the lawn (visual only)
 }
+settleBeams();
 loci.forEach((l, i) => {
   l.i = i;
 });
