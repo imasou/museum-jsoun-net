@@ -109,7 +109,7 @@ export function preview(/** @type {any} */ l) {
 const span = (days) =>
   days < 1 / 24
     ? `${Math.round(days * 1440)}m`
-    : days < 1
+    : days < 0.99
       ? `${Math.round(days * 24)}h`
       : days < 30
         ? `${Math.round(days)}d`
@@ -121,4 +121,55 @@ export function dueNow(/** @type {any} */ from) {
   return inRoute(from)
     .filter((l) => dueAt(l) <= now)
     .sort((a, b) => dueAt(a) - dueAt(b) || a.i - b.i);
+}
+
+// ---- the study panel's numbers and housekeeping ---------------------------------------
+/**
+ * counts for a set of notes: new (never graded), learning (under a day),
+ * review (a day to three weeks), mature (three weeks or more), due now
+ * @param {any[]} notes
+ */
+export function stats(notes) {
+  const now = Date.now(),
+    s = { total: notes.length, new: 0, learning: 0, review: 0, mature: 0 };
+  let due = 0,
+    next = Infinity;
+  for (const l of notes) {
+    const c = cardOf(l);
+    if (!c) s.new++;
+    else if (c.ivl < 1) s.learning++;
+    else if (c.ivl < 21) s.review++;
+    else s.mature++;
+    if (!c || c.due <= now) due++;
+    else next = Math.min(next, c.due);
+  }
+  return { ...s, due, next };
+}
+/** how long until a time, for "next due in …" */
+export const until = (/** @type {number} */ t) => span((t - Date.now()) / DAY);
+
+/** forget the grades of these notes */
+export function reset(/** @type {any[]} */ notes) {
+  for (const l of notes) delete cards[keyOf(l)];
+  save(CARDS_KEY, cards);
+}
+/** every grade, to save as a file */
+export const exportCards = () => JSON.stringify(cards, null, 1);
+/**
+ * take grades from a saved file, keeping the later review of each note
+ * @param {string} text
+ * @returns {number} how many notes it held
+ */
+export function importCards(text) {
+  const got = JSON.parse(text);
+  if (!got || typeof got !== "object") throw new Error("not a progress file");
+  let n = 0;
+  for (const [k, c] of Object.entries(got)) {
+    if (![c?.due, c?.ivl, c?.ease, c?.reps].every(Number.isFinite)) continue;
+    if (!cards[k] || cards[k].due < c.due)
+      cards[k] = { due: c.due, ivl: c.ivl, ease: c.ease, reps: c.reps };
+    n++;
+  }
+  save(CARDS_KEY, cards);
+  return n;
 }

@@ -1,0 +1,150 @@
+// @ts-check
+// The study panel (o): progress for each module and week, a button to study
+// any of them, and resetting, saving and loading progress.
+import { select } from "../core/config.js";
+import { MODULES, ROOMS } from "../../data.js";
+import { loci } from "../world/halls.js";
+import { lockIn, unlock } from "../player/mouse.js";
+import { state } from "../core/state.js";
+import { card } from "./elements.js";
+import { open, syncStudy } from "./card.js";
+import {
+  dueNow,
+  exportCards,
+  importCards,
+  reset,
+  saveScope,
+  scope,
+  stats,
+  until,
+} from "./study.js";
+
+const panel = select("#study"),
+  table = select("#study-table"),
+  sum = select("#study-sum");
+
+/** @param {number} m @param {number} [w] the notes of module m, or of its week w */
+const notesOf = (m, w) =>
+  loci.filter((l) => {
+    const f = ROOMS[l.roomIndex];
+    return f.module === m && (w === undefined || f.week === w);
+  });
+
+/**
+ * study a module (w undefined) or one week of it
+ * @param {number} m
+ * @param {number} [w]
+ */
+function studyThis(m, w) {
+  const notes = notesOf(m, w);
+  if (!notes.length) return;
+  scope.mode = w === undefined ? "module" : "week";
+  scope.study = true;
+  saveScope();
+  syncStudy();
+  panel.hidden = true;
+  open(dueNow(notes[0])[0] ?? notes[0], true);
+}
+
+/** @param {string} tag @param {string} text */
+const cell = (tag, text) => {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+};
+/** @param {string} text @param {() => void} act */
+const button = (text, act) => {
+  const b = cell("button", text);
+  /** @type {HTMLButtonElement} */ (b).type = "button";
+  b.onclick = act;
+  return b;
+};
+
+function draw() {
+  const all = stats(loci);
+  sum.textContent =
+    `${all.due} due now · ${all.new} new · ${all.learning} learning · ` +
+    `${all.review} review · ${all.mature} mature` +
+    (all.next < Infinity ? ` · next due in ${until(all.next)}` : "");
+  const head = document.createElement("tr");
+  for (const h of ["", "new", "learn", "review", "mature", "due", ""])
+    head.append(cell("th", h));
+  const rows = [head];
+  MODULES.forEach((mod, m) => {
+    const row = (/** @type {string} */ name, /** @type {number} */ w = -1) => {
+      const notes = notesOf(m, w < 0 ? undefined : w),
+        s = stats(notes),
+        tr = document.createElement("tr"),
+        act = document.createElement("td");
+      if (w < 0) tr.className = "module";
+      tr.append(cell("td", name));
+      for (const n of [s.new, s.learning, s.review, s.mature, s.due])
+        tr.append(cell("td", String(n)));
+      act.append(
+        button("study", () => studyThis(m, w < 0 ? undefined : w)),
+        button("reset", () => {
+          if (confirm(`forget your progress on ${name}?`)) {
+            reset(notes);
+            draw();
+          }
+        }),
+      );
+      tr.append(act);
+      rows.push(tr);
+    };
+    row(mod.name);
+    mod.weeks.forEach((wk, w) => row(wk.name, w));
+  });
+  table.replaceChildren(...rows);
+}
+
+export function showStudy() {
+  unlock();
+  draw();
+  panel.hidden = false;
+}
+function hide() {
+  panel.hidden = true;
+  if (state.wantLock && !card.classList.contains("on")) lockIn();
+}
+
+select("#study-close").onclick = hide;
+select("#open-study").onclick = showStudy;
+select("#study-reset").onclick = () => {
+  if (confirm("forget your progress on every note?")) {
+    reset(loci);
+    draw();
+  }
+};
+select("#study-export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([exportCards()], { type: "application/json" }),
+  );
+  a.download = "palace-progress.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+const file = /** @type {HTMLInputElement} */ (select("#study-file"));
+select("#study-import").onclick = () => file.click();
+file.onchange = async () => {
+  const f = file.files?.[0];
+  if (!f) return;
+  try {
+    sum.textContent = `loaded ${importCards(await f.text())} notes`;
+    setTimeout(draw, 1500);
+  } catch (e) {
+    sum.textContent = "that file isn't palace progress";
+  }
+  file.value = "";
+};
+panel.addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "Escape") hide();
+});
+addEventListener("keyup", (e) => {
+  const typing = /** @type {Element | null} */ (e.target)?.closest?.(
+    "input, textarea, select",
+  );
+  if (!typing && e.key === "o" && panel.hidden) showStudy();
+});

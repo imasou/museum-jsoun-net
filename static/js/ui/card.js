@@ -128,8 +128,13 @@ card.querySelectorAll("[data-grade]").forEach((b) => {
 });
 const scopeSelect = /** @type {HTMLSelectElement} */ (select("#c-scope")),
   studyBox = /** @type {HTMLInputElement} */ (select("#c-study"));
-scopeSelect.value = scope.mode;
-studyBox.checked = scope.study;
+/** match the card's controls to the scope, after the study panel changes it */
+export function syncStudy() {
+  scopeSelect.value = scope.mode;
+  studyBox.checked = scope.study;
+  showDue();
+}
+syncStudy();
 scopeSelect.onchange = () => {
   scope.mode = /** @type {any} */ (scopeSelect.value);
   saveScope();

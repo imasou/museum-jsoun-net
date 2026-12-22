@@ -763,6 +763,52 @@ body.touch #cmd {
 body.touch #corner {
   display: none;
 }
+#study {
+  width: min(42rem, 94vw);
+  font-size: 0.8rem;
+}
+#study-sum {
+  margin: 0;
+  color: var(--muted);
+}
+.study-scroll {
+  overflow: auto;
+  max-height: 60vh;
+}
+#study-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+#study-table th,
+#study-table td {
+  padding: 0.15rem 0.4rem;
+  text-align: right;
+  white-space: nowrap;
+}
+#study-table th:first-child,
+#study-table td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+#study-table tr.module td {
+  font-weight: bold;
+  border-top: 1px solid var(--rule);
+}
+#study-table td:last-child {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: flex-end;
+}
+#open-study {
+  position: fixed;
+  z-index: 3;
+  left: 13rem;
+  bottom: 1rem;
+}
+body.touch #open-study {
+  bottom: auto;
+  top: 4rem;
+}
 #open-rooms {
   position: fixed;
   z-index: 3;

@@ -7,7 +7,7 @@ import { select } from "../core/config.js";
 import { close } from "./card.js";
 import { settingsOpen } from "./elements.js";
 
-const PANELS = ["#editor", "#rooms", "#keys", "#tablist"];
+const PANELS = ["#editor", "#rooms", "#study", "#keys", "#tablist"];
 
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
