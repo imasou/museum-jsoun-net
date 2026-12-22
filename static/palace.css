@@ -585,14 +585,13 @@ body.touch header {
 @media (max-height: 30rem) {
   /* a phone on its side */
   #card {
-    justify-content: flex-start;
-    overflow: auto;
+    top: 0;
+    height: 100%;
     padding: 3rem 1.5rem 1rem;
   }
   #c-body {
-    height: auto;
-    flex: 1 1 auto;
-    min-height: 0;
+    height: 9rem; /* fixed, like the desktop card, so the nav never moves */
+    flex: none;
   }
   #c-title {
     font-size: 1.8rem;
