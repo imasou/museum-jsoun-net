@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { BUILDS } from "./things.js";
 import { box, pageMat } from "./materials.js";
 
-const dark = std(0x2b2b30, 0.6);
+export const dark = std(0x2b2b30, 0.6);
 
 // ---- books and pages -----------------------------------------------------------------
 /**
