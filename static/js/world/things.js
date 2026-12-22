@@ -1,95 +1,26 @@
 // @ts-check
 // The cue objects an item can be: each is a small model built from plain
 // solids, standing on the table with its origin on the tabletop. `c` is the
-// item's colour, `w` white and `d` a dark accent. Add a builder here and its
-// name to THINGS in modules.js to make a new one.
+// item's colour, `w` white and `d` a dark accent. Add a builder here or
+// in things-more.js, and its name to SHAPES in modules.js, to make a new one.
 import * as THREE from "three";
 import { box } from "./materials.js";
+import {
+  TAU,
+  mesh,
+  cyl,
+  ball,
+  ring,
+  cone,
+  turn,
+  squash,
+  slab,
+  tube,
+  span,
+} from "./solids.js";
+import { ENGINEERING } from "./things-more.js";
 
-/** @typedef {THREE.Material} M */
-/** @typedef {(c: M, w: M, d: M) => THREE.Object3D[]} Build */
-
-const TAU = Math.PI * 2;
-/**
- * @param {THREE.BufferGeometry} geo
- * @param {M} m
- */
-const mesh = (geo, m, x = 0, y = 0, z = 0) => {
-  const o = new THREE.Mesh(geo, m);
-  o.position.set(x, y, z);
-  o.castShadow = o.receiveShadow = true;
-  return o;
-};
-/** a cylinder of radius r (r2 at the bottom), height h, centred at y */
-const cyl = (
-  /** @type {number} */ r,
-  /** @type {number} */ h,
-  /** @type {M} */ m,
-  x = 0,
-  y = 0,
-  z = 0,
-  r2 = r,
-  seg = 20,
-) => mesh(new THREE.CylinderGeometry(r, r2, h, seg), m, x, y, z);
-const ball = (
-  /** @type {number} */ r,
-  /** @type {M} */ m,
-  x = 0,
-  y = 0,
-  z = 0,
-) => mesh(new THREE.SphereGeometry(r, 20, 14), m, x, y, z);
-/** a ring standing upright, facing z */
-const ring = (
-  /** @type {number} */ R,
-  /** @type {number} */ r,
-  /** @type {M} */ m,
-  x = 0,
-  y = 0,
-  z = 0,
-  arc = TAU,
-) => mesh(new THREE.TorusGeometry(R, r, 10, 28, arc), m, x, y, z);
-const cone = (
-  /** @type {number} */ r,
-  /** @type {number} */ h,
-  /** @type {M} */ m,
-  x = 0,
-  y = 0,
-  z = 0,
-  seg = 20,
-) => mesh(new THREE.ConeGeometry(r, h, seg), m, x, y, z);
-/**
- * @template {THREE.Object3D} T
- * @param {T} o
- */
-const turn = (o, x = 0, y = 0, z = 0) => (o.rotation.set(x, y, z), o);
-/**
- * @template {THREE.Object3D} T
- * @param {T} o
- */
-const squash = (o, x = 1, y = 1, z = 1) => (o.scale.set(x, y, z), o);
-/** a flat outline pulled out to depth t, standing on the table, facing z */
-const slab = (
-  /** @type {[number, number][]} */ pts,
-  /** @type {number} */ t,
-  /** @type {M} */ m,
-) => {
-  const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-  const geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false });
-  return mesh(geo, m, 0, 0, -t / 2);
-};
-/** a tube along points */
-const tube = (
-  /** @type {[number, number, number][]} */ pts,
-  /** @type {number} */ r,
-  /** @type {M} */ m,
-) => {
-  const curve = new THREE.CatmullRomCurve3(
-    pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
-  );
-  return mesh(new THREE.TubeGeometry(curve, 48, r, 8, false), m);
-};
-const span = (/** @type {number} */ n) =>
-  Array.from({ length: n }, (_, i) => i);
+/** @typedef {import("./solids.js").Build} Build */
 
 /** @type {Record<string, Build>} */
 const kitchen = {
@@ -2333,4 +2264,5 @@ export const BUILDS = {
   ...science,
   ...creatures,
   ...more,
+  ...ENGINEERING,
 };

@@ -650,7 +650,7 @@ export class Palace {
    */
   async put(request) {
     const body = await request.text();
-    if (body.length > 200000) return new Response("too big", { status: 413 });
+    if (body.length > 1000000) return new Response("too big", { status: 413 });
     let message;
     try {
       message = JSON.parse(body);
