@@ -123,7 +123,7 @@ select("#study-export").onclick = () => {
   );
   a.download = "palace-progress.json";
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // Safari cancels it otherwise
 };
 const file = /** @type {HTMLInputElement} */ (select("#study-file"));
 select("#study-import").onclick = () => file.click();

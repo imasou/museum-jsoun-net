@@ -164,12 +164,14 @@ export function importCards(text) {
   const got = JSON.parse(text);
   if (!got || typeof got !== "object") throw new Error("not a progress file");
   let n = 0;
-  for (const [k, c] of Object.entries(got)) {
+  for (const k of loci.map(keyOf)) {
+    const c = Object.hasOwn(got, k) ? got[k] : null; // only notes that exist
     if (![c?.due, c?.ivl, c?.ease, c?.reps].every(Number.isFinite)) continue;
     if (!cards[k] || cards[k].due < c.due)
       cards[k] = { due: c.due, ivl: c.ivl, ease: c.ease, reps: c.reps };
     n++;
   }
+  if (!n) throw new Error("no notes in it");
   save(CARDS_KEY, cards);
   return n;
 }
