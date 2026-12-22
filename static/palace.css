@@ -587,7 +587,7 @@ body.touch header {
   #card {
     top: 0;
     height: 100%;
-    padding: 3rem 1.5rem 1rem;
+    padding: 6.5rem 1.5rem 1rem; /* below the touch buttons */
   }
   #c-body {
     height: 9rem; /* fixed, like the desktop card, so the nav never moves */
