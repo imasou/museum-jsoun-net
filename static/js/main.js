@@ -55,6 +55,7 @@ import "./ui/tablist.js";
 import "./player/guard.js";
 import "./ui/feedback.js";
 import "./ui/escape.js";
+import "./ui/fading.js";
 import { moveFeet } from "./player/feet.js";
 
 // the node (TSL) shaders only exist in the WebGPU build of Three.js, so they load only there
