@@ -7,6 +7,18 @@ export const MAX_MODULES = 8;
 export const MAX_WEEKS = 14;
 export const MAX_ITEMS = 30;
 
+/** neon on purpose: items pop against the pastel rooms */
+export const PALETTE = [
+  "#c8ff00",
+  "#ff2e88",
+  "#00d9ff",
+  "#ff6a00",
+  "#7a3cff",
+  "#ffd500",
+  "#ff3b30",
+  "#00e08a",
+];
+
 /** what an item can be: the four book shapes, then the cue objects (world/things.js builds them) */
 export const SHAPES = [
   "book",
@@ -280,6 +292,25 @@ export const floorsOf = (modules) =>
       loci: w.loci,
     })),
   );
+
+/** a colour as #rrggbb; it may be saved as a number */
+export const hex = (/** @type {string | number} */ colour) =>
+  typeof colour === "number"
+    ? `#${colour.toString(16).padStart(6, "0")}`
+    : colour;
+
+/**
+ * An item with no colour takes the palette's next, counted over the whole
+ * palace. Write those colours down, so that moving, adding or removing one
+ * item never recolours the others.
+ * @param {Module[]} modules changed in place
+ */
+export function fixColours(modules) {
+  floorsOf(modules)
+    .flatMap((floor) => floor.loci)
+    .forEach((l, i) => (l.color ??= PALETTE[i % PALETTE.length]));
+  return modules;
+}
 
 /**
  * Before modules, a palace was a list of rooms. Each old room becomes a

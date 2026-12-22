@@ -9,7 +9,7 @@ import { target, toSource } from "../ui/aim.js";
 import { camera } from "../core/renderer.js";
 import { loci } from "../world/halls.js";
 import { roomOf } from "./physics.js";
-import { open } from "../ui/card.js";
+import { use } from "../ui/carry.js";
 import { setZoom } from "../core/state.js";
 import { pressHit, releaseHit } from "./combat.js";
 import { openChat } from "../ui/commands.js";
@@ -94,8 +94,7 @@ canvas.addEventListener("pointerup", (e) => {
   /** @type {THREE.Object3D | null | undefined} */
   let o = hit?.object;
   while (o && !o.userData.locus) o = o.parent;
-  if (o && o.userData.locus.roomIndex === roomOf())
-    open(o.userData.locus, true);
+  if (o && o.userData.locus.roomIndex === roomOf()) use(o.userData.locus, true);
 });
 
 export const jumpBtn = select("#jump"),
@@ -133,10 +132,7 @@ holdButton(
 );
 select("#open-chat").onclick = () => openChat();
 select("#open-players").onclick = toggleTablist;
-openBtn.onclick = () => {
-  const t = target();
-  if (t) open(t, false);
-};
+openBtn.onclick = () => use(target(), false);
 // landscape: where the browser allows it, the first tap goes full screen and locks the turn; elsewhere the page asks you to rotate
 if (IS_TOUCH) {
   document.body.classList.add("touch");

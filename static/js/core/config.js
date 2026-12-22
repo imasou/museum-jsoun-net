@@ -60,10 +60,6 @@ export const SPEED = 6.5,
   FOCUS_ZOOM = 0.5,
   ZOOM_STEP = 1.0; // the z key zooms the view in and out (binoculars)
 export const BACKGROUND = 0xffffff;
-export const PALETTE = [
-  0xc8ff00, 0xff2e88, 0x00d9ff, 0xff6a00, 0x7a3cff, 0xffd500, 0xff3b30,
-  0x00e08a,
-]; // neon on purpose: items pop against the pastel rooms
 export const OCEAN_Y = -1;
 // day and night: the sun goes once round in DAY_LEN seconds (noon to midnight 10 min, midnight to noon 10 min). It rises in the east (+x),
 // stands in the south (+z) at noon and sets in the west. The moon is opposite it. SUNDIR points at whichever of the two is up.

@@ -68,6 +68,7 @@
         <b>o</b> study · <b>enter</b> show answer · <b>1–4</b> again / hard /
         good / easy
       </p>
+      <p><b>i</b> edit or add · <b>g</b> pick up and move · <b>r</b> rooms</p>
       <p><b>u</b> unstuck (again to go further back)</p>
       <p><b>c</b> hold · zoom (binoculars)</p>
       <p><b>t</b> / <b>/</b> chat & commands</p>
@@ -143,8 +144,21 @@
       <b id="edit-note"></b>
       <select name="room"></select>
       <input name="heading" maxlength="60" placeholder="title" required />
-      <select name="shape"></select>
-      <input name="color" type="color" />
+      <div class="shape-row">
+        <button type="button" name="before" aria-label="previous shape">
+          ‹
+        </button>
+        <input
+          name="shape"
+          list="shapes"
+          aria-label="shape"
+          autocomplete="off"
+          required
+        />
+        <button type="button" name="after" aria-label="next shape">›</button>
+        <input name="color" type="color" aria-label="colour" />
+      </div>
+      <datalist id="shapes"></datalist>
       <textarea
         name="image"
         maxlength="600"
@@ -155,8 +169,10 @@
         maxlength="600"
         placeholder="what it stands for"
       ></textarea>
+      <p id="edit-preview"></p>
       <input name="key" type="password" placeholder="edit key" />
       <button>save</button>
+      <button type="button" name="move">move it (g)</button>
       <button type="button" name="remove">remove</button>
       <button type="button" name="cancel">cancel</button>
     </form>
@@ -188,6 +204,7 @@
       <button type="button" name="renamemodule">rename module</button>
       <button type="button" name="renameweek">rename week</button>
       <button type="button" name="removeweek">remove week</button>
+      <a href="edit.html">edit the whole palace</a>
       <button type="button" name="cancel">cancel</button>
     </form>
     <button id="open-rooms" type="button">rooms (r)</button>

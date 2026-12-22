@@ -6,7 +6,6 @@ import {
   HALL_HALF,
   HALL_HEIGHT,
   HALL_SPACING,
-  PALETTE,
   PLATFORM_NORTH,
   PLATFORM_SOUTH,
   PLATFORM_WIDTH,
@@ -27,6 +26,7 @@ import {
 } from "./materials.js";
 import { scene } from "../core/renderer.js";
 import { MODULES, ROOMS } from "../../data.js";
+import { PALETTE, hex } from "../../modules.js";
 import { beam, shaftMat } from "./shafts.js";
 import * as THREE from "three";
 import { dark, makeObj } from "./items.js";
@@ -304,10 +304,8 @@ function placeLocus(l, k, { room, i, hx, base }) {
   const g = makeTable();
   g.position.set(px, base, pz);
   g.rotation.y = yaw + (((k * 53 + i * 29) % 9) - 4) * 0.04; // tables a little askew
-  const obj = makeObj(
-    l.shape,
-    l.color ?? PALETTE[loci.length % PALETTE.length],
-  );
+  const color = hex(l.color ?? PALETTE[loci.length % PALETTE.length]);
+  const obj = makeObj(l.shape, color);
   obj.position.y = TABLE_HEIGHT;
   obj.rotation.y = (((k * 37 + i * 17) % 11) - 5) * 0.05; // the item faces the reader (the table already does), a little askew
   g.add(obj);
@@ -319,6 +317,7 @@ function placeLocus(l, k, { room, i, hx, base }) {
   solid(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5, base, base + TABLE_HEIGHT);
   const rec = {
     ...l,
+    color,
     room: room.name,
     roomIndex: i,
     k: k + 1,
