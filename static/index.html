@@ -7,6 +7,7 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
     />
     <title>memory palace</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <meta name="color-scheme" content="light" />
     <link rel="stylesheet" href="palace.css" />
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
@@ -78,6 +79,23 @@
         <button id="prev" type="button">← prev</button>
         <button id="next" type="button">next →</button>
         <button id="close" type="button">close</button>
+      </div>
+      <div class="nav" id="c-quiz">
+        <button id="reveal" type="button">show answer</button>
+        <button type="button" data-grade="0">again <small></small></button>
+        <button type="button" data-grade="1">hard <small></small></button>
+        <button type="button" data-grade="2">good <small></small></button>
+        <button type="button" data-grade="3">easy <small></small></button>
+      </div>
+      <div id="c-tools">
+        <select id="c-scope" aria-label="which notes prev and next go through">
+          <option value="all">all notes</option>
+          <option value="module">this module</option>
+          <option value="week">this week</option>
+          <option value="picked">picked modules</option>
+        </select>
+        <label><input type="checkbox" id="c-study" /> study</label>
+        <span id="c-due"></span>
       </div>
     </aside>
     <section id="settings" hidden>

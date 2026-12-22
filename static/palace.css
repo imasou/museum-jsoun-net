@@ -334,6 +334,44 @@ header button + button {
   display: flex;
   gap: 1.5rem;
 }
+/* studying: the answer stays hidden until you ask for it, then you grade it */
+#c-quiz {
+  display: none;
+  gap: 1rem;
+  margin-top: 0.8rem;
+}
+#card.study #c-quiz {
+  display: flex;
+}
+#card.study:not(.answer) #c-image,
+#card.study:not(.answer) #c-recall {
+  visibility: hidden;
+}
+#card.study:not(.answer) [data-grade],
+#card.study.answer #reveal {
+  display: none;
+}
+#c-quiz small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+#c-tools {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 0.8rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+#c-tools input {
+  accent-color: var(--muted);
+}
+#c-tools select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--rule);
+}
 @media (max-width: 48rem) {
   #card {
     width: 100%;
