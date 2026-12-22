@@ -3,21 +3,17 @@
 //   # module        a building
 //   ## week         a floor of it (items before the first one go on "week 1")
 //   title | shape | #colour, then picture: (optional) and recall: lines, for each item
-import { MAX_ITEMS, MAX_MODULES, MAX_WEEKS } from "../../modules.js";
+import { MAX_ITEMS, MAX_MODULES, MAX_WEEKS, hex } from "../../modules.js";
 
 /** @typedef {import("../../modules.js").Module} Module */
 /** @typedef {import("../../modules.js").Locus} Locus */
 
-const hex = (/** @type {string | number | undefined} */ colour) =>
-  typeof colour === "number"
-    ? `#${colour.toString(16).padStart(6, "0")}`
-    : colour;
 const line = (/** @type {unknown} */ value) =>
   String(value ?? "").replace(/\s*\n\s*/g, " ");
 
 const item = (/** @type {Locus} */ l) =>
   [
-    [l.title.replaceAll("|", "/"), l.shape, hex(l.color)]
+    [l.title.replaceAll("|", "/"), l.shape, l.color && hex(l.color)]
       .filter(Boolean)
       .join(" | "),
     l.image ? `picture: ${line(l.image)}` : "",

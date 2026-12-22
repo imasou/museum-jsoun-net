@@ -6,6 +6,7 @@ import {
   MAX_WEEKS,
   SHAPES,
   asModules,
+  fixColours,
   floorsOf,
   hueFor,
 } from "../static/modules.js";
@@ -55,6 +56,25 @@ function editItem(modules, { room, index, locus }) {
   return true;
 }
 
+// Puts an item down somewhere else. On another item the two swap, so the rest
+// of the route stays where it was; with none (toIndex -1) it goes last.
+/**
+ * @param {Module[]} modules
+ * @param {{ room: number, index: number, toRoom: number, toIndex: number }} move
+ */
+function placeItem(modules, { room, index, toRoom, toIndex }) {
+  const floors = floorsOf(modules),
+    from = floors[room]?.loci,
+    to = floors[toRoom]?.loci;
+  if (!from?.[index] || !to) return false;
+  if (toIndex === -1) {
+    if (from !== to && to.length >= MAX_ITEMS) return false;
+    to.push(...from.splice(index, 1));
+  } else if (!to[toIndex]) return false;
+  else [from[index], to[toIndex]] = [to[toIndex], from[index]];
+  return true;
+}
+
 // Adds, renames or removes a module or a week. `room` is the floor the change
 // is made from: its module, or its week.
 /**
@@ -87,26 +107,27 @@ function editRoom(modules, { op, room, name }) {
 // apply a change to a copy; null if it breaks a rule
 /**
  * @param {Module[]} current
- * @param {Record<string, any>} message a validated "edit" or "room" message
+ * @param {Record<string, any>} message an "edit", "place" or "room" message
  */
 export function change(current, message) {
-  const modules = structuredClone(current);
-  const done =
-    message.type === "room"
-      ? editRoom(modules, /** @type {any} */ (message))
-      : editItem(modules, /** @type {any} */ (message));
+  const modules = fixColours(structuredClone(current));
+  const apply = { room: editRoom, place: placeItem, edit: editItem }[
+    /** @type {"room" | "place" | "edit"} */ (message.type)
+  ];
+  const done = apply(modules, /** @type {any} */ (message));
   return done && hasItems(modules) ? modules : null;
 }
 
 /**
- * one week from the text editor; it keeps the blocks of the week it replaces
+ * one week from the edit page; it keeps the blocks of the week it replaces
+ * (`was`: its name before, if it was renamed)
  * @param {any} week
  * @param {number} w
  * @param {Module | undefined} old
  */
 function cleanWeek(week, w, old) {
   const name = text(week?.name, 40) || `week ${w + 1}`;
-  const before = old?.weeks.find((x) => x.name === name);
+  const before = old?.weeks.find((x) => x.name === (week?.was ?? name));
   const loci = Array.isArray(week?.loci) ? week.loci : [];
   /** @type {import("../static/modules.js").Week} */
   const clean = { name, loci: loci.slice(0, MAX_ITEMS).map(cleanLocus) };
@@ -114,21 +135,26 @@ function cleanWeek(week, w, old) {
   return clean;
 }
 
-// a whole palace from the text editor; modules keep their colour by name
+// a whole palace from the edit page; a module sent without a hue keeps its own by name
 /**
  * @param {Module[]} current
  * @param {unknown} wanted modules, or the old list of rooms
  */
 export function replace(current, wanted) {
+  /** @type {any[] | null} */
   const asked = asModules(wanted);
   if (!asked || asked.length > MAX_MODULES) return null;
   if (asked.some((m) => !m.weeks.length || m.weeks.length > MAX_WEEKS))
     return null;
   const modules = asked.map((m, i) => {
     const name = text(m?.name, 40) || "module";
-    const old = current.find((x) => x.name === name);
-    const weeks = m.weeks.map((week, w) => cleanWeek(week, w, old));
-    return { name, hue: old?.hue ?? hueFor(i), weeks };
+    const old = current.find((x) => x.name === (m?.was ?? name));
+    const weeks = m.weeks.map(
+      (/** @type {any} */ week, /** @type {number} */ w) =>
+        cleanWeek(week, w, old),
+    );
+    const hue = Number.isFinite(m?.hue) ? m.hue : (old?.hue ?? hueFor(i));
+    return { name, hue, weeks };
   });
   return hasItems(modules) ? modules : null;
 }

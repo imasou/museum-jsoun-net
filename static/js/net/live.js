@@ -72,6 +72,8 @@ export function send(message) {
 }
 
 // come back to the same spot after the palace is rebuilt
+/** back from a reload after a saved edit: stay where we were */
+let returning = false;
 function reload() {
   sessionStorage.setItem("palace-spot", JSON.stringify(player));
   location.reload();
@@ -141,7 +143,7 @@ function receive(message) {
     steerClock(message.now - Date.now()); // includes any time command
     connected = true;
     note(`${myName()} joined`); // so you see your own arrival too
-    if (message.you) {
+    if (message.you && !returning) {
       // the server picks where we appear: take only the position and facing
       const you = message.you;
       Object.assign(player, {
@@ -262,7 +264,10 @@ function tick() {
 
 function start() {
   const spot = sessionStorage.getItem("palace-spot");
-  if (spot) Object.assign(player, JSON.parse(spot));
+  if (spot) {
+    Object.assign(player, JSON.parse(spot));
+    returning = true;
+  }
   sessionStorage.removeItem("palace-spot");
   // ?name=bob joins as bob without saving it, so two windows can differ
   const asked = new URLSearchParams(location.search).get("name");

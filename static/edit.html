@@ -3,28 +3,75 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>write the palace</title>
+    <title>edit the palace</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="palace.css" />
+    <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+    <script defer src="vendor/katex/katex.min.js"></script>
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
   </head>
   <body class="writing">
     <form id="write" class="write">
-      <a href="/">back to the palace</a>
-      <p>
-        <code># name</code> starts a module (a building) and
-        <code>## name</code> a week in it (a floor, the first on the ground).
-        Then for each item, a line like
-        <code>title | mug | #ff2e88</code> (shape and colour are optional),
-        followed by a <code>recall:</code> line and, if you like, a
-        <code>picture:</code> line. Write maths in LaTeX between
-        <code>$…$</code>. Shapes: book, open, page, stack, or any cue object
-        listed in <code>modules.js</code> (mug, ladder, bellcurve, …).
-      </p>
-      <textarea name="palace" spellcheck="true"></textarea>
-      <input name="key" type="password" placeholder="edit key" />
-      <button>save</button>
-      <output id="note"></output>
+      <div id="bar">
+        <a href="/">← the palace</a>
+        <button type="button" name="undo" disabled>undo</button>
+        <button type="button" name="mode">edit as text</button>
+        <input name="key" type="password" placeholder="edit key" />
+        <button>save</button>
+        <output id="note"></output>
+      </div>
+      <section id="tree" aria-label="modules, weeks and items"></section>
+      <section id="item" aria-label="the chosen item">
+        <canvas></canvas>
+        <input name="heading" maxlength="60" placeholder="title" />
+        <div class="shape-row">
+          <button type="button" name="before" aria-label="previous shape">
+            ‹
+          </button>
+          <input
+            name="shape"
+            list="shapes"
+            aria-label="shape"
+            autocomplete="off"
+          />
+          <button type="button" name="after" aria-label="next shape">›</button>
+          <input name="color" type="color" aria-label="colour" />
+        </div>
+        <datalist id="shapes"></datalist>
+        <textarea
+          name="image"
+          maxlength="600"
+          rows="2"
+          placeholder="a picture to go with it (optional)"
+        ></textarea>
+        <textarea
+          name="recall"
+          maxlength="600"
+          rows="4"
+          placeholder="what it stands for; maths between $…$"
+        ></textarea>
+        <p id="item-card"></p>
+        <div class="tools">
+          <button type="button" name="earlier">← earlier</button>
+          <button type="button" name="later">later →</button>
+          <button type="button" name="remove">remove</button>
+        </div>
+      </section>
+      <section id="as-text" hidden>
+        <p>
+          <code># name</code> starts a module (a building) and
+          <code>## name</code> a week in it (a floor, the first on the ground).
+          Then for each item, a line like
+          <code>title | mug | #ff2e88</code> (shape and colour are optional),
+          followed by a <code>recall:</code> line and, if you like, a
+          <code>picture:</code> line. Write maths in LaTeX between
+          <code>$…$</code>.
+        </p>
+        <textarea name="palace" spellcheck="true"></textarea>
+      </section>
     </form>
-    <script type="module" src="js/net/write.js"></script>
+    <script type="module" src="js/edit/page.js"></script>
   </body>
 </html>
