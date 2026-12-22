@@ -4,7 +4,7 @@ import { select } from "../core/config.js";
 import { state } from "../core/state.js";
 import { settingsOpen } from "../ui/elements.js";
 import { target } from "../ui/aim.js";
-import { open } from "../ui/card.js";
+import { use } from "../ui/carry.js";
 import { look } from "./keyboard.js";
 
 // mouse: click to focus (pointer lock), then move to look
@@ -31,8 +31,7 @@ canvas.addEventListener("click", (e) => {
     canvas.requestPointerLock();
     return;
   }
-  const t = target();
-  if (t) open(t, false);
+  use(target(), false);
 });
 document.addEventListener("mousemove", (e) => {
   if (locked()) look(e.movementX, e.movementY);

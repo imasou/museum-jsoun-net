@@ -379,6 +379,7 @@ export class Palace {
       hit: () => this.hit(socket, player, message),
       ping: () => this.ping(socket, player, message),
       edit: () => this.save(socket, message),
+      place: () => this.save(socket, message),
       room: () => this.save(socket, message),
     };
     await handlers[message.type]?.();

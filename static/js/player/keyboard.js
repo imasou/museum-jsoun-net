@@ -6,6 +6,8 @@ import { card, settingsOpen } from "../ui/elements.js";
 import { MAX_PITCH, START, select, settings } from "../core/config.js";
 import { close, nav, rate, reveal } from "../ui/card.js";
 import { player, trail } from "./physics.js";
+import { target } from "../ui/aim.js";
+import { carrying, letGo, pickUp } from "../ui/carry.js";
 import { dropStick } from "./touch.js";
 
 /** @type {Record<string, boolean>} */
@@ -27,7 +29,10 @@ addEventListener("keydown", (e) => {
     e.preventDefault(); // F3 shows and hides the controls
     const keysPanel = select("#keys");
     keysPanel.hidden = !keysPanel.hidden;
-  } else if (k === "x") close();
+  } else if (k === "x") {
+    close();
+    letGo();
+  } else if (k === "g") grab();
   else if (e.code === "AltLeft")
     unlock(); // left Alt frees the cursor
   else if (k === "u") unstuck();
@@ -58,6 +63,12 @@ addEventListener("keyup", (e) => {
   if (e.code === "AltLeft" && state.wantLock) lockIn();
   if (k === "c") setZoom(false);
 });
+/** pick up the item you face, or put it back */
+function grab() {
+  const item = target();
+  if (carrying()) letGo();
+  else if (item && !card.classList.contains("on")) pickUp(item);
+}
 function unstuck() {
   // step back along where you walked; nothing left to go back to means the landing
   let i = trail.length - 1;

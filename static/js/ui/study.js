@@ -67,6 +67,24 @@ const keyOf = (l) => `${l.room} | ${l.title}`;
 /** @param {any} l */
 export const cardOf = (l) => cards[keyOf(l)];
 
+// A note moved to another floor, or whose module or week was renamed, keeps
+// its grades: they are found again by its title.
+{
+  const titleOf = (/** @type {string} */ key) =>
+    key.slice(key.indexOf(" | ") + 3);
+  const known = new Set(loci.map(keyOf));
+  const lost = Object.keys(cards).filter((key) => !known.has(key));
+  for (const l of loci) {
+    if (!lost.length) break;
+    const at = lost.findIndex((key) => titleOf(key) === l.title);
+    if (at < 0 || cards[keyOf(l)]) continue;
+    const [key] = lost.splice(at, 1);
+    cards[keyOf(l)] = cards[key];
+    delete cards[key];
+  }
+  save(CARDS_KEY, cards);
+}
+
 /** a note never studied is due now */
 export const dueAt = (/** @type {any} */ l) => cardOf(l)?.due ?? 0;
 

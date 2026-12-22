@@ -3,7 +3,9 @@
 import { IS_TOUCH, select } from "../core/config.js";
 import { locked } from "../player/mouse.js";
 import { openBtn } from "../player/touch.js";
+import { roomOf } from "../player/physics.js";
 import { target } from "../ui/aim.js";
+import { carryHint, carrying } from "../ui/carry.js";
 import { typeset } from "../ui/tex.js";
 
 let shown = "";
@@ -14,6 +16,10 @@ let shown = "";
  */
 function hintFor(item, reading) {
   if (reading) return "";
+  if (carrying()) {
+    const what = carryHint(item);
+    return IS_TOUCH || !what ? what : `click · ${what}`;
+  }
   if (item) return IS_TOUCH ? item.title : `click · ${item.title}`;
   return locked() || IS_TOUCH ? "" : "click to focus";
 }
@@ -24,7 +30,10 @@ function hintFor(item, reading) {
 export function updateHint(reading) {
   const item = target();
   const message = hintFor(item, reading);
-  const openable = Boolean(item && !reading);
+  const held = carrying();
+  const openable = Boolean((item || (held && roomOf() >= 0)) && !reading);
+  const label = held ? "put here" : "open";
+  if (openBtn.textContent !== label) openBtn.textContent = label;
   if (openBtn.hidden === openable) openBtn.hidden = !openable;
   if (message !== shown) {
     shown = message;

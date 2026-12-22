@@ -703,6 +703,30 @@ body.touch header {
 .panel[hidden] {
   display: none;
 }
+#editor {
+  left: auto;
+  right: 1rem;
+  transform: translateY(-50%);
+  width: min(20rem, 50vw);
+  grid-template-columns: minmax(0, 1fr);
+}
+.shape-row {
+  display: flex;
+  gap: 0.4rem;
+}
+.shape-row input[list] {
+  flex: 1;
+  min-width: 0;
+}
+#edit-preview {
+  margin: 0;
+  max-height: 7rem;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+#edit-preview:empty {
+  display: none;
+}
 #open-editor {
   position: fixed;
   z-index: 3;
@@ -841,19 +865,152 @@ body.touch #corner {
   left: 7rem;
   bottom: 1rem;
 }
+/* ---- the edit page ---- */
+body.writing {
+  overflow: auto;
+}
 .write {
   display: grid;
-  gap: 0.5rem;
-  max-width: 40rem;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: 1rem;
+  max-width: 76rem;
   margin: 0 auto;
   padding: 1rem;
 }
-.write textarea {
-  height: 60vh;
-  font: inherit;
+.write [hidden] {
+  display: none !important;
 }
-body.writing {
+.write textarea,
+.write input,
+.write select {
+  font: inherit;
+  width: 100%;
+}
+.write input[type="color"] {
+  width: 3rem;
+  flex: none;
+}
+.write button {
+  white-space: nowrap;
+}
+#bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+}
+#bar input {
+  width: 9rem;
+}
+#as-text {
+  grid-column: 1 / -1;
+}
+#as-text textarea {
+  height: 65vh;
+}
+#tree summary {
+  cursor: pointer;
+}
+#tree details {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.4rem 0;
+}
+#tree details details {
+  margin-left: 1rem;
+}
+#tree summary input {
+  width: min(20rem, 50%);
+  border: 0;
+  background: none;
+}
+#tree summary input[type="range"] {
+  width: 5rem;
+  vertical-align: middle;
+}
+#tree .module > summary input[name="name"] {
+  font: 1.3rem var(--display);
+}
+.tools {
+  display: inline-flex;
+  gap: 0.7rem;
+  font-size: 0.8rem;
+}
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-height: 2rem;
+  margin: 0.4rem 0;
+  padding: 0;
+}
+.items button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+}
+.items button::before {
+  content: "";
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.items button.on {
+  border-color: var(--fg);
+}
+.items button.over {
+  box-shadow: -3px 0 0 var(--fg);
+}
+.items.over {
+  outline: 1px dashed var(--muted);
+}
+#item {
+  position: sticky;
+  top: 4rem;
+  align-self: start;
+  display: grid;
+  gap: 0.5rem;
+  max-height: calc(100vh - 5rem);
   overflow: auto;
+}
+#item canvas {
+  width: 100%;
+  height: 12rem;
+}
+#item-card {
+  margin: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--rule);
+  font-size: 0.85rem;
+}
+@media (max-width: 48rem) {
+  .write {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #item {
+    top: auto;
+    bottom: 0;
+    max-height: 60vh;
+    background: var(--bg);
+    border-top: 1px solid var(--rule);
+  }
+  #item canvas {
+    height: 7rem;
+  }
 }
 
 #tablist {

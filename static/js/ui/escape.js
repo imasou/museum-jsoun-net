@@ -5,6 +5,7 @@
 // two editor forms also handle Esc themselves.
 import { select } from "../core/config.js";
 import { close } from "./card.js";
+import { letGo } from "./carry.js";
 import { settingsOpen } from "./elements.js";
 
 const PANELS = ["#editor", "#rooms", "#study", "#keys", "#tablist"];
@@ -12,6 +13,7 @@ const PANELS = ["#editor", "#rooms", "#study", "#keys", "#tablist"];
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   close();
+  letGo();
   if (settingsOpen()) select("#close-settings").click();
   for (const id of PANELS) select(id).hidden = true;
 });

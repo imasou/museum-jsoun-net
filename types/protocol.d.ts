@@ -43,6 +43,8 @@ export type ClientMessage =
   | { type: "ping"; t: number; ms: number | null }
   /** room: the floor (index into the flat list of every week of every module) */
   | { type: "edit"; key: string; room: number; index: number; locus: unknown }
+  /** toIndex: swap with that item, or -1 to go last on the floor */
+  | { type: "place"; key: string; room: number; index: number; toRoom: number; toIndex: number }
   | { type: "room"; key: string; op: RoomOp; room: number; name?: string };
 
 /** what the rooms panel and commands can do, from the floor you are on */

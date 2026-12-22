@@ -47,6 +47,7 @@ import { predict } from "./net/prediction.js";
 import { send } from "./net/live.js";
 import { player } from "./player/physics.js";
 import { showFloors } from "./world/halls.js";
+import { moveGhost } from "./ui/ghost.js";
 import "./ui/editor.js";
 import "./player/combat.js";
 import "./ui/commands.js";
@@ -120,6 +121,7 @@ function frame(now) {
   const seq = predict(input, dt); // client-side prediction
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);
+  moveGhost(dt);
   updateScenery();
   showFloors(player.y);
   gpu?.syncNodes(); // the node shaders read the same sky and clock
