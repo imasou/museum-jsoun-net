@@ -13,6 +13,7 @@ import {
   clamp,
   cos,
   dot,
+  faceDirection,
   float,
   fract,
   length,
@@ -195,8 +196,9 @@ export function grassMaterial() {
   material.emissiveIntensity = GLOW;
   material.positionNode = position;
   material.colorNode = varying(vec4(lit, 1));
-  // blades are lit like the ground, whichever face you see
-  material.normalNode = transformNormalToView(vec3(0, 1, 0));
+  // blades are lit like the ground, whichever face you see: Three turns the
+  // normal round on a back face, so turn it round once more
+  material.normalNode = transformNormalToView(vec3(0, 1, 0)).mul(faceDirection);
   glowMats.push(material);
   return material;
 }

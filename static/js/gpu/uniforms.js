@@ -5,6 +5,7 @@
 import { uniform } from "three";
 import { SUNDIR, U_DAY, U_RAYCOL, U_RAYK } from "../core/config.js";
 import { U_CLOUD } from "../world/clouds.js";
+import { sun } from "../world/light.js";
 import { skyMat } from "../world/sky.js";
 
 export const skySteps = uniform(12);
@@ -17,6 +18,7 @@ export const cloudSteps = uniform(5);
 export const sunDir = uniform(SUNDIR); // the same Vector3: it follows the sun
 export const rayColour = uniform(U_RAYCOL.value);
 export const rayK = uniform(U_RAYK.value);
+export const shadowsOn = uniform(1);
 
 export function syncUniforms() {
   night.value = U_DAY.night.value;
@@ -26,5 +28,6 @@ export function syncUniforms() {
   cloudTime.value = U_CLOUD.cloudTime.value;
   cloudSteps.value = U_CLOUD.cloudSteps.value;
   rayK.value = U_RAYK.value;
+  shadowsOn.value = Number(sun.castShadow);
   skySteps.value = skyMat.uniforms.steps.value;
 }

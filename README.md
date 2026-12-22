@@ -129,11 +129,8 @@ The palace draws with WebGL by default. Add `?webgpu` to the address to try Thre
 
 To do:
 
-- [ ] light shafts: check the sun's shadow map, so a beam is cut by something standing in it (a second shadow node next to the cloud-shaded one sends the node builder into endless recursion)
 - [ ] shadows: let the sun's shadow map change size with the quality settings (a resized map leaves the lit materials reading a deleted texture, so it keeps its first size)
 - [ ] pollen: draw as points again if WebGPU gains point sizes (it draws points one pixel wide, so they are small quads for now)
-- [ ] grass: some blades come out darker than others (not in the WebGL version)
-- [ ] halls: the lighting looks duller and flatter than in the WebGL version
 - [ ] sea: check the noise is smooth on real GPUs (the hash no longer uses sin(), which made squares)
 - [ ] test on more GPUs and compare with the WebGL version
 
