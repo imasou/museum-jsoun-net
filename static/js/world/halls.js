@@ -258,6 +258,10 @@ function placeLocus(l, k, { room, i, hx, base }) {
   obj.position.y = TABLE_HEIGHT;
   obj.rotation.y = (((k * 37 + i * 17) % 11) - 5) * 0.05; // the item faces the reader (the table already does), a little askew
   g.add(obj);
+  const tall = new THREE.Box3()
+      .setFromObject(obj)
+      .getSize(new THREE.Vector3()).y,
+    eye = Math.max(1.15, tall + 0.55);
   itemsOn(base).add(g);
   solid(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5, base, base + TABLE_HEIGHT);
   const rec = {
@@ -275,8 +279,9 @@ function placeLocus(l, k, { room, i, hx, base }) {
     lvl: base,
     vx: sx,
     vz: sz,
-    vy: base + TABLE_HEIGHT + 1.15,
-    vp: -Math.atan2(1.05, READ_AT),
+    // eye above the table, higher for a tall object, looking at its middle
+    vy: base + TABLE_HEIGHT + eye,
+    vp: -Math.atan2(eye - tall / 2, READ_AT),
   };
   g.userData.locus = rec;
   rec.source = l; // the saved item, for the editor

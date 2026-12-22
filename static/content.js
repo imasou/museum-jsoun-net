@@ -483,7 +483,7 @@ export const MODULES = [
           },
           {
             title: "system example",
-            shape: "padlock",
+            shape: "chopsticks",
             image: "",
             recall:
               "$x'=y$, $y'=x$, $x(0)=1$, $y(0)=0$: $\\Delta=s^2-1$, $X=\\frac{s}{s^2-1}$, $Y=\\frac1{s^2-1}$, so $x=\\cosh t$, $y=\\sinh t$.",
@@ -511,7 +511,7 @@ export const MODULES = [
           },
           {
             title: "second-order systems need both ICs",
-            shape: "chopsticks",
+            shape: "padlock",
             image: "",
             recall:
               "For a coupled pair of second-order ODEs you need $y(0)$ and $y'(0)$ for each unknown.",
@@ -557,7 +557,7 @@ export const MODULES = [
           },
           {
             title: "convolution in the wild",
-            shape: "tower",
+            shape: "robot",
             image: "",
             recall:
               "A linear system's output is impulse response $*$ input. A CNN layer is a discrete convolution $y_i=\\sum_kw_kx_{i-k}$ (libraries skip the flip).",
@@ -1079,7 +1079,7 @@ export const MODULES = [
           },
           {
             title: "binomial",
-            shape: "snowman",
+            shape: "galton",
             image: "",
             recall:
               "$X\\sim B(n,p)$: successes in $n$ independent trials with the same $p$. $$P(X=k)=\\binom nkp^k(1-p)^{n-k}$$",
@@ -1317,7 +1317,7 @@ export const MODULES = [
           },
           {
             title: "central limit theorem",
-            shape: "galton",
+            shape: "dicecup",
             image: "",
             recall:
               "IID with mean $\\mu$, variance $\\sigma^2$: $$\\bar X\\approx N\\Big(\\mu,\\frac{\\sigma^2}n\\Big),\\quad\\sum X_i\\approx N(n\\mu,n\\sigma^2)$$ whatever the original distribution.",
@@ -1661,7 +1661,7 @@ export const MODULES = [
           },
           {
             title: "exam problem 4",
-            shape: "robot",
+            shape: "tower",
             image: "",
             recall:
               "Binomial, Poisson and normal distributions, and confidence intervals.",
