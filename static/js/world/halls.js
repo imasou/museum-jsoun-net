@@ -22,14 +22,16 @@ import {
   floorMat,
   groundMat,
   wallMat,
+  pageMat,
   woodMat,
 } from "./materials.js";
 import { scene } from "../core/renderer.js";
 import { MODULES, ROOMS } from "../../data.js";
-import { shareCloud } from "./clouds.js";
 import { beam, shaftMat } from "./shafts.js";
 import * as THREE from "three";
-import { makeObj } from "./items.js";
+import { dark, makeObj } from "./items.js";
+import { byMaterial, merge } from "./merge.js";
+import { shareCloud, std } from "./clouds.js";
 
 // ---- the playground ------------------------------------------------------------------
 // One flat platform in the sea. Each module is a building in a row along the north edge, one floor (a plain hall
@@ -82,6 +84,13 @@ export function solid(x0, z0, x1, z1, y0, y1) {
   solids.push(o);
   return o;
 }
+/** blocks and stairs waiting for settle() @type {THREE.Mesh[]} */
+const still = [];
+/** put the blocks and stairs made so far in the scene, one mesh per material */
+export function settle() {
+  for (const [mat, meshes] of byMaterial(still)) scene.add(merge(meshes, mat));
+  still.length = 0;
+}
 /**
  * @param {number} x0
  * @param {number} z0
@@ -91,7 +100,7 @@ export function solid(x0, z0, x1, z1, y0, y1) {
  * @param {number} y1
  */
 export function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
-  scene.add(
+  still.push(
     box(
       x1 - x0,
       y1 - y0,
@@ -227,6 +236,50 @@ function itemsOn(/** @type {number} */ base) {
   }
   return group;
 }
+// every item's own colour, on one material
+const coverMat = std(0xffffff, 0.45);
+coverMat.vertexColors = true;
+/**
+ * Draw each floor's tables and items as three meshes: white, dark and
+ * coloured. What stays of an item is an unseen box round it, to tap on.
+ */
+function mergeItems() {
+  for (const group of floorItems.values()) {
+    /** @type {Record<"white" | "black" | "covers", THREE.Mesh[]>} */
+    const { white, black, covers } = { white: [], black: [], covers: [] };
+    group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = o.material;
+      (m === woodMat || m === pageMat
+        ? white
+        : m === dark
+          ? black
+          : covers
+      ).push(o);
+    });
+    const taps = group.children.map((g) => {
+      const turn = g.rotation.y,
+        at = g.position.clone();
+      g.rotation.y = 0; // measured square to the table, so the box fits it
+      g.position.set(0, 0, 0);
+      const b = new THREE.Box3().setFromObject(g),
+        size = b.getSize(new THREE.Vector3());
+      g.rotation.y = turn;
+      g.position.copy(at);
+      const tap = box(size.x, size.y, size.z, woodMat);
+      b.getCenter(tap.position);
+      tap.visible = false;
+      return tap;
+    });
+    const drawn = [merge(white, woodMat), merge(covers, coverMat, true)];
+    if (black.length) drawn.push(merge(black, dark));
+    group.children.forEach((g, i) => {
+      g.clear();
+      g.add(taps[i]);
+    });
+    group.add(...drawn);
+  }
+}
 /** show the items of the floors near height y */
 export function showFloors(/** @type {number} */ y) {
   for (const [base, group] of floorItems)
@@ -313,8 +366,7 @@ export function flight(x0, x1, zStart, tops, run, y0 = 0) {
   );
   m.rotation.y = Math.PI / 2;
   m.position.set(x0, y0, 0);
-  m.castShadow = m.receiveShadow = true;
-  scene.add(m);
+  still.push(m);
   tops.forEach((t, k) =>
     solid(x0, zStart - (k + 1) * run, x1, zStart - k * run, y0, y0 + t),
   );
@@ -486,12 +538,14 @@ for (let b = 0; b < HALL_COUNT; b++) {
     }
     furnish(b, w, hx);
   }
+  settle(); // one building at a time, so those out of view are skipped
   const span = 2 * HALL_HALF + WALL_THICKNESS;
   scene.add(box(span, 0.02, span, floorMat, hx, 0, 0)); // a white ground floor, 1 cm proud of the lawn (visual only)
 }
 loci.forEach((l, i) => {
   l.i = i;
 });
+mergeItems();
 
 // -- the test course, south of the halls. Add or move anything here.
 export const slab = (
