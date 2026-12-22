@@ -70,6 +70,13 @@ export const cardOf = (l) => cards[keyOf(l)];
 /** a note never studied is due now */
 export const dueAt = (/** @type {any} */ l) => cardOf(l)?.due ?? 0;
 
+/** hard on a new note waits half a day, otherwise a fifth longer than last time */
+const hard = (/** @type {{ reps: number, ivl: number }} */ c) =>
+  c.reps === 0 ? 0.5 : Math.max(1, c.ivl * 1.2);
+/** easy on a new note waits four days, otherwise a third longer than good */
+const easy = (/** @type {{ reps: number }} */ c, /** @type {number} */ next) =>
+  c.reps === 0 ? 4 : next * 1.3;
+
 /**
  * grade a recall: 0 again, 1 hard, 2 good, 3 easy
  * @param {any} l
@@ -83,8 +90,7 @@ export function grade(l, grade) {
     c.ease = Math.max(1.3, c.ease - 0.2);
   } else {
     const next = c.reps === 0 ? 1 : c.reps === 1 ? 3 : c.ivl * c.ease;
-    c.ivl =
-      grade === 1 ? Math.max(1, c.ivl * 1.2) : grade === 3 ? next * 1.3 : next;
+    c.ivl = grade === 1 ? hard(c) : grade === 3 ? easy(c, next) : next;
     c.ease = Math.max(1.3, c.ease + [0, -0.15, 0, 0.15][grade]);
     c.reps++;
   }
@@ -93,15 +99,11 @@ export function grade(l, grade) {
   save(CARDS_KEY, cards);
 }
 
-/** easy on a new note waits four days, otherwise a third longer than good */
-const easy = (/** @type {{ reps: number }} */ c, /** @type {number} */ next) =>
-  c.reps === 0 ? 4 : next * 1.3;
-
 /** when the next review of l would be after each grade, for the buttons */
 export function preview(/** @type {any} */ l) {
   const c = cardOf(l) ?? { ivl: 0, ease: 2.5, reps: 0 };
   const next = c.reps === 0 ? 1 : c.reps === 1 ? 3 : c.ivl * c.ease;
-  return [10 / 1440, Math.max(1, c.ivl * 1.2), next, easy(c, next)].map(span);
+  return [10 / 1440, hard(c), next, easy(c, next)].map(span);
 }
 /** @param {number} days */
 const span = (days) =>

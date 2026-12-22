@@ -332,11 +332,18 @@ header button + button {
 }
 .nav {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 1.5rem;
+  flex-shrink: 0;
+}
+#c-meta {
+  flex-shrink: 0;
 }
 /* studying: the answer stays hidden until you ask for it, then you grade it */
 #c-quiz {
   display: none;
+  flex-shrink: 0;
   gap: 1rem;
   margin-top: 0.8rem;
 }
@@ -359,7 +366,7 @@ header button + button {
   display: flex;
   gap: 1rem;
   align-items: center;
-  margin-top: 0.8rem;
+  margin-left: auto;
   font-size: 0.75rem;
   color: var(--muted);
 }
