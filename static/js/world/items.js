@@ -20,7 +20,12 @@ export function makeObj(kind, color) {
   const build = /** @type {Record<string, import("./things.js").Build>} */ (
     BUILDS
   )[kind];
-  if (build) return o.add(...build(cover, pageMat, dark));
+  if (build) {
+    // whatever the builder does, rest the lowest point on the table
+    o.add(...build(cover, pageMat, dark));
+    o.position.y = -new THREE.Box3().setFromObject(o).min.y;
+    return g.add(o);
+  }
   let lift = 0.08;
   if (kind === "open") {
     const l = box(0.5, 0.02, 0.7, pageMat, -0.26, 0.04, 0),
