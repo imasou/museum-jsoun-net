@@ -4,7 +4,7 @@ import { state, setZoom } from "../core/state.js";
 import { lockIn, locked, unlock } from "./mouse.js";
 import { card, settingsOpen } from "../ui/elements.js";
 import { MAX_PITCH, START, select, settings } from "../core/config.js";
-import { close, nav } from "../ui/card.js";
+import { close, nav, rate, reveal } from "../ui/card.js";
 import { player, trail } from "./physics.js";
 import { dropStick } from "./touch.js";
 
@@ -33,6 +33,13 @@ addEventListener("keydown", (e) => {
   else if (k === "u") unstuck();
   else if (k === "n") nav(1);
   else if (k === "p") nav(-1);
+  else if (k === "Enter" && card.classList.contains("on")) reveal();
+  else if (
+    "1234".includes(k) &&
+    k.length === 1 &&
+    card.classList.contains("on")
+  )
+    rate(Number(k) - 1);
   else if (k === "c") setZoom(true);
   if (
     k.startsWith("Arrow") ||

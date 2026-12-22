@@ -332,7 +332,51 @@ header button + button {
 }
 .nav {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 1.5rem;
+  flex-shrink: 0;
+}
+#c-meta {
+  flex-shrink: 0;
+}
+/* studying: the answer stays hidden until you ask for it, then you grade it */
+#c-quiz {
+  display: none;
+  flex-shrink: 0;
+  gap: 1rem;
+  margin-top: 0.8rem;
+}
+#card.study #c-quiz {
+  display: flex;
+}
+#card.study:not(.answer) #c-image,
+#card.study:not(.answer) #c-recall {
+  visibility: hidden;
+}
+#card.study:not(.answer) [data-grade],
+#card.study.answer #reveal {
+  display: none;
+}
+#c-quiz small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+#c-tools {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+#c-tools input {
+  accent-color: var(--muted);
+}
+#c-tools select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--rule);
 }
 @media (max-width: 48rem) {
   #card {
@@ -718,6 +762,52 @@ body.touch #cmd {
 }
 body.touch #corner {
   display: none;
+}
+#study {
+  width: min(42rem, 94vw);
+  font-size: 0.8rem;
+}
+#study-sum {
+  margin: 0;
+  color: var(--muted);
+}
+.study-scroll {
+  overflow: auto;
+  max-height: 60vh;
+}
+#study-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+#study-table th,
+#study-table td {
+  padding: 0.15rem 0.4rem;
+  text-align: right;
+  white-space: nowrap;
+}
+#study-table th:first-child,
+#study-table td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+#study-table tr.module td {
+  font-weight: bold;
+  border-top: 1px solid var(--rule);
+}
+#study-table td:last-child {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: flex-end;
+}
+#open-study {
+  position: fixed;
+  z-index: 3;
+  left: 13rem;
+  bottom: 1rem;
+}
+body.touch #open-study {
+  bottom: auto;
+  top: 4rem;
 }
 #open-rooms {
   position: fixed;

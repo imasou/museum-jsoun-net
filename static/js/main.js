@@ -23,6 +23,7 @@ import "./player/mouse.js";
 import "./player/touch.js";
 import "./ui/aim.js";
 import "./ui/card.js";
+import "./ui/studypanel.js";
 import "./view/panini.js";
 import "./view/quality.js";
 import "./ui/settings.js";

@@ -142,9 +142,14 @@ if (IS_TOUCH) {
   document.body.classList.add("touch");
   // one row of buttons at the top: chat, players, edit and rooms
   const bar = select("#touchbar");
-  bar.append(select("#open-editor"), select("#open-rooms"));
+  bar.append(
+    select("#open-editor"),
+    select("#open-rooms"),
+    select("#open-study"),
+  );
   select("#open-editor").textContent = "edit"; // no keys to name on a phone
   select("#open-rooms").textContent = "rooms";
+  select("#open-study").textContent = "study";
   addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement)
