@@ -242,6 +242,13 @@ export const SHAPES = [
   "igloo",
   "robot",
   "balloon",
+  "dicecup",
+  "rails",
+  "snail",
+  "rabbit",
+  "shakers",
+  "thumbs",
+  "redacted",
   "gift",
 ];
 

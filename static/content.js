@@ -490,7 +490,7 @@ export const MODULES = [
           },
           {
             title: "complex roots of $\\Delta$",
-            shape: "globe",
+            shape: "snail",
             image: "",
             recall:
               "Complex roots of the determinant give $e^{\\alpha t}\\cos$ and $e^{\\alpha t}\\sin$ terms in the solution.",
@@ -557,7 +557,7 @@ export const MODULES = [
           },
           {
             title: "convolution in the wild",
-            shape: "tower",
+            shape: "robot",
             image: "",
             recall:
               "A linear system's output is impulse response $*$ input. A CNN layer is a discrete convolution $y_i=\\sum_kw_kx_{i-k}$ (libraries skip the flip).",
@@ -688,14 +688,14 @@ export const MODULES = [
           },
           {
             title: "population by Euler",
-            shape: "house",
+            shape: "rabbit",
             image: "",
             recall:
               "$P'=2.5\\times10^{-3}P$: $P_{n+1}=(1+2.5\\times10^{-3}h)P_n$. From 58.043 m (1996), $h=0.5$, 2050: about 66.4 million.",
           },
           {
             title: "logistic map",
-            shape: "kite",
+            shape: "butterfly",
             image: "",
             recall:
               "Euler on $y'=ry(1-y)$ is the logistic map. $hr=0.25$ converges, $1.5$ oscillates in, $2.3$ cycles, $2.8$ is chaos. Beyond $hr=2$ it misses the limit $y=1$.",
@@ -812,7 +812,7 @@ export const MODULES = [
           },
           {
             title: "separation: assume a product",
-            shape: "egg",
+            shape: "shakers",
             image: "",
             recall:
               "Assume $u=X(x)T(t)$, substitute, divide by $XT$: each side depends on one variable, so both equal a separation constant.",
@@ -955,7 +955,7 @@ export const MODULES = [
           },
           {
             title: "independence",
-            shape: "magnet",
+            shape: "rails",
             image: "",
             recall: "$P(A\\mid B)=P(A)$, equivalently $P(A\\cap B)=P(A)P(B)$.",
           },
@@ -1072,14 +1072,14 @@ export const MODULES = [
           },
           {
             title: "Bernoulli trial",
-            shape: "mushroom",
+            shape: "thumbs",
             image: "",
             recall:
               "One trial, success with probability $p$, failure $1-p$: a coin toss, a good or bad item.",
           },
           {
             title: "binomial",
-            shape: "snowman",
+            shape: "galton",
             image: "",
             recall:
               "$X\\sim B(n,p)$: successes in $n$ independent trials with the same $p$. $$P(X=k)=\\binom nkp^k(1-p)^{n-k}$$",
@@ -1284,7 +1284,7 @@ export const MODULES = [
           },
           {
             title: "symmetry",
-            shape: "butterfly",
+            shape: "kite",
             image: "",
             recall: "$P(Z<-a)=P(Z>a)=1-P(Z<a)$.",
           },
@@ -1317,7 +1317,7 @@ export const MODULES = [
           },
           {
             title: "central limit theorem",
-            shape: "galton",
+            shape: "dicecup",
             image: "",
             recall:
               "IID with mean $\\mu$, variance $\\sigma^2$: $$\\bar X\\approx N\\Big(\\mu,\\frac{\\sigma^2}n\\Big),\\quad\\sum X_i\\approx N(n\\mu,n\\sigma^2)$$ whatever the original distribution.",
@@ -1619,7 +1619,7 @@ export const MODULES = [
           },
           {
             title: "censored data",
-            shape: "cactus",
+            shape: "redacted",
             image: "",
             recall:
               "Constant rate: $$\\hat v=\\frac{\\text{failures}}{\\text{total time on test}}$$ 50 parts, 2 weeks, 20 fail at 1.2 wk on average: 84 component-weeks, MTTF 4.2 wk.",
@@ -1661,7 +1661,7 @@ export const MODULES = [
           },
           {
             title: "exam problem 4",
-            shape: "robot",
+            shape: "tower",
             image: "",
             recall:
               "Binomial, Poisson and normal distributions, and confidence intervals.",
