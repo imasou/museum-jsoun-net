@@ -1,11 +1,8 @@
 // @ts-check
-// The light shafts in node form (the GLSL is in world/shafts.js). One difference:
-// the GLSL version also asks the sun's shadow map whether light really arrives
-// (a shadow node here sent the node builder into endless recursion alongside
-// the cloud-shaded sun), so a beam is only limited to its own room and to the
-// windows facing the sun.
+// The light shafts in node form (the GLSL is in world/shafts.js).
 import {
   DoubleSide,
+  Fn,
   NodeMaterial,
   abs,
   attribute,
@@ -19,11 +16,29 @@ import {
   positionWorld,
   select,
   smoothstep,
+  texture,
   uniform,
+  vec3,
   vec4,
 } from "three";
+import { onWebGPU } from "../core/renderer.js";
+import { sun } from "../world/light.js";
 import { cloudSun } from "./cloud.js";
-import { rayColour, rayK } from "./uniforms.js";
+import { rayColour, rayK, shadowsOn } from "./uniforms.js";
+
+// 1 where the sun's shadow map says light arrives. It reads the map itself: a
+// shadow node here sends the node builder into endless recursion alongside the
+// cloud-shaded sun. The body runs when the beams are first drawn, after the
+// halls, so the map exists by then (unless shadows are off).
+const sunArrives = Fn(() => {
+  const depth = sun.shadow.map?.depthTexture;
+  if (!depth) return float(1);
+  const at = uniform(sun.shadow.matrix).mul(vec4(positionWorld, 1));
+  // stored upside down, and with a depth from -1 to 1 on WebGPU
+  const z = (onWebGPU ? at.z.mul(2).sub(1) : at.z).add(sun.shadow.bias);
+  const lit = texture(depth, vec3(at.x, at.y.oneMinus(), 0).xy).compare(z);
+  return select(shadowsOn.greaterThan(0.5), lit, float(1));
+});
 
 function shaftMaterial(/** @type {ShaderMaterial} */ old) {
   const lo = uniform(old.uniforms.lo.value);
@@ -45,6 +60,7 @@ function shaftMaterial(/** @type {ShaderMaterial} */ old) {
     .mul(float(1).sub(along))
     .mul(smoothstep(0, 0.15, along))
     .mul(near)
+    .mul(sunArrives())
     .mul(cloudSun(positionWorld))
     .mul(rayK)
     .mul(fade)

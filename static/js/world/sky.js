@@ -129,8 +129,14 @@ export const oceanMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
+// A vertex right under the camera (the middle of a disc) can break the depth
+// there, and the sea then covers everything. A grid with an odd number of cells
+// has none, and still reaches 880 m.
 /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.Material>} */
-export const land = new THREE.Mesh(new THREE.CircleGeometry(880, 48), oceanMat);
+export const land = new THREE.Mesh(
+  new THREE.PlaneGeometry(1760, 1760, 33, 33),
+  oceanMat,
+);
 land.rotation.x = -Math.PI / 2;
 land.frustumCulled = false;
 scene.add(sky, land);

@@ -14,6 +14,7 @@ import { swapShafts } from "./shafts.js";
 import { shadeSunByClouds } from "./sunshade.js";
 
 import { syncUniforms } from "./uniforms.js";
+import { glowMats } from "../core/config.js";
 export { drawWide } from "./panini.js";
 
 // only loaded with ?webgpu, where the renderer is the WebGPURenderer
@@ -30,13 +31,19 @@ export function syncNodes() {
   pollen.geometry.setDrawRange(0, moteGeo.drawRange.count * 6);
 }
 
+// Three r170 does not notice a changed emissiveIntensity, so the halls kept the
+// glow of the hour the page loaded: too dull by day or too bright at night. A
+// material with a node of its own is looked at every frame; this is the node it
+// would have used anyway.
+function dimGlow() {
+  for (const material of glowMats)
+    material.emissiveNode = THREE.materialEmissive;
+}
+
 export function useNodeShaders() {
+  dimGlow(); // before the lawn joins the list: its material follows by itself
   sky.material = skyMaterial;
   land.material = seaMaterial;
-  // The disc's centre vertex sits right under the camera, where WebGPU's depth
-  // interpolation breaks down (the sea then covered everything). A grid with an
-  // odd number of cells has no vertex there, and still reaches 880 m.
-  land.geometry = new THREE.PlaneGeometry(1760, 1760, 33, 33);
   const lawn = grassMaterial();
   grassRings.forEach(({ mesh }, k) => {
     mesh.userData.ring = GRASS_RINGS[k];
