@@ -483,7 +483,7 @@ export const MODULES = [
           },
           {
             title: "system example",
-            shape: "chopsticks",
+            shape: "padlock",
             image: "",
             recall:
               "$x'=y$, $y'=x$, $x(0)=1$, $y(0)=0$: $\\Delta=s^2-1$, $X=\\frac{s}{s^2-1}$, $Y=\\frac1{s^2-1}$, so $x=\\cosh t$, $y=\\sinh t$.",
@@ -511,7 +511,7 @@ export const MODULES = [
           },
           {
             title: "second-order systems need both ICs",
-            shape: "padlock",
+            shape: "chopsticks",
             image: "",
             recall:
               "For a coupled pair of second-order ODEs you need $y(0)$ and $y'(0)$ for each unknown.",
