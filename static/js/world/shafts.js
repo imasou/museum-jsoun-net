@@ -93,6 +93,13 @@ export function beam(ox, oy, oz, ux, uz, h, nx, nz, mat = shaftMat) {
   beams.push({ m, unit, ox, oy, oz, ux, uz, h, nx, nz });
 }
 const SHAFT_INSET = 0.12; // the prism sits this far inside its opening: faces lying exactly on the shadow's edge flicker as the sun moves
+let low = -Infinity,
+  high = Infinity;
+/** only the beams between these heights are drawn: indoors no others show */
+export function limitBeams(/** @type {number} */ y0, /** @type {number} */ y1) {
+  low = y0;
+  high = y1;
+}
 export function sweepBeams() {
   sweep.copy(SUNDIR).negate();
   for (const b of beams) {
@@ -101,7 +108,8 @@ export function sweepBeams() {
       0.05,
       0.35,
     ); // eases in, so a shaft never pops or lies along its wall
-    b.m.visible = facing > 0; // only openings the light actually enters
+    // only openings the light actually enters
+    b.m.visible = facing > 0 && b.oy >= low && b.oy <= high;
     if (!b.m.visible) continue;
     const width = Math.hypot(b.ux, b.uz),
       fade = b.m.geometry.attributes.fade;

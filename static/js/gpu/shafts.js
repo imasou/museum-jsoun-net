@@ -70,6 +70,7 @@ function shaftMaterial(/** @type {ShaderMaterial} */ old) {
   material.transparent = true;
   material.depthWrite = false;
   material.side = DoubleSide;
+  material.forceSinglePass = true; // not back faces, then front ones
   return material;
 }
 
