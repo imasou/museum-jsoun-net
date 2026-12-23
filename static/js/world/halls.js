@@ -241,7 +241,8 @@ const coverMat = std(0xffffff, 0.45);
 coverMat.vertexColors = true;
 /**
  * Draw each floor's tables and items as three meshes: white, dark and
- * coloured. What stays of an item is an unseen box round it, to tap on. The
+ * coloured. What stays of an item is two unseen boxes to aim at, one round its
+ * table and one round the object, so a click beside the object passes by. The
  * boxes stay out of the scene, which would place all of them again every frame.
  */
 function mergeItems() {
@@ -261,16 +262,21 @@ function mergeItems() {
     const taps = group.children.map((g) => {
       const turn = g.rotation.y,
         at = g.position.clone();
-      g.rotation.y = 0; // measured square to the table, so the box fits it
+      g.rotation.y = 0; // measured square to the table, so the boxes fit it
       g.position.set(0, 0, 0);
-      const b = new THREE.Box3().setFromObject(g),
-        size = b.getSize(new THREE.Vector3());
+      const object = g.children[g.children.length - 1];
+      const table = new THREE.Box3();
+      for (const o of g.children) if (o !== object) table.expandByObject(o);
+      const boxes = [table, new THREE.Box3().setFromObject(object)].map((b) => {
+        const size = b.getSize(new THREE.Vector3());
+        const tap = box(size.x, size.y, size.z, woodMat);
+        b.getCenter(tap.position);
+        tap.visible = false;
+        return tap;
+      });
       g.rotation.y = turn;
       g.position.copy(at);
-      const tap = box(size.x, size.y, size.z, woodMat);
-      b.getCenter(tap.position);
-      tap.visible = false;
-      return tap;
+      return boxes;
     });
     const drawn = [merge(white, woodMat), merge(covers, coverMat, true)];
     if (black.length) drawn.push(merge(black, dark));
@@ -278,8 +284,9 @@ function mergeItems() {
     group.clear();
     items.forEach((g, i) => {
       g.clear();
-      g.add(taps[i]);
+      g.add(...taps[i]);
       g.updateMatrixWorld(true);
+      taps[i][1].getWorldPosition(g.userData.locus.middle);
     });
     group.add(...drawn);
   }
@@ -345,6 +352,7 @@ function placeLocus(l, k, { room, i, hx, base }) {
     // eye above the table, higher for a tall object, looking at its middle
     vy: base + TABLE_HEIGHT + eye,
     vp: -Math.atan2(eye - tall / 2, READ_AT),
+    middle: new THREE.Vector3(), // of the object; mergeItems measures it
   };
   g.userData.locus = rec;
   rec.source = l; // the saved item, for the editor

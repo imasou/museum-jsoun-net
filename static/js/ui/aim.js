@@ -1,5 +1,6 @@
 // @ts-check
 // Screen to scene mapping and the item being faced.
+import { EYE_HEIGHT } from "../core/config.js";
 import { post } from "../view/panini.js";
 import * as THREE from "three";
 import { player, roomOf } from "../player/physics.js";
@@ -26,22 +27,73 @@ export function toSource(nx, ny) {
   );
 }
 
-// the locus you are facing, if close enough
-export function target() {
-  const fx = -Math.sin(player.yaw),
-    fz = -Math.cos(player.yaw);
+const SLACK = 0.09; // radians: a click this close beside an object still counts
+/**
+ * The item in this room that a ray points at: the first one it meets, or else
+ * the one it only just misses.
+ * @param {THREE.Raycaster} ray
+ */
+export function pick(ray) {
+  const here = roomOf();
+  if (here < 0) return null;
+  const near = loci.filter((l) => l.roomIndex === here);
+  const hit = ray.intersectObjects(
+    near.map((l) => l.g),
+    true,
+  )[0];
+  if (hit) return hit.object.parent?.userData.locus ?? null;
   let best = null,
-    score = 0.85;
-  for (const l of loci) {
-    const dx = l.px - player.x,
-      dz = l.pz - player.z,
-      d = Math.hypot(dx, dz);
-    if (d > 6 || roomOf() !== l.roomIndex) continue;
-    const c = (dx * fx + dz * fz) / d;
-    if (c > score) {
-      score = c;
+    least = SLACK;
+  for (const l of near) {
+    toItem.subVectors(l.middle, ray.ray.origin);
+    if (toItem.length() > ray.far) continue;
+    const off = toItem.angleTo(ray.ray.direction);
+    if (off < least) {
+      least = off;
       best = l;
     }
   }
   return best;
+}
+const toItem = new THREE.Vector3();
+
+const REACH = 6; // metres
+const sight = new THREE.Raycaster();
+sight.far = REACH;
+
+// Nothing under the crosshair, as when you walk up to a table looking straight
+// ahead: the item in front of you, where a near one beats a far one behind it.
+function facing() {
+  const fx = -Math.sin(player.yaw),
+    fz = -Math.cos(player.yaw),
+    here = roomOf();
+  let best = null,
+    least = Infinity;
+  for (const l of loci) {
+    if (l.roomIndex !== here) continue;
+    const dx = l.px - player.x,
+      dz = l.pz - player.z,
+      ahead = dx * fx + dz * fz,
+      aside = Math.abs(dx * fz - dz * fx),
+      d = Math.hypot(dx, dz);
+    if (d > REACH || ahead < 0.85 * d) continue;
+    const score = aside + ahead * 0.25;
+    if (score < least) {
+      least = score;
+      best = l;
+    }
+  }
+  return best;
+}
+
+/** the item under the crosshair, or else the one in front of you */
+export function target() {
+  const { x, y, z, yaw, pitch } = player;
+  sight.ray.origin.set(x, y + EYE_HEIGHT, z);
+  sight.ray.direction.set(
+    -Math.sin(yaw) * Math.cos(pitch),
+    Math.sin(pitch),
+    -Math.cos(yaw) * Math.cos(pitch),
+  );
+  return pick(sight) ?? facing();
 }

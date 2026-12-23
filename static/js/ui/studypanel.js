@@ -52,10 +52,11 @@ const cell = (tag, text) => {
   el.textContent = text;
   return el;
 };
-/** @param {string} text @param {() => void} act */
-const button = (text, act) => {
+/** @param {string} text @param {string} what shown on hover @param {() => void} act */
+const button = (text, what, act) => {
   const b = cell("button", text);
   /** @type {HTMLButtonElement} */ (b).type = "button";
+  b.title = what;
   b.onclick = act;
   return b;
 };
@@ -81,8 +82,10 @@ function draw() {
       for (const n of [s.new, s.learning, s.review, s.mature, s.due])
         tr.append(cell("td", String(n)));
       act.append(
-        button("study", () => studyThis(m, w < 0 ? undefined : w)),
-        button("reset", () => {
+        button("study", `study what is due in ${name}`, () =>
+          studyThis(m, w < 0 ? undefined : w),
+        ),
+        button("reset", `forget your progress on ${name}`, () => {
           if (confirm(`forget your progress on ${name}?`)) {
             reset(notes);
             draw();
