@@ -45,8 +45,8 @@ export function signsFor(module) {
     pen.textBaseline = "middle";
     line(pen, module.name, 112, ROW * 0.57);
     module.weeks.forEach((week, w) => {
-      line(pen, module.name, 42, ROW * (w + 1.24));
-      line(pen, week.name, 72, ROW * (w + 1.66));
+      line(pen, module.name, 56, ROW * (w + 1.25));
+      line(pen, week.name, 74, ROW * (w + 1.7));
     });
     map.needsUpdate = true;
   };
