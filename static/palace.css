@@ -233,23 +233,60 @@ header button + button {
   margin-left: 1.5rem;
 }
 
-#keys,
-#settings,
+/* menus and the card: frosted glass, the view showing through softly */
+.panel,
+.window,
 #card {
-  background: var(--glass);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  --muted: #55544f; /* darker than on the page, to read on glass */
+  --rule: rgb(29 29 27 / 0.16);
+  background: rgb(244 242 237 / 0.7);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid rgb(255 255 255 / 0.45);
+}
+.panel,
+.window {
+  border-radius: 0.9rem;
+  box-shadow: 0 0.8rem 2.5rem rgb(0 0 0 / 0.22);
+}
+body.night :is(.panel, .window, #card) {
+  background: rgb(244 242 237 / 0.8); /* a dark view behind needs more */
+}
+/* placed by js/ui/windows.js */
+.window {
+  position: fixed;
+  z-index: 7;
+  left: 0;
+  top: 0;
+  overflow: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.grip {
+  cursor: grab;
+  touch-action: none;
+}
+.dragging,
+.dragging .grip {
+  cursor: grabbing;
+}
+.panel :is(input:not([type="color"]), select, textarea),
+#opts select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  font: 0.8rem/1.4 var(--mono);
+  color: var(--fg);
+  background: rgb(255 255 255 / 0.5);
   border: 1px solid var(--rule);
+  border-radius: 0.45rem;
 }
 #keys[hidden],
 #settings[hidden] {
   display: none;
 }
 #keys {
-  position: fixed;
-  top: 3.4rem;
-  right: 1.5rem;
-  z-index: 6;
+  width: min(34rem, calc(100vw - 2rem));
   padding: 0.8rem 1.1rem;
   font-size: 0.8rem;
   line-height: 1.6;
@@ -399,14 +436,7 @@ header button + button {
 }
 
 #settings {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  z-index: 7;
-  transform: translate(-50%, -50%);
   width: min(26rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
-  overflow: auto;
   padding: 1.5rem;
 }
 #settings h2 {
@@ -429,12 +459,6 @@ header button + button {
 }
 #opts input[type="checkbox"] {
   accent-color: var(--fg);
-}
-#opts select {
-  font: inherit;
-  background: var(--bg);
-  color: var(--fg);
-  border: 1px solid var(--rule);
 }
 #opts output {
   color: var(--muted);
@@ -687,11 +711,6 @@ body.touch header {
 }
 
 .panel {
-  position: fixed;
-  z-index: 8;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
   display: grid;
   grid-template-columns: minmax(
     0,
@@ -699,11 +718,14 @@ body.touch header {
   ); /* a long name in a list must not widen it */
   gap: 0.5rem;
   width: min(22rem, 90vw);
-  max-height: 90vh;
-  overflow: auto;
   padding: 1rem;
-  background: var(--bg);
-  border: 1px solid var(--rule);
+}
+#join {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 #rooms a {
   justify-self: center;
@@ -712,9 +734,6 @@ body.touch header {
   display: none;
 }
 #editor {
-  left: auto;
-  right: 1rem;
-  transform: translateY(-50%);
   width: min(20rem, 50vw);
 }
 .shape-row {
@@ -825,8 +844,12 @@ body.touch #corner {
   display: none;
 }
 #study {
+  grid-template-rows: auto auto minmax(5rem, 1fr) auto; /* the list scrolls */
   width: min(42rem, 94vw);
   font-size: 0.8rem;
+}
+#study .nav {
+  gap: 0.4rem 1.5rem;
 }
 #study-sum {
   margin: 0;
@@ -834,7 +857,6 @@ body.touch #corner {
 }
 .study-scroll {
   overflow: auto;
-  max-height: 60vh;
 }
 #study-table {
   border-collapse: collapse;
