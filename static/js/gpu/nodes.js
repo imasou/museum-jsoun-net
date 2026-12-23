@@ -12,6 +12,7 @@ import { moteMesh } from "./motes.js";
 import { seaMaterial, skyMaterial } from "./sky.js";
 import { swapShafts } from "./shafts.js";
 import { shadeSunByClouds } from "./sunshade.js";
+import { SkyFillNode } from "./skyfill.js";
 
 import { syncUniforms } from "./uniforms.js";
 import { glowMats } from "../core/config.js";
@@ -41,6 +42,10 @@ function dimGlow() {
 }
 
 export function useNodeShaders() {
+  renderer.library.lightNodes.set(
+    THREE.HemisphereLight,
+    /** @type {any} */ (SkyFillNode),
+  );
   dimGlow(); // before the lawn joins the list: its material follows by itself
   sky.material = skyMaterial;
   land.material = seaMaterial;

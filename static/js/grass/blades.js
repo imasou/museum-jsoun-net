@@ -150,6 +150,7 @@ export const grassRings = GRASS_RINGS.map((ring, k) => {
   const mesh = new THREE.Mesh(geo, ringMaterial(ring));
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
+  mesh.renderOrder = 1; // after the buildings, before the ground it hides
   grass.add(mesh);
   return { geo, mesh, n: ring.n };
 });

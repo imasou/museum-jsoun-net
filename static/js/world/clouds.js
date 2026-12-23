@@ -9,6 +9,11 @@ export const U_CLOUD = {
   cloudTime: { value: 0 },
   cloudSteps: { value: 5 },
   sunDir: { value: SUNDIR },
+  // how much sun gets through the clouds onto the platform (cloudmap.js), and
+  // the rows that turn a world point into a place on that map
+  cloudMap: { value: /** @type {THREE.Texture | null} */ (null) },
+  cloudMapX: { value: new THREE.Vector4() },
+  cloudMapY: { value: new THREE.Vector4() },
 };
 /**
  * @template {THREE.ShaderMaterial} M
@@ -38,6 +43,13 @@ export const CLOUD_GLSL = `uniform float cloudTime, cloudSteps; uniform vec3 sun
     for (int i = 0; i < 8; i++) { if (float(i) >= cloudSteps) break; od += cl_dens(p + sunDir * (t0 + (float(i) + 0.5) * dt)) * dt * 0.09; }
     return smoothstep(0.3, 0.55, exp(-od * 0.5));   // steepened: a shadow is clearly in shade or clearly in sun, with a soft edge between
   }`;
+// The same answer read from the map: marching through the clouds for every pixel
+// was most of the cost of a frame. Only for points on the platform.
+export const CLOUD_MAP_GLSL = `uniform float cloudSteps; uniform sampler2D cloudMap; uniform vec4 cloudMapX, cloudMapY;
+  float cloudOver(vec3 p) {
+    vec4 at = vec4(p, 1.0);
+    return cloudSteps < 0.5 ? 1.0 : texture2D(cloudMap, vec2(dot(at, cloudMapX), dot(at, cloudMapY))).r;
+  }`;
 export const std = (
   /** @type {THREE.ColorRepresentation} */ c,
   /** @type {number} */ rough,
@@ -63,11 +75,11 @@ export const std = (
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vCW;\n" + CLOUD_GLSL,
+        "#include <common>\nvarying vec3 vCW;\n" + CLOUD_MAP_GLSL,
       )
       .replace(
         "#include <lights_fragment_begin>",
-        "#include <lights_fragment_begin>\n{ float cs = mix(0.15, 1.0, cloudT(vCW)); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }",
+        "#include <lights_fragment_begin>\n{ float cs = mix(0.15, 1.0, cloudOver(vCW)); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }",
       );
   };
   if (glow) glowMats.push(m);

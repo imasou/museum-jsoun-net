@@ -1,6 +1,6 @@
 // @ts-check
 // Light shafts through windows and doorways.
-import { CLOUD_GLSL, shareCloud } from "./clouds.js";
+import { CLOUD_MAP_GLSL, shareCloud } from "./clouds.js";
 import * as THREE from "three";
 import { SUNDIR, U_RAYCOL, U_RAYK } from "../core/config.js";
 import { scene } from "../core/renderer.js";
@@ -37,7 +37,7 @@ export const shaftMat = shareCloud(
     fragmentShader: `#include <common>
     #include <packing>
     #include <shadowmap_pars_fragment>
-    ${CLOUD_GLSL}
+    ${CLOUD_MAP_GLSL}
     uniform vec3 col; uniform float k; uniform vec3 lo, hi; varying float vF; varying float vA; varying vec3 vN; varying vec3 vV; varying vec3 vW;
     void main() {
       if (any(lessThan(vW, lo)) || any(greaterThan(vW, hi))) discard;   // a beam only exists inside its own room
@@ -47,7 +47,7 @@ export const shaftMat = shareCloud(
       #endif
       float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.2);
       float near = smoothstep(1.5, 6.0, distance(cameraPosition, vW));   // faces right next to the eye vanish
-      gl_FragColor = vec4(col, f * (1.0 - vA) * smoothstep(0.0, 0.15, vA) * near * lit * cloudT(vW) * k * vF);
+      gl_FragColor = vec4(col, f * (1.0 - vA) * smoothstep(0.0, 0.15, vA) * near * lit * cloudOver(vW) * k * vF);
     }`,
     transparent: true,
     depthWrite: false,
@@ -86,7 +86,11 @@ export function beam(ox, oy, oz, ux, uz, h, nx, nz, mat = shaftMat) {
 const unit = new THREE.BoxGeometry(1, 1, 1), // swept into each beam's shape
   UNIT = unit.attributes.position.array,
   CORNERS = unit.attributes.position.count;
-/** @type {{ m: THREE.Mesh, beams: Beam[] }[]} */
+/**
+ * `lit`: how much light enters each beam; `stale`: the sun has moved since it was swept
+ * @typedef {{ m: THREE.Mesh, beams: Beam[], lit: number[], stale: boolean }} Room
+ */
+/** @type {Room[]} */
 const rooms = [];
 /** put the beams made so far in the scene, one mesh per room */
 export function settleBeams() {
@@ -110,7 +114,7 @@ export function settleBeams() {
     m.frustumCulled = false;
     m.receiveShadow = true;
     rays.add(m);
-    rooms.push({ m, beams });
+    rooms.push({ m, beams, lit: [], stale: true });
   }
   waiting.clear();
 }
@@ -155,13 +159,24 @@ function sweepBeam(b, lit, geo, first) {
   }
 }
 
+const SWEEP_STEP = 0.0005; // radians the sun moves between sweeps (about 0.1 s): 5 mm at the end of a 10 m beam
+const toSun = new THREE.Vector3();
+/** Reshape the beams on show once the sun has moved far enough to tell. */
 export function sweepBeams() {
-  sweep.copy(SUNDIR).negate();
-  for (const { m, beams } of rooms) {
-    const y = beams[0].oy,
-      lit = beams.map(facing);
+  toSun.copy(SUNDIR).negate();
+  if (toSun.distanceTo(sweep) > SWEEP_STEP) {
+    sweep.copy(toSun);
+    for (const room of rooms) {
+      room.lit = room.beams.map(facing);
+      room.stale = true;
+    }
+  }
+  for (const room of rooms) {
+    const { m, beams, lit } = room;
+    const y = beams[0].oy;
     m.visible = y >= low && y <= high && lit.some((x) => x > 0);
-    if (!m.visible) continue;
+    if (!m.visible || !room.stale) continue;
+    room.stale = false;
     beams.forEach((b, i) => sweepBeam(b, lit[i], m.geometry, i * CORNERS));
     m.geometry.attributes.position.needsUpdate = true;
     m.geometry.attributes.fade.needsUpdate = true;

@@ -21,10 +21,10 @@ export const VERTEX_BODY = `#include <begin_vertex>
           float dist = length(off);
           float f = (gOut.y > gOut.x ? 1.0 - smoothstep(gOut.x, gOut.y, dist) : 1.0) * (gIn.y > gIn.x ? smoothstep(gIn.x, gIn.y, dist) : 1.0);   // how much of this ring is here
           float r = fract(seed.x * 17.3 + seed.y * 131.7 + seed.w * 7.1);   // this blade's own threshold: rings blend by thinning out, blade by blade
-          float live = clamp((f * 1.2 - r) * 5.0, 0.0, 1.0) * grassOk(root);   // and none under objects: grass runs right up to their feet
+          vec3 lawn = lawnAt(root);
+          float live = clamp((f * 1.2 - r) * 5.0, 0.0, 1.0) * lawn.x;   // and none under objects: grass runs right up to their feet
           float wS = 1.0 + dist * 0.1, hS = 1.0 + dist / 70.0;   // blades get wider and taller with distance, the same for every ring, so coverage holds up
-          vec2 ep = vec2(0.0);   // near an object, blades fan away from it instead of poking through it
-          if (gTrail > 0.5) ep = vec2(grassOk(root + vec2(0.3, 0.0)) - grassOk(root - vec2(0.3, 0.0)), grassOk(root + vec2(0.0, 0.3)) - grassOk(root - vec2(0.0, 0.3)));
+          vec2 ep = gTrail > 0.5 ? lawn.yz : vec2(0.0);   // near an object, blades fan away from it instead of poking through it
           vec4 tv = gTrail > 0.5 ? texture2D(grassTrail, root / 64.0) : vec4(0.0);   // trampled? (xy: pushed away from your path, z: how flat)
           float t = position.y;
           float H0 = (0.3 + 0.45 * seed.z) * hS * live;
