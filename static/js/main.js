@@ -13,6 +13,7 @@ import "./world/sky.js";
 import "./world/items.js";
 import "./world/halls.js";
 import "./world/course.js";
+import { drawCloudMap } from "./world/cloudmap.js";
 import "./grass/mask.js";
 import "./grass/trail.js";
 import "./grass/blades.js";
@@ -125,6 +126,7 @@ function frame(now) {
   updateScenery();
   showFloors(player.y, roomOf() >= 0);
   gpu?.syncNodes(); // the node shaders read the same sky and clock
+  drawCloudMap(now);
   updateHint(reading);
   updateCompass();
   movePeers(dt);

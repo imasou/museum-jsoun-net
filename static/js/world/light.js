@@ -16,12 +16,14 @@ import {
 export const hemi = new THREE.HemisphereLight(0xeceaff, 0xb9b6d6, 1.7); // one cool fill, the same lavender family everywhere, a little darker underneath: shadows share one hue, walls/floor/ceiling still read apart
 scene.add(hemi);
 export const sun = new THREE.DirectionalLight(0xfff2dc, 2.5); // the sun by day, the moon by night
-const SHADOW_CENTRE = new THREE.Vector3(
+export const SHADOW_CENTRE = new THREE.Vector3(
   0,
   1,
   (PLATFORM_NORTH + PLATFORM_SOUTH) / 2,
 );
 sun.target.position.copy(SHADOW_CENTRE);
+/** half the width of the shadow map, in metres */
+export let shadowHalf = 1;
 export function fitShadow() {
   // ONE shadow map over the whole platform, refitted as the sun moves: nothing has to follow you
   SHADOW_R.set(0, 1, 0).cross(SUNDIR).normalize();
@@ -40,6 +42,7 @@ export function fitShadow() {
         );
       }
   half += 2;
+  shadowHalf = half;
   Object.assign(sun.shadow.camera, {
     left: -half,
     right: half,

@@ -23,7 +23,7 @@ import {
 } from "three";
 import { onWebGPU } from "../core/renderer.js";
 import { sun } from "../world/light.js";
-import { cloudSun } from "./cloud.js";
+import { cloudOver } from "./cloudmap.js";
 import { rayColour, rayK, shadowsOn } from "./uniforms.js";
 
 // 1 where the sun's shadow map says light arrives. It reads the map itself: a
@@ -61,7 +61,7 @@ function shaftMaterial(/** @type {ShaderMaterial} */ old) {
     .mul(smoothstep(0, 0.15, along))
     .mul(near)
     .mul(sunArrives())
-    .mul(cloudSun(positionWorld))
+    .mul(cloudOver(positionWorld))
     .mul(rayK)
     .mul(fade)
     .mul(select(inside, float(1), float(0)));

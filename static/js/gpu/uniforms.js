@@ -15,6 +15,9 @@ export const moon = uniform(0);
 export const bodyUp = uniform(0);
 export const cloudTime = uniform(0);
 export const cloudSteps = uniform(5);
+/** a world point's place on the cloud map */
+export const cloudMapX = uniform(U_CLOUD.cloudMapX.value);
+export const cloudMapY = uniform(U_CLOUD.cloudMapY.value);
 export const sunDir = uniform(SUNDIR); // the same Vector3: it follows the sun
 export const rayColour = uniform(U_RAYCOL.value);
 export const rayK = uniform(U_RAYK.value);

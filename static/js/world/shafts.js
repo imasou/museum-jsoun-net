@@ -1,6 +1,6 @@
 // @ts-check
 // Light shafts through windows and doorways.
-import { CLOUD_GLSL, shareCloud } from "./clouds.js";
+import { CLOUD_MAP_GLSL, shareCloud } from "./clouds.js";
 import * as THREE from "three";
 import { SUNDIR, U_RAYCOL, U_RAYK } from "../core/config.js";
 import { scene } from "../core/renderer.js";
@@ -37,7 +37,7 @@ export const shaftMat = shareCloud(
     fragmentShader: `#include <common>
     #include <packing>
     #include <shadowmap_pars_fragment>
-    ${CLOUD_GLSL}
+    ${CLOUD_MAP_GLSL}
     uniform vec3 col; uniform float k; uniform vec3 lo, hi; varying float vF; varying float vA; varying vec3 vN; varying vec3 vV; varying vec3 vW;
     void main() {
       if (any(lessThan(vW, lo)) || any(greaterThan(vW, hi))) discard;   // a beam only exists inside its own room
@@ -47,7 +47,7 @@ export const shaftMat = shareCloud(
       #endif
       float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.2);
       float near = smoothstep(1.5, 6.0, distance(cameraPosition, vW));   // faces right next to the eye vanish
-      gl_FragColor = vec4(col, f * (1.0 - vA) * smoothstep(0.0, 0.15, vA) * near * lit * cloudT(vW) * k * vF);
+      gl_FragColor = vec4(col, f * (1.0 - vA) * smoothstep(0.0, 0.15, vA) * near * lit * cloudOver(vW) * k * vF);
     }`,
     transparent: true,
     depthWrite: false,
