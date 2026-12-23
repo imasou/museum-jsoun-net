@@ -7,27 +7,58 @@ import { applySettings } from "../view/quality.js";
 // ---- settings ------------------------------------------------------------------------
 /** @type {any[][]} */
 const OPTS = [
-  // key, label, then min / max / step for a slider, a list for a menu, or nothing for a switch
-  ["auto", "lower graphics when slow"],
-  ["sens", "look sensitivity", 0.02, 3, 0.01],
-  ["fov", "field of view", 70, 110, 1],
-  ["panini", "panini strength", 0, 1, 0.05],
-  ["bright", "brightness", 0.7, 1.5, 0.05],
-  ["scale", "render scale", 0.5, 1, 0.05],
-  ["shadows", "shadows", ["off", "low", "high"]],
-  ["rays", "light shafts"],
-  ["clouds", "clouds", ["off", "low", "high"]],
-  ["grass", "grass and wind", ["off", "low", "high"]],
+  // key, label, what it does, then min / max / step for a slider, a list for a menu, or nothing for a switch
+  [
+    "auto",
+    "lower graphics when slow",
+    "turn graphics down by itself when frames drop",
+  ],
+  [
+    "sens",
+    "look sensitivity",
+    "how far the view turns as the mouse moves",
+    0.02,
+    3,
+    0.01,
+  ],
+  ["fov", "field of view", "how wide you see, in degrees", 70, 110, 1],
+  [
+    "panini",
+    "panini strength",
+    "how much stretching at the edges is straightened",
+    0,
+    1,
+    0.05,
+  ],
+  ["bright", "brightness", "how bright the picture is", 0.7, 1.5, 0.05],
+  [
+    "scale",
+    "render scale",
+    "sharpness: lower is faster and blurrier",
+    0.5,
+    1,
+    0.05,
+  ],
+  ["shadows", "shadows", "quality of the shadows", ["off", "low", "high"]],
+  ["rays", "light shafts", "beams of light through the windows"],
+  ["clouds", "clouds", "quality of the clouds", ["off", "low", "high"]],
+  [
+    "grass",
+    "grass and wind",
+    "how much grass there is",
+    ["off", "low", "high"],
+  ],
 ];
 /** @type {Record<string, any>} */
 const values = settings;
-OPTS.forEach(([key, label, a, b, step]) => {
+OPTS.forEach(([key, label, what, a, b, step]) => {
   const row = document.createElement("label"),
     name = document.createElement("span"),
     out = document.createElement("output");
   /** @type {any} */
   const input = document.createElement(Array.isArray(a) ? "select" : "input");
   name.textContent = label;
+  row.title = what;
   if (Array.isArray(a)) {
     a.forEach((t, i) => input.add(new Option(t, String(i))));
     input.value = values[key];

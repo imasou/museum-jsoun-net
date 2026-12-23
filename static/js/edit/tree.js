@@ -17,11 +17,12 @@ let changed = () => {};
 /** @param {() => void} act called after every change made here */
 export const onChange = (act) => (changed = act);
 
-/** @param {string} text @param {() => void} act */
-function button(text, act, disabled = false) {
+/** @param {string} text @param {string} what shown on hover @param {() => void} act */
+function button(text, what, act, disabled = false) {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = text;
+  b.title = what;
   b.disabled = disabled;
   b.onclick = (e) => {
     e.preventDefault(); // not the summary it sits in
@@ -45,10 +46,11 @@ function tools(
     moveTo(list, at, list, before);
   };
   span.append(
-    button("↑", move(at - 1), at === 0),
-    button("↓", move(at + 2), at === list.length - 1),
+    button("↑", `move this ${what} up`, move(at - 1), at === 0),
+    button("↓", `move this ${what} down`, move(at + 2), at === list.length - 1),
     button(
       `remove ${what}`,
+      `remove this ${what} and everything in it`,
       () => {
         remember();
         list.splice(at, 1);
@@ -60,13 +62,13 @@ function tools(
   return span;
 }
 
-/** a name you can type over @param {Module | Week} thing */
-function nameField(thing) {
+/** a name you can type over @param {Module | Week} thing @param {string} what */
+function nameField(thing, what) {
   const input = document.createElement("input");
   input.name = "name";
   input.maxLength = 40;
   input.value = thing.name;
-  input.setAttribute("aria-label", "name");
+  input.title = `the ${what}’s name`;
   input.onclick = (e) => e.preventDefault(); // typing must not fold it
   input.onkeyup = (e) => e.key === " " && e.preventDefault();
   input.oninput = () => {
@@ -83,6 +85,7 @@ function fold(thing, kind, ...heading) {
   details.className = kind;
   details.open = thing.open === true;
   details.ontoggle = () => (thing.open = details.open);
+  summary.title = `show or hide this ${kind}`;
   summary.append(...heading);
   details.append(summary);
   return details;
@@ -124,12 +127,15 @@ function dropZone(
 
 /** @param {Locus} l @param {Week} week */
 function chip(l, week) {
-  const b = button("", () => (draft.item = l));
+  const b = button(
+    "",
+    `edit this note (${l.shape}), or drag it elsewhere`,
+    () => (draft.item = l),
+  );
   typeset(b, l.title || "untitled");
   b.draggable = true;
   b.classList.toggle("on", l === draft.item);
   b.style.setProperty("--dot", String(l.color));
-  b.title = l.shape;
   b.ondragstart = () => (dragged = l);
   b.ondragend = () => (dragged = null);
   dropZone(b, week, () => week.loci.indexOf(l));
@@ -144,6 +150,7 @@ function drawWeek(week, module) {
   dropZone(items, week, () => week.loci.length);
   const add = button(
     "+ item",
+    "add a note to this week",
     () => {
       remember();
       const color = "#ff2e88";
@@ -157,7 +164,7 @@ function drawWeek(week, module) {
   const details = fold(
     week,
     "week",
-    nameField(week),
+    nameField(week, "week"),
     count,
     tools(module.weeks, week, "week"),
   );
@@ -170,7 +177,7 @@ function drawModule(module) {
   const hue = document.createElement("input");
   Object.assign(hue, { type: "range", min: 0, max: 0.99, step: 0.01 });
   hue.value = String(module.hue);
-  hue.setAttribute("aria-label", "module colour");
+  hue.title = "module colour (not shown in the palace yet)";
   const tint = () =>
     (hue.style.accentColor = `hsl(${module.hue * 360} 70% 55%)`);
   tint();
@@ -183,12 +190,13 @@ function drawModule(module) {
   const details = fold(
     module,
     "module",
-    nameField(module),
+    nameField(module, "module"),
     hue,
     tools(draft.modules, module, "module"),
   );
   const add = button(
     "+ week",
+    "add a week to this module",
     () => {
       remember();
       const name = `week ${module.weeks.length + 1}`,
@@ -213,6 +221,7 @@ export function reveal() {
 export function drawTree() {
   const add = button(
     "+ module",
+    "add a module",
     () => {
       remember();
       const n = draft.modules.length;

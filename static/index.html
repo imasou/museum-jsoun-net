@@ -47,11 +47,24 @@
       <span id="compass-deg"></span>
     </div>
     <header>
-      <a href="https://ima.jsoun.net/">← ima.jsoun.net</a>
+      <a href="https://ima.jsoun.net/" title="go to ima.jsoun.net"
+        >← ima.jsoun.net</a
+      >
       <div>
         <span>f3 · controls · tab · players</span
-        ><button id="unstuck" type="button">unstuck</button
-        ><button id="open-settings" type="button">settings</button>
+        ><button
+          id="unstuck"
+          title="go back to where you last stood (u)"
+          type="button"
+        >
+          unstuck</button
+        ><button
+          id="open-settings"
+          title="graphics, camera and study settings"
+          type="button"
+        >
+          settings
+        </button>
       </div>
     </header>
     <div id="keys" hidden>
@@ -81,12 +94,17 @@
         <p id="c-recall"></p>
       </div>
       <div class="nav">
-        <button id="prev" type="button">← prev</button>
-        <button id="next" type="button">next →</button>
-        <button id="close" type="button">close</button>
+        <button id="prev" title="previous note (p)" type="button">
+          ← prev
+        </button>
+        <button id="next" title="next note (n)" type="button">next →</button>
+        <button id="close" title="close the card (x)" type="button">
+          close
+        </button>
         <span id="c-tools">
           <select
             id="c-scope"
+            title="which notes prev and next go through"
             aria-label="which notes prev and next go through"
           >
             <option value="all">all notes</option>
@@ -94,22 +112,36 @@
             <option value="week">this week</option>
             <option value="picked">picked modules</option>
           </select>
-          <label><input type="checkbox" id="c-study" /> study</label>
+          <label title="hide each answer until you ask, then grade yourself"
+            ><input type="checkbox" id="c-study" /> study</label
+          >
           <span id="c-due"></span>
         </span>
       </div>
       <div class="nav" id="c-quiz">
-        <button id="reveal" type="button">show answer</button>
-        <button type="button" data-grade="0">again <small></small></button>
-        <button type="button" data-grade="1">hard <small></small></button>
-        <button type="button" data-grade="2">good <small></small></button>
-        <button type="button" data-grade="3">easy <small></small></button>
+        <button id="reveal" title="show the answer (enter)" type="button">
+          show answer
+        </button>
+        <button type="button" data-grade="0" title="didn’t remember it (1)">
+          again <small></small>
+        </button>
+        <button type="button" data-grade="1" title="remembered with effort (2)">
+          hard <small></small>
+        </button>
+        <button type="button" data-grade="2" title="remembered it (3)">
+          good <small></small>
+        </button>
+        <button type="button" data-grade="3" title="remembered it at once (4)">
+          easy <small></small>
+        </button>
       </div>
     </aside>
     <section id="settings" hidden>
       <h2>settings</h2>
       <div id="opts"></div>
-      <button id="close-settings" type="button">close</button>
+      <button id="close-settings" title="close settings" type="button">
+        close
+      </button>
     </section>
     <div id="hint"></div>
     <div id="tablist" hidden></div>
@@ -118,6 +150,7 @@
       <div id="cmd-log"></div>
       <input
         id="cmd-in"
+        title="chat, or type a command such as help"
         maxlength="200"
         placeholder="command or chat, try help"
       />
@@ -137,54 +170,121 @@
       <span id="online"></span>
     </div>
     <form id="join" class="panel" hidden>
-      <input name="username" maxlength="20" placeholder="username" required />
-      <button>join</button>
+      <input
+        name="username"
+        title="the name other players see"
+        maxlength="20"
+        placeholder="username"
+        required
+      />
+      <button title="enter the palace with this name">join</button>
     </form>
     <form id="editor" class="panel" hidden>
       <b id="edit-note"></b>
-      <select name="room"></select>
-      <input name="heading" maxlength="60" placeholder="title" required />
+      <select name="room" title="which week it is in"></select>
+      <input
+        name="heading"
+        title="the note’s title"
+        maxlength="60"
+        placeholder="title"
+        required
+      />
       <div class="shape-row">
-        <button type="button" name="before" aria-label="previous shape">
+        <button
+          type="button"
+          name="before"
+          title="previous object"
+          aria-label="previous shape"
+        >
           ‹
         </button>
         <input
           name="shape"
           list="shapes"
+          title="which object stands for it: type to search"
           aria-label="shape"
           autocomplete="off"
           required
         />
-        <button type="button" name="after" aria-label="next shape">›</button>
-        <input name="color" type="color" aria-label="colour" />
+        <button
+          type="button"
+          name="after"
+          title="next object"
+          aria-label="next shape"
+        >
+          ›
+        </button>
+        <input
+          name="color"
+          type="color"
+          title="the object’s colour"
+          aria-label="colour"
+        />
       </div>
       <datalist id="shapes"></datalist>
       <textarea
         name="image"
+        title="the picture to imagine with it, shown on the card"
         maxlength="600"
         placeholder="a picture to go with it (optional)"
       ></textarea>
       <textarea
         name="recall"
+        title="what the note says, shown on the card"
         maxlength="600"
         placeholder="what it stands for"
       ></textarea>
       <p id="edit-preview"></p>
-      <input name="key" type="password" placeholder="edit key" />
-      <button>save</button>
-      <button type="button" name="move">move it (g)</button>
-      <button type="button" name="remove">remove</button>
-      <button type="button" name="cancel">cancel</button>
+      <input
+        name="key"
+        title="the key that lets you save changes"
+        type="password"
+        placeholder="edit key"
+      />
+      <button title="save this note">save</button>
+      <button
+        type="button"
+        name="move"
+        title="pick it up, then click where it should go"
+      >
+        move it (g)
+      </button>
+      <button type="button" name="remove" title="remove this note">
+        remove
+      </button>
+      <button type="button" name="cancel" title="close without saving">
+        cancel
+      </button>
     </form>
     <section id="study" class="panel" hidden>
       <b>study</b>
       <p id="study-sum"></p>
       <div class="study-scroll"><table id="study-table"></table></div>
       <div class="nav">
-        <button id="study-export" type="button">save progress</button>
-        <button id="study-import" type="button">load progress</button>
-        <button id="study-reset" type="button">reset all</button>
-        <button id="study-close" type="button">close</button>
+        <button
+          id="study-export"
+          title="download your study progress as a file"
+          type="button"
+        >
+          save progress
+        </button>
+        <button
+          id="study-import"
+          title="load study progress from a file"
+          type="button"
+        >
+          load progress
+        </button>
+        <button
+          id="study-reset"
+          title="forget your progress on every note"
+          type="button"
+        >
+          reset all
+        </button>
+        <button id="study-close" title="close the study panel" type="button">
+          close
+        </button>
       </div>
       <input
         id="study-file"
@@ -195,43 +295,126 @@
     </section>
     <form id="rooms" class="panel" hidden>
       <b>modules and weeks</b>
-      <select name="room"></select>
-      <input name="title" maxlength="40" placeholder="name" />
-      <input name="key" type="password" placeholder="edit key" />
+      <select name="room" title="which week to change"></select>
+      <input
+        name="title"
+        title="the new name, for adding or renaming"
+        maxlength="40"
+        placeholder="name"
+      />
+      <input
+        name="key"
+        title="the key that lets you save changes"
+        type="password"
+        placeholder="edit key"
+      />
       <span id="rooms-note"></span>
-      <button type="button" name="module">new module</button>
-      <button type="button" name="week">new week in this module</button>
-      <button type="button" name="renamemodule">rename module</button>
-      <button type="button" name="renameweek">rename week</button>
-      <button type="button" name="removeweek">remove week</button>
-      <a href="edit.html">edit the whole palace</a>
-      <button type="button" name="cancel">cancel</button>
+      <button
+        type="button"
+        name="module"
+        title="add a module (a new building) with this name"
+      >
+        new module
+      </button>
+      <button
+        type="button"
+        name="week"
+        title="add a week (a new floor) with this name"
+      >
+        new week in this module
+      </button>
+      <button
+        type="button"
+        name="renamemodule"
+        title="give this module the name above"
+      >
+        rename module
+      </button>
+      <button
+        type="button"
+        name="renameweek"
+        title="give this week the name above"
+      >
+        rename week
+      </button>
+      <button type="button" name="removeweek" title="remove the chosen week">
+        remove week
+      </button>
+      <a href="edit.html" title="every module, week and note on one page"
+        >edit the whole palace</a
+      >
+      <button
+        type="button"
+        name="cancel"
+        title="close without changing anything"
+      >
+        cancel
+      </button>
     </form>
-    <button id="open-rooms" type="button">rooms (r)</button>
-    <button id="open-editor" type="button">edit (i)</button>
-    <button id="open-study" type="button">study (o)</button>
+    <button
+      id="open-rooms"
+      title="add, rename or remove modules and weeks (r)"
+      type="button"
+    >
+      rooms (r)
+    </button>
+    <button
+      id="open-editor"
+      title="edit the note in front of you, or add one (i)"
+      type="button"
+    >
+      edit (i)
+    </button>
+    <button
+      id="open-study"
+      title="your progress and what is due (o)"
+      type="button"
+    >
+      study (o)
+    </button>
     <div id="stick" hidden><i></i></div>
     <div id="pad">
-      <button id="zoom" type="button" aria-label="zoom (hold)">
+      <button
+        id="zoom"
+        title="zoom (hold)"
+        type="button"
+        aria-label="zoom (hold)"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M10 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM21 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM10 15h4M4 13l2-8h3l1 6M20 13l-2-8h-3l-1 6"
           />
         </svg></button
-      ><button id="open" type="button" hidden>open</button
-      ><button id="hit" type="button" aria-label="hit (hold to keep hitting)">
+      ><button id="open" type="button" title="open what you are facing" hidden>
+        open</button
+      ><button
+        id="hit"
+        title="hit (hold to keep hitting)"
+        type="button"
+        aria-label="hit (hold to keep hitting)"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true" class="filled">
           <path
             d="M20 2l-9 9 2 2 9-9V2h-2zM9.6 12.4l-5 5-1.3-1.3-1.4 1.4 2.3 2.3L2 21.6 3.4 23l1.3-1.3 2.3 2.3 1.4-1.4-1.3-1.3 5-5z"
           />
         </svg></button
-      ><button id="jump" type="button">jump</button>
+      ><button id="jump" title="jump" type="button">jump</button>
     </div>
     <div id="touchbar">
-      <button id="open-menu" type="button" aria-expanded="false">menu</button>
+      <button
+        id="open-menu"
+        title="more buttons"
+        type="button"
+        aria-expanded="false"
+      >
+        menu
+      </button>
       <div id="menu" hidden>
-        <button id="open-chat" type="button">chat</button
-        ><button id="open-players" type="button">players</button>
+        <button id="open-chat" title="chat and commands" type="button">
+          chat</button
+        ><button id="open-players" title="who is here" type="button">
+          players
+        </button>
       </div>
     </div>
     <div id="rotate"><p>turn your phone sideways</p></div>

@@ -99,7 +99,8 @@ body {
     transform: rotate(0) scale(1);
   }
 }
-body.locked #cross {
+body.locked #cross,
+body.touch #cross {
   display: block;
 }
 body.reading #cross,
@@ -692,6 +693,10 @@ body.touch header {
   top: 50%;
   transform: translate(-50%, -50%);
   display: grid;
+  grid-template-columns: minmax(
+    0,
+    1fr
+  ); /* a long name in a list must not widen it */
   gap: 0.5rem;
   width: min(22rem, 90vw);
   max-height: 90vh;
@@ -708,7 +713,6 @@ body.touch header {
   right: 1rem;
   transform: translateY(-50%);
   width: min(20rem, 50vw);
-  grid-template-columns: minmax(0, 1fr);
 }
 .shape-row {
   display: flex;

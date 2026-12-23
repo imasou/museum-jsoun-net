@@ -162,6 +162,7 @@ MODULES.forEach((m) => {
     saveScope();
     showDue();
   };
+  row.title = `include ${m.name} in “picked modules”`;
   row.append(m.name, box);
   pick.append(row);
 });

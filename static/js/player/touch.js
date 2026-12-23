@@ -5,10 +5,8 @@ import { IS_TOUCH, select } from "../core/config.js";
 import { canvas } from "./mouse.js";
 import { state } from "../core/state.js";
 import { keys, look } from "./keyboard.js";
-import { target, toSource } from "../ui/aim.js";
+import { pick, target, toSource } from "../ui/aim.js";
 import { camera } from "../core/renderer.js";
-import { loci } from "../world/halls.js";
-import { roomOf } from "./physics.js";
 import { use } from "../ui/carry.js";
 import { setZoom } from "../core/state.js";
 import { pressHit, releaseHit } from "./combat.js";
@@ -87,14 +85,8 @@ canvas.addEventListener("pointerup", (e) => {
     ),
     camera,
   );
-  const hit = ray.intersectObjects(
-    loci.map((l) => l.g),
-    true,
-  )[0];
-  /** @type {THREE.Object3D | null | undefined} */
-  let o = hit?.object;
-  while (o && !o.userData.locus) o = o.parent;
-  if (o && o.userData.locus.roomIndex === roomOf()) use(o.userData.locus, true);
+  const item = pick(ray);
+  if (item) use(item, true);
 });
 
 export const jumpBtn = select("#jump"),

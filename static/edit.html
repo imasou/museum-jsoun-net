@@ -15,48 +15,100 @@
   <body class="writing">
     <form id="write" class="write">
       <div id="bar">
-        <a href="/">← the palace</a>
-        <button type="button" name="undo" disabled>undo</button>
-        <button type="button" name="mode">edit as text</button>
-        <input name="key" type="password" placeholder="edit key" />
-        <button>save</button>
+        <a href="/" title="back to the palace">← the palace</a>
+        <button type="button" name="undo" title="undo the last change" disabled>
+          undo
+        </button>
+        <button
+          type="button"
+          name="mode"
+          title="switch between the outline and plain text"
+        >
+          edit as text
+        </button>
+        <input
+          name="key"
+          title="the key that lets you save changes"
+          type="password"
+          placeholder="edit key"
+        />
+        <button title="save the whole palace">save</button>
         <output id="note"></output>
       </div>
       <section id="tree" aria-label="modules, weeks and items"></section>
       <section id="item" aria-label="the chosen item">
         <canvas></canvas>
-        <input name="heading" maxlength="60" placeholder="title" />
+        <input
+          name="heading"
+          title="the note’s title"
+          maxlength="60"
+          placeholder="title"
+        />
         <div class="shape-row">
-          <button type="button" name="before" aria-label="previous shape">
+          <button
+            type="button"
+            name="before"
+            title="previous object"
+            aria-label="previous shape"
+          >
             ‹
           </button>
           <input
             name="shape"
             list="shapes"
+            title="which object stands for it: type to search"
             aria-label="shape"
             autocomplete="off"
           />
-          <button type="button" name="after" aria-label="next shape">›</button>
-          <input name="color" type="color" aria-label="colour" />
+          <button
+            type="button"
+            name="after"
+            title="next object"
+            aria-label="next shape"
+          >
+            ›
+          </button>
+          <input
+            name="color"
+            type="color"
+            title="the object’s colour"
+            aria-label="colour"
+          />
         </div>
         <datalist id="shapes"></datalist>
         <textarea
           name="image"
+          title="the picture to imagine with it, shown on the card"
           maxlength="600"
           rows="2"
           placeholder="a picture to go with it (optional)"
         ></textarea>
         <textarea
           name="recall"
+          title="what the note says, shown on the card"
           maxlength="600"
           rows="4"
           placeholder="what it stands for; maths between $…$"
         ></textarea>
         <p id="item-card"></p>
         <div class="tools">
-          <button type="button" name="earlier">← earlier</button>
-          <button type="button" name="later">later →</button>
-          <button type="button" name="remove">remove</button>
+          <button
+            type="button"
+            name="earlier"
+            title="move this note one place earlier in its week"
+          >
+            ← earlier
+          </button>
+          <button
+            type="button"
+            name="later"
+            title="move this note one place later in its week"
+          >
+            later →
+          </button>
+          <button type="button" name="remove" title="remove this note">
+            remove
+          </button>
         </div>
       </section>
       <section id="as-text" hidden>
@@ -69,7 +121,11 @@
           <code>picture:</code> line. Write maths in LaTeX between
           <code>$…$</code>.
         </p>
-        <textarea name="palace" spellcheck="true"></textarea>
+        <textarea
+          name="palace"
+          title="the whole palace as text"
+          spellcheck="true"
+        ></textarea>
       </section>
     </form>
     <script type="module" src="js/edit/page.js"></script>
