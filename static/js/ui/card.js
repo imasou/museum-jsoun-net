@@ -6,7 +6,6 @@ import { card, fade, panel } from "./elements.js";
 import { state } from "../core/state.js";
 import { lockIn, unlock } from "../player/mouse.js";
 import { typeset } from "./tex.js";
-import { MODULES } from "../../data.js";
 import { dueNow, grade, inRoute, preview, saveScope, scope } from "./study.js";
 
 // ---- maths: $…$ inline and $$…$$ on its own line, drawn by KaTeX ----------------------
@@ -147,26 +146,6 @@ studyBox.onchange = () => {
   if (next && card.classList.contains("on")) open(next, true);
   else if (state.current) open(state.current, false);
 };
-// picked modules: a switch for each in the settings panel
-const pick = document.createElement("fieldset");
-pick.innerHTML = "<legend>modules for “picked modules”</legend>";
-MODULES.forEach((m) => {
-  const row = document.createElement("label"),
-    box = document.createElement("input");
-  box.type = "checkbox";
-  box.checked = scope.picked.includes(m.name);
-  box.onchange = () => {
-    scope.picked = box.checked
-      ? [...scope.picked, m.name]
-      : scope.picked.filter((n) => n !== m.name);
-    saveScope();
-    showDue();
-  };
-  row.title = `include ${m.name} in “picked modules”`;
-  row.append(m.name, box);
-  pick.append(row);
-});
-select("#opts").after(pick);
 select("#next").onclick = () => nav(1);
 select("#prev").onclick = () => nav(-1);
 select("#close").onclick = close;

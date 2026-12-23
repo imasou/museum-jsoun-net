@@ -60,7 +60,7 @@
           unstuck</button
         ><button
           id="open-settings"
-          title="graphics, camera and study settings"
+          title="graphics and camera settings"
           type="button"
         >
           settings
@@ -111,7 +111,7 @@
             <option value="all">all notes</option>
             <option value="module">this module</option>
             <option value="week">this week</option>
-            <option value="picked">picked modules</option>
+            <option value="picked">picked weeks</option>
           </select>
           <label title="hide each answer until you ask, then grade yourself"
             ><input type="checkbox" id="c-study" /> study</label
@@ -262,6 +262,13 @@
       <p id="study-sum"></p>
       <div class="study-scroll"><table id="study-table"></table></div>
       <div class="nav">
+        <button
+          id="study-picked"
+          type="button"
+          title="study what is due in the ticked weeks"
+        >
+          study ticked weeks
+        </button>
         <button
           id="study-export"
           title="download your study progress as a file"

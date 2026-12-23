@@ -270,7 +270,7 @@ body.night :is(.panel, .window, #card) {
 .dragging .grip {
   cursor: grabbing;
 }
-.panel :is(input:not([type="color"]), select, textarea),
+.panel :is(input:not([type="color"], [type="checkbox"]), select, textarea),
 #opts select {
   width: 100%;
   min-width: 0;
@@ -868,8 +868,16 @@ body.touch #corner {
   text-align: right;
   white-space: nowrap;
 }
-#study-table th:first-child,
-#study-table td:first-child {
+#study-table input {
+  display: block;
+  margin: 0.2rem 0;
+  accent-color: var(--fg);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#study-table :is(th, td):nth-child(2) {
   text-align: left;
   white-space: normal;
 }

@@ -30,6 +30,15 @@ const notesOf = (m, w) =>
     return f.module === m && (w === undefined || f.week === w);
   });
 
+/** open the first note due of `notes`, in study mode @param {any[]} notes */
+function start(notes) {
+  scope.study = true;
+  saveScope();
+  syncStudy();
+  panel.hidden = true;
+  open(dueNow(notes[0])[0] ?? notes[0], true);
+}
+
 /**
  * study a module (w undefined) or one week of it
  * @param {number} m
@@ -39,12 +48,48 @@ function studyThis(m, w) {
   const notes = notesOf(m, w);
   if (!notes.length) return;
   scope.mode = w === undefined ? "module" : "week";
-  scope.study = true;
-  saveScope();
-  syncStudy();
-  panel.hidden = true;
-  open(dueNow(notes[0])[0] ?? notes[0], true);
+  start(notes);
 }
+
+// ---- ticking the weeks to study -------------------------------------------------------
+const pickedButton = /** @type {HTMLButtonElement} */ (select("#study-picked"));
+const pickedNotes = () =>
+  loci.filter((l) => scope.picked.includes(ROOMS[l.roomIndex].name));
+/** the tick boxes on show, each with the floors it stands for @type {{ box: HTMLInputElement, floors: string[] }[]} */
+let ticks = [];
+function showTicks() {
+  for (const { box, floors } of ticks) {
+    const on = floors.filter((name) => scope.picked.includes(name)).length;
+    box.checked = on > 0 && on === floors.length;
+    box.indeterminate = on > 0 && on < floors.length;
+  }
+  const notes = pickedNotes();
+  pickedButton.disabled = !notes.length;
+  pickedButton.textContent = `study ticked weeks (${stats(notes).due} due)`;
+}
+/** @param {string} tag @param {string} what @param {string[]} floors */
+function tickCell(tag, what, floors) {
+  const el = document.createElement(tag),
+    box = document.createElement("input");
+  box.type = "checkbox";
+  box.title = `tick ${what} to study it`;
+  box.onchange = () => {
+    const others = scope.picked.filter((name) => !floors.includes(name));
+    scope.picked = box.checked ? [...others, ...floors] : others;
+    saveScope();
+    syncStudy();
+    showTicks();
+  };
+  ticks.push({ box, floors });
+  el.append(box);
+  return el;
+}
+pickedButton.onclick = () => {
+  const notes = pickedNotes();
+  if (!notes.length) return;
+  scope.mode = "picked";
+  start(notes);
+};
 
 /** @param {string} tag @param {string} text */
 const cell = (tag, text) => {
@@ -67,7 +112,10 @@ function draw() {
     `${all.due} due now · ${all.new} new · ${all.learning} learning · ` +
     `${all.review} review · ${all.mature} mature` +
     (all.next < Infinity ? ` · next due in ${until(all.next)}` : "");
+  ticks = [];
   const head = document.createElement("tr");
+  const everything = ROOMS.map((r) => r.name);
+  head.append(tickCell("th", "every week", everything));
   for (const h of ["", "new", "learn", "review", "mature", "due", ""])
     head.append(cell("th", h));
   const rows = [head];
@@ -78,7 +126,10 @@ function draw() {
         tr = document.createElement("tr"),
         act = document.createElement("td");
       if (w < 0) tr.className = "module";
-      tr.append(cell("td", name));
+      const floors = ROOMS.filter(
+        (r) => r.module === m && (w < 0 || r.week === w),
+      ).map((r) => r.name);
+      tr.append(tickCell("td", name, floors), cell("td", name));
       for (const n of [s.new, s.learning, s.review, s.mature, s.due])
         tr.append(cell("td", String(n)));
       act.append(
@@ -99,6 +150,7 @@ function draw() {
     mod.weeks.forEach((wk, w) => row(wk.name, w));
   });
   table.replaceChildren(...rows);
+  showTicks();
 }
 
 export function showStudy() {
