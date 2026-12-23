@@ -120,7 +120,7 @@ addEventListener("keyup", (e) => {
   const typing = /** @type {Element | null} */ (e.target)?.closest?.(
     "input, textarea, select",
   );
-  if (typing || !form.hidden || !select("#rooms").hidden) return;
-  if (e.key === "i") show();
-  if (e.key === "r") showRooms();
+  if (typing) return;
+  if (e.key === "i" && form.hidden) show();
+  if (e.key === "r" && select("#rooms").hidden) showRooms();
 });

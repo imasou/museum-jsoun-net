@@ -60,14 +60,15 @@
           unstuck</button
         ><button
           id="open-settings"
-          title="graphics, camera and study settings"
+          title="graphics and camera settings"
           type="button"
         >
           settings
         </button>
       </div>
     </header>
-    <div id="keys" hidden>
+    <div id="keys" class="window" data-side="right" hidden>
+      <b class="grip" title="drag to move">controls</b>
       <p><b>click</b> look around (esc to release, then esc closes panels)</p>
       <p><b>w a s d</b> or <b>arrows</b> walk / turn</p>
       <p><b>, .</b> strafe</p>
@@ -110,7 +111,7 @@
             <option value="all">all notes</option>
             <option value="module">this module</option>
             <option value="week">this week</option>
-            <option value="picked">picked modules</option>
+            <option value="picked">picked weeks</option>
           </select>
           <label title="hide each answer until you ask, then grade yourself"
             ><input type="checkbox" id="c-study" /> study</label
@@ -136,8 +137,8 @@
         </button>
       </div>
     </aside>
-    <section id="settings" hidden>
-      <h2>settings</h2>
+    <section id="settings" class="window" hidden>
+      <h2 class="grip" title="drag to move">settings</h2>
       <div id="opts"></div>
       <button id="close-settings" title="close settings" type="button">
         close
@@ -179,8 +180,8 @@
       />
       <button title="enter the palace with this name">join</button>
     </form>
-    <form id="editor" class="panel" hidden>
-      <b id="edit-note"></b>
+    <form id="editor" class="panel window" data-side="right" hidden>
+      <b id="edit-note" class="grip" title="drag to move"></b>
       <select name="room" title="which week it is in"></select>
       <input
         name="heading"
@@ -256,11 +257,18 @@
         cancel
       </button>
     </form>
-    <section id="study" class="panel" hidden>
-      <b>study</b>
+    <section id="study" class="panel window" hidden>
+      <b class="grip" title="drag to move">study</b>
       <p id="study-sum"></p>
       <div class="study-scroll"><table id="study-table"></table></div>
       <div class="nav">
+        <button
+          id="study-picked"
+          type="button"
+          title="study what is due in the ticked weeks"
+        >
+          study ticked weeks
+        </button>
         <button
           id="study-export"
           title="download your study progress as a file"
@@ -293,8 +301,8 @@
         hidden
       />
     </section>
-    <form id="rooms" class="panel" hidden>
-      <b>modules and weeks</b>
+    <form id="rooms" class="panel window" hidden>
+      <b class="grip" title="drag to move">modules and weeks</b>
       <select name="room" title="which week to change"></select>
       <input
         name="title"

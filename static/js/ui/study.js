@@ -1,6 +1,6 @@
 // @ts-check
 // Which notes prev/next walk through (all, this module, this week, or picked
-// modules), and spaced-repetition flashcards: each note is scheduled again
+// weeks), and spaced-repetition flashcards: each note is scheduled again
 // after you grade how well you recalled it. Both are kept in this browser.
 import { MODULES, ROOMS } from "../../data.js";
 import { loci } from "../world/halls.js";
@@ -25,13 +25,20 @@ const save = (key, value) => {
 };
 
 /** @typedef {"all" | "module" | "week" | "picked"} Mode */
-/** @type {{ mode: Mode, picked: string[], study: boolean }} */
+/** `picked`: the names of the ticked floors @type {{ mode: Mode, picked: string[], study: boolean }} */
 export const scope = {
   mode: "all",
-  picked: MODULES.map((m) => m.name),
+  picked: ROOMS.map((r) => r.name),
   study: false,
   ...load(SCOPE_KEY),
 };
+// whole modules used to be picked: take one as all of its weeks
+scope.picked = scope.picked.flatMap((name) => {
+  const m = MODULES.findIndex((x) => x.name === name);
+  return m < 0
+    ? [name]
+    : ROOMS.filter((r) => r.module === m).map((r) => r.name);
+});
 export const saveScope = () => save(SCOPE_KEY, scope);
 
 /** @param {any} l */
@@ -44,8 +51,7 @@ const floorOf = (l) => ROOMS[l.roomIndex];
  */
 export function inScope(l, from) {
   const f = floorOf(l);
-  if (scope.mode === "picked")
-    return scope.picked.includes(MODULES[f.module]?.name);
+  if (scope.mode === "picked") return scope.picked.includes(f.name);
   if (!from) return true;
   const g = floorOf(from);
   if (scope.mode === "module") return f.module === g.module;
