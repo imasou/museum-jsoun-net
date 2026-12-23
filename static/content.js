@@ -14,8 +14,8 @@
 //         or $$…$$ for a line of its own.
 //
 // Three Year 2 modules: maths, fluid mechanics and strength of materials. One
-// floor per week (or part), bite-sized items covering the topic notes, each
-// standing as an object that cues it.
+// floor per week, bite-sized items covering the topic notes, each standing as
+// an object that cues it.
 /** @type {import("./modules.js").Module[]} */
 export const MODULES = [
   {
@@ -3267,7 +3267,7 @@ export const MODULES = [
     hue: 0.08,
     weeks: [
       {
-        name: "part 1: fundamentals",
+        name: "week 1: forces and stress",
         loci: [
           {
             title: "the solution chain",
@@ -3430,6 +3430,11 @@ export const MODULES = [
             recall:
               "$W=3500$ N, worst at 15°: $R_A=\\frac{3500}{2\\sin15°}=6762$ N. Double shear at 30 MPa: $d\\ge12.0$ mm. Round up.",
           },
+        ],
+      },
+      {
+        name: "week 2: strain and principal stresses",
+        loci: [
           {
             title: "normal strain",
             shape: "rubberband",
@@ -3479,11 +3484,6 @@ export const MODULES = [
             recall:
               "$$\\sigma_{allow}=\\frac{\\sigma_Y}n$$ Compare the magnitude of the stress. Structural steel: $\\sigma_Y=250$, $\\sigma_u=400$ MPa.",
           },
-        ],
-      },
-      {
-        name: "part 2: plane stress and strain",
-        loci: [
           {
             title: "plane stress",
             shape: "sheet",
@@ -3588,6 +3588,11 @@ export const MODULES = [
             recall:
               "With $\\sigma_3=0$, use $\\frac12(\\sigma_{max}-\\sigma_{min})$ over all three. If $\\sigma_1,\\sigma_2$ have the same sign it beats the in-plane value.",
           },
+        ],
+      },
+      {
+        name: "week 3: strain gauges, axial bars",
+        loci: [
           {
             title: "strain from stress",
             shape: "sponge",
@@ -3679,11 +3684,6 @@ export const MODULES = [
             recall:
               "520, 360, −80 µε on steel: $\\gamma_{xy}=280$, $\\varepsilon_{1,2}=551,-111$ µε at 12.5°, so $\\sigma_1=113.8$, $\\sigma_2=11.9$ MPa.",
           },
-        ],
-      },
-      {
-        name: "part 3: tension and compression",
-        loci: [
           {
             title: "elongation of a bar",
             shape: "accordion",
@@ -3754,6 +3754,11 @@ export const MODULES = [
             recall:
               "Ductile: yields by shear on 45° planes. Brittle: breaks straight across.",
           },
+        ],
+      },
+      {
+        name: "week 4: indeterminate bars to vessels",
+        loci: [
           {
             title: "indeterminate: three ingredients",
             shape: "jigsaw",
@@ -3897,7 +3902,7 @@ export const MODULES = [
         ],
       },
       {
-        name: "part 4: torsion",
+        name: "week 5: torsion",
         loci: [
           {
             title: "torsion shear stress",
@@ -4029,6 +4034,11 @@ export const MODULES = [
             recall:
               "42/30 mm, 90 kW, 50 MPa: $T_{max}=538$ N m, so $N=1597$ rev/min. Slower needs more torque.",
           },
+        ],
+      },
+      {
+        name: "week 6: fixed shafts, bending stress",
+        loci: [
           {
             title: "shaft fixed at both ends",
             shape: "rollingpin",
@@ -4056,11 +4066,6 @@ export const MODULES = [
             recall:
               "40 mm core, 60/40 aluminium tube, 2 kN m: $T_s=843$, $T_t=1157$ N m. Aluminium takes more, as it lies further out.",
           },
-        ],
-      },
-      {
-        name: "part 5: bending",
-        loci: [
           {
             title: "centroid",
             shape: "balancebird",
@@ -4159,6 +4164,11 @@ export const MODULES = [
             recall:
               "$M_{max}=9$ kN m, $y_{max}=97.5$ mm: $\\sigma=59.6$ MPa. $M_{allow}=18.1$ kN m at 120 MPa, so it is safe.",
           },
+        ],
+      },
+      {
+        name: "week 7: beam shear and deflection",
+        loci: [
           {
             title: "why I-beams",
             shape: "ibeam",
@@ -4274,7 +4284,7 @@ export const MODULES = [
         ],
       },
       {
-        name: "part 6: buckling",
+        name: "week 8: buckling",
         loci: [
           {
             title: "Euler's formula",
@@ -4391,6 +4401,11 @@ export const MODULES = [
             recall:
               "56/48 mm, 1.5 m: Euler gives $F=285$ kN, but $\\lambda=81.3<100$, so it is not valid. $a-b\\lambda$ gives about 240 kN.",
           },
+        ],
+      },
+      {
+        name: "week 9: buckling design, triaxial",
+        loci: [
           {
             title: "safety factor for buckling",
             shape: "lifebuoy",
@@ -4426,17 +4441,12 @@ export const MODULES = [
             recall:
               "Brace it halfway (four times the load), fix the ends, use a tube, or make $I$ equal about both axes.",
           },
-        ],
-      },
-      {
-        name: "part 7: triaxial (not examined)",
-        loci: [
           {
             title: "Hooke's law in 3D",
             shape: "crate",
             image: "",
             recall:
-              "$$\\varepsilon_x=\\frac1E[\\sigma_x-\\nu(\\sigma_y+\\sigma_z)]$$ and likewise for $y$ and $z$.",
+              "$$\\varepsilon_x=\\frac1E[\\sigma_x-\\nu(\\sigma_y+\\sigma_z)]$$ and likewise for $y$ and $z$. Triaxial stress isn't examined.",
           },
           {
             title: "volume strain",
@@ -4532,7 +4542,7 @@ export const MODULES = [
         ],
       },
       {
-        name: "part 8: final revision",
+        name: "week 10: final revision",
         loci: [
           {
             title: "signs: bars and shafts",
