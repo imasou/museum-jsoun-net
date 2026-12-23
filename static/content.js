@@ -3733,6 +3733,11 @@ export const MODULES = [
             recall:
               "$$A(x)=A_0e^{\\gamma x/\\sigma}$$ keeps the stress constant along the length.",
           },
+        ],
+      },
+      {
+        name: "week 4: indeterminate bars, impact",
+        loci: [
           {
             title: "strain energy, axial",
             shape: "battery",
@@ -3754,11 +3759,6 @@ export const MODULES = [
             recall:
               "Ductile: yields by shear on 45° planes. Brittle: breaks straight across.",
           },
-        ],
-      },
-      {
-        name: "week 4: indeterminate bars to vessels",
-        loci: [
           {
             title: "indeterminate: three ingredients",
             shape: "jigsaw",
@@ -3864,6 +3864,11 @@ export const MODULES = [
             recall:
               "Use the drop of the cord's attachment, 0.4 m, not the centre of mass: $\\delta=3.97$ mm, $\\sigma=33.3$ MPa.",
           },
+        ],
+      },
+      {
+        name: "week 5: limit load, vessels, torsion",
+        loci: [
           {
             title: "first yield and limit load",
             shape: "paperclip",
@@ -3899,11 +3904,6 @@ export const MODULES = [
             recall:
               "$$\\sigma=\\frac{pR_i}{2t}$$ in every direction: half the wall of a cylinder for the same $p$ and $R$.",
           },
-        ],
-      },
-      {
-        name: "week 5: torsion",
-        loci: [
           {
             title: "torsion shear stress",
             shape: "screwdriver",
@@ -4000,6 +4000,11 @@ export const MODULES = [
             image: "",
             recall: "$$U=\\frac{T^2\\ell}{2GI_p}$$",
           },
+        ],
+      },
+      {
+        name: "week 6: power, shafts, beam diagrams",
+        loci: [
           {
             title: "power transmission",
             shape: "gears",
@@ -4034,11 +4039,6 @@ export const MODULES = [
             recall:
               "42/30 mm, 90 kW, 50 MPa: $T_{max}=538$ N m, so $N=1597$ rev/min. Slower needs more torque.",
           },
-        ],
-      },
-      {
-        name: "week 6: fixed shafts, bending stress",
-        loci: [
           {
             title: "shaft fixed at both ends",
             shape: "rollingpin",
@@ -4129,6 +4129,11 @@ export const MODULES = [
             recall:
               "$R_A=R_B=15$ kN. $V=0$ at 1.5 m: $+11.25$ kN m. Over the roller: $-10$ kN m. Check both peaks.",
           },
+        ],
+      },
+      {
+        name: "week 7: bending stress and deflection",
+        loci: [
           {
             title: "flexure formula",
             shape: "bow",
@@ -4164,11 +4169,6 @@ export const MODULES = [
             recall:
               "$M_{max}=9$ kN m, $y_{max}=97.5$ mm: $\\sigma=59.6$ MPa. $M_{allow}=18.1$ kN m at 120 MPa, so it is safe.",
           },
-        ],
-      },
-      {
-        name: "week 7: beam shear and deflection",
-        loci: [
           {
             title: "why I-beams",
             shape: "ibeam",
@@ -4246,6 +4246,11 @@ export const MODULES = [
             recall:
               "Deflections from separate loads add. Load at $a$ on a cantilever: $v_{tip}=\\frac{Fa^2(3\\ell-a)}{6EI}$.",
           },
+        ],
+      },
+      {
+        name: "week 8: Castigliano, buckling",
+        loci: [
           {
             title: "Castigliano's theorem",
             shape: "castle",
@@ -4281,11 +4286,6 @@ export const MODULES = [
             recall:
               "Central $F$: end moments $\\frac{F\\ell}8$ hogging, mid-span $\\frac{F\\ell}8$ sagging. For a redundant force $X$, $\\partial U/\\partial X=0$.",
           },
-        ],
-      },
-      {
-        name: "week 8: buckling",
-        loci: [
           {
             title: "Euler's formula",
             shape: "spaghetti",
@@ -4353,6 +4353,11 @@ export const MODULES = [
             recall:
               "$\\ell_b=\\frac\\ell{\\sqrt2}\\approx0.7\\ell$, twice the pinned load.",
           },
+        ],
+      },
+      {
+        name: "week 9: buckling design",
+        loci: [
           {
             title: "guyed post example",
             shape: "tent",
@@ -4401,11 +4406,6 @@ export const MODULES = [
             recall:
               "56/48 mm, 1.5 m: Euler gives $F=285$ kN, but $\\lambda=81.3<100$, so it is not valid. $a-b\\lambda$ gives about 240 kN.",
           },
-        ],
-      },
-      {
-        name: "week 9: buckling design, triaxial",
-        loci: [
           {
             title: "safety factor for buckling",
             shape: "lifebuoy",
@@ -4441,12 +4441,17 @@ export const MODULES = [
             recall:
               "Brace it halfway (four times the load), fix the ends, use a tube, or make $I$ equal about both axes.",
           },
+        ],
+      },
+      {
+        name: "week 10: triaxial (not examined)",
+        loci: [
           {
             title: "Hooke's law in 3D",
             shape: "crate",
             image: "",
             recall:
-              "$$\\varepsilon_x=\\frac1E[\\sigma_x-\\nu(\\sigma_y+\\sigma_z)]$$ and likewise for $y$ and $z$. Triaxial stress isn't examined.",
+              "$$\\varepsilon_x=\\frac1E[\\sigma_x-\\nu(\\sigma_y+\\sigma_z)]$$ and likewise for $y$ and $z$.",
           },
           {
             title: "volume strain",
@@ -4542,7 +4547,7 @@ export const MODULES = [
         ],
       },
       {
-        name: "week 10: final revision",
+        name: "week 11: final revision",
         loci: [
           {
             title: "signs: bars and shafts",
