@@ -241,7 +241,8 @@ const coverMat = std(0xffffff, 0.45);
 coverMat.vertexColors = true;
 /**
  * Draw each floor's tables and items as three meshes: white, dark and
- * coloured. What stays of an item is an unseen box round it, to tap on.
+ * coloured. What stays of an item is an unseen box round it, to tap on. The
+ * boxes stay out of the scene, which would place all of them again every frame.
  */
 function mergeItems() {
   for (const group of floorItems.values()) {
@@ -273,9 +274,12 @@ function mergeItems() {
     });
     const drawn = [merge(white, woodMat), merge(covers, coverMat, true)];
     if (black.length) drawn.push(merge(black, dark));
-    group.children.forEach((g, i) => {
+    const items = [...group.children];
+    group.clear();
+    items.forEach((g, i) => {
       g.clear();
       g.add(taps[i]);
+      g.updateMatrixWorld(true);
     });
     group.add(...drawn);
   }
