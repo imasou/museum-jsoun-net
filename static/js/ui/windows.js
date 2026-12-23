@@ -14,6 +14,7 @@ const dragged = new Set();
 
 const GAP = 12; // px
 const USABLE = 220; // px of height a window needs to be worth having
+const NARROW = 230; // px, the least width that is still easy to use
 const CONTROLS = "a, button, input, select, textarea, label, table";
 
 /** the part of the screen the windows share: what the card and header leave */
@@ -149,11 +150,23 @@ function overlap(a, b) {
   );
 }
 
+/** On a phone there is room for about three: close the oldest to make space. */
+function makeRoom() {
+  if (innerHeight >= 480) return;
+  const room = Math.max(1, Math.floor((freeArea().w + GAP) / (NARROW + GAP)));
+  // not the editor, which may hold something you typed, nor the newest
+  const spare = open.slice(0, -1).filter((el) => el.id !== "editor");
+  for (const el of spare.slice(0, Math.max(0, open.length - room)))
+    el.hidden = true;
+  open = open.filter((el) => !el.hidden);
+}
+
 /** a window or the card opened or closed */
 function changed() {
   const before = open;
   open = before.filter((el) => !el.hidden);
   for (const el of windows) if (!el.hidden && !open.includes(el)) open.push(el);
+  makeRoom();
   for (const el of dragged) if (el.hidden) dragged.delete(el);
   tile();
   // one you dragged stays put, unless opening another makes them overlap
