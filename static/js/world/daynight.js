@@ -16,6 +16,7 @@ import { fitShadow, hemi, sun } from "./light.js";
 import { GLOW } from "./materials.js";
 import { background } from "../core/renderer.js";
 import { sweepBeams } from "./shafts.js";
+import { lightLamps } from "./decor.js";
 
 // ---- day and night -------------------------------------------------------------------
 const ramp = THREE.MathUtils.smoothstep;
@@ -58,6 +59,7 @@ export function setTime(sec) {
   glowMats.forEach((m) => {
     m.emissiveIntensity = GLOW * (1 - 0.92 * night);
   });
+  lightLamps(night);
   // follows the sun's height, not which body is up: one unbroken blend both ways
   const daylight = ramp(el, -0.35, 0.35);
   U_RAYK.value = THREE.MathUtils.lerp(0.3, 0.5, daylight) * up;

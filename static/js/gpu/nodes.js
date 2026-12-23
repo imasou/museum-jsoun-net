@@ -16,6 +16,7 @@ import { SkyFillNode } from "./skyfill.js";
 
 import { syncUniforms } from "./uniforms.js";
 import { glowMats } from "../core/config.js";
+import { lampMat } from "../world/decor.js";
 export { drawWide } from "./panini.js";
 
 // only loaded with ?webgpu, where the renderer is the WebGPURenderer
@@ -37,7 +38,7 @@ export function syncNodes() {
 // material with a node of its own is looked at every frame; this is the node it
 // would have used anyway.
 function dimGlow() {
-  for (const material of glowMats)
+  for (const material of [...glowMats, lampMat])
     material.emissiveNode = THREE.materialEmissive;
 }
 

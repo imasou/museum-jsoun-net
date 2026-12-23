@@ -33,6 +33,7 @@ import { dark, makeObj } from "./items.js";
 import { byMaterial, merge } from "./merge.js";
 import { shareCloud, std } from "./clouds.js";
 import { signsFor } from "./signs.js";
+import { decorate } from "./decor.js";
 
 // ---- the playground ------------------------------------------------------------------
 // One flat platform in the sea. Each module is a building in a row along the north edge, one floor (a plain hall
@@ -203,6 +204,14 @@ const ISLANDS = [
   [3.4, 0],
   [3.4, 5.3],
 ];
+/** the middle of ring g of `groups` */
+const ringAt = (/** @type {number} */ g, /** @type {number} */ groups) =>
+  ISLANDS[Math.round((g * (ISLANDS.length - 1)) / Math.max(1, groups - 1))];
+/** the middles of the rings that n items stand in */
+const ringsFor = (/** @type {number} */ n) => {
+  const groups = Math.ceil(n / ISLAND_SIZE);
+  return Array.from({ length: groups }, (_, g) => ringAt(g, groups));
+};
 /**
  * Item k of n: its table's spot and the middle of its island, relative to the
  * floor's centre.
@@ -213,8 +222,7 @@ function spot(/** @type {number} */ k, /** @type {number} */ n) {
     g = Math.floor((k * groups) / n), // balanced groups, in order
     first = Math.ceil((g * n) / groups),
     size = Math.ceil(((g + 1) * n) / groups) - first;
-  const [cx, cz] =
-    ISLANDS[Math.round((g * (ISLANDS.length - 1)) / Math.max(1, groups - 1))];
+  const [cx, cz] = ringAt(g, groups);
   const turn = Math.atan2(cx, cz) + Math.PI, // the first table faces back along the route
     a = turn - ((k - first + 0.5) / size) * Math.PI * 2;
   return [
@@ -566,9 +574,28 @@ MODULES.forEach((module, b) => {
     hx = hallX(b);
   scene.add(sign(0, 12, hx, 5.0, HALL_HALF + WALL_THICKNESS / 2));
   // drawn with the floor's items, so only on the floors next to you
-  module.weeks.forEach((_, w) =>
-    itemsOn(floorY(w)).add(sign(w + 1, 7.6, hx, floorY(w) + 3, -HALL_INNER)),
-  );
+  module.weeks.forEach((week, w) => {
+    const base = floorY(w),
+      group = itemsOn(base);
+    group.add(sign(w + 1, 7.6, hx, base + 3, -HALL_INNER));
+    const rings = ringsFor(week.loci.length),
+      east = stairBand(1).x0 - SPINE;
+    decorate(
+      group,
+      {
+        hue: module.hue,
+        b,
+        w,
+        hx,
+        base,
+        height: HALL_HEIGHT,
+        rings,
+        half: HALL_INNER,
+        east,
+      },
+      solid,
+    );
+  });
 });
 
 // -- the test course, south of the halls. Add or move anything here.
