@@ -16,7 +16,7 @@ import { fitShadow, hemi, sun } from "./light.js";
 import { GLOW } from "./materials.js";
 import { background } from "../core/renderer.js";
 import { sweepBeams } from "./shafts.js";
-import { lightLamps } from "./decor.js";
+import { lightLamps } from "./lamps.js";
 
 // ---- day and night -------------------------------------------------------------------
 const ramp = THREE.MathUtils.smoothstep;

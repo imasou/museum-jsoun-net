@@ -15,13 +15,15 @@ import {
   WALL_THICKNESS,
 } from "../core/config.js";
 import {
+  bakedMat,
   blockMat,
   box,
   cliffMat,
   floorMat,
   groundMat,
+  stoneMat,
+  timberMat,
   wallMat,
-  pageMat,
   woodMat,
 } from "./materials.js";
 import { scene } from "../core/renderer.js";
@@ -29,11 +31,14 @@ import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
 import { beam, limitBeams, settleBeams, shaftMat } from "./shafts.js";
 import * as THREE from "three";
-import { dark, makeObj } from "./items.js";
-import { byMaterial, merge } from "./merge.js";
-import { shareCloud, std } from "./clouds.js";
+import { makeObj } from "./items.js";
+import { merge } from "./merge.js";
+import { shareCloud } from "./clouds.js";
+import { dressUp, doorLamps } from "./castle.js";
+import { buildingLight, flameMat } from "./lamps.js";
+import { openings, windowParts } from "./windows.js";
 import { signsFor } from "./signs.js";
-import { decorate } from "./decor.js";
+import { decorate, dice, lampsOn, paintsFor } from "./decor.js";
 
 // ---- the playground ------------------------------------------------------------------
 // One flat platform in the sea. Each module is a building in a row along the north edge, one floor (a plain hall
@@ -88,11 +93,18 @@ export function solid(x0, z0, x1, z1, y0, y1) {
 }
 /** blocks and stairs waiting for settle() @type {THREE.Mesh[]} */
 const still = [];
-/** put the blocks and stairs made so far in the scene, one mesh per material */
-export function settle() {
-  for (const [mat, meshes] of byMaterial(still)) scene.add(merge(meshes, mat));
+/** no lamps near @type {import("./lamps.js").LampLight} */
+const DARK = () => 0;
+/** put the blocks and stairs made so far in the scene as one mesh, and any flames as another */
+export function settle(light = DARK) {
+  const flames = still.filter((m) => m.material === flameMat),
+    rest = still.filter((m) => m.material !== flameMat);
+  scene.add(merge(rest, bakedMat, light));
+  if (flames.length) scene.add(merge(flames, flameMat));
   still.length = 0;
 }
+const pieces = (/** @type {number} */ metres) =>
+  Math.min(16, Math.max(1, Math.ceil(metres / 1.4)));
 /**
  * @param {number} x0
  * @param {number} z0
@@ -102,17 +114,14 @@ export function settle() {
  * @param {number} y1
  */
 export function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
-  still.push(
-    box(
-      x1 - x0,
-      y1 - y0,
-      z1 - z0,
-      mat,
-      (x0 + x1) / 2,
-      (y0 + y1) / 2,
-      (z0 + z1) / 2,
-    ),
+  const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
+  // cut into pieces, so that lamplight can fall off along a wall
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d, pieces(w), pieces(h), pieces(d)),
+    mat,
   );
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  still.push(m);
   return solid(x0, z0, x1, z1, y0, y1);
 }
 // a wall along x (axis "x", z = f) or along z, thickness t, with openings [{ a, b, y0, y1 }] measured along it
@@ -126,7 +135,7 @@ export function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
  * @param {number} t
  * @param {any[]} [ops]
  */
-function wall(axis, f, a0, a1, y0, y1, t, ops = []) {
+function wall(axis, f, a0, a1, y0, y1, t, ops = [], mat = wallMat) {
   const put = (
     /** @type {number} */ s0,
     /** @type {number} */ s1,
@@ -136,8 +145,8 @@ function wall(axis, f, a0, a1, y0, y1, t, ops = []) {
     if (s1 - s0 < 0.01 || yb - ya < 0.01) return;
     s0 -= 0.01;
     s1 += 0.01; // pieces overlap a hair, so no light or shadow gets through the seams
-    if (axis === "x") block(s0, f - t / 2, s1, f + t / 2, ya, yb);
-    else block(f - t / 2, s0, f + t / 2, s1, ya, yb);
+    if (axis === "x") block(s0, f - t / 2, s1, f + t / 2, ya, yb, mat);
+    else block(f - t / 2, s0, f + t / 2, s1, ya, yb, mat);
   };
   let cur = a0;
   [...ops]
@@ -164,18 +173,6 @@ platform.renderOrder = 2; // after the lawn, which hides most of it
 scene.add(platform);
 
 // -- the halls
-const win = (/** @type {number} */ c, base = 0) => ({
-  a: c - 1.2,
-  b: c + 1.2,
-  y0: base + 1.0,
-  y1: base + 3.7,
-});
-const doorway = (/** @type {number} */ c) => ({
-  a: c - 1.6,
-  b: c + 1.6,
-  y0: 0,
-  y1: 3.8,
-});
 export const HALL_INNER = HALL_HALF - WALL_THICKNESS / 2; // distance from a hall's centre to its inner wall faces
 // a small table for the thing to rest on
 function makeTable() {
@@ -245,30 +242,27 @@ function itemsOn(/** @type {number} */ base) {
   }
   return group;
 }
-// every item's own colour, on one material
-const coverMat = std(0xffffff, 0.45);
-coverMat.vertexColors = true;
 /**
- * Draw each floor's tables and items as three meshes: white, dark and
- * coloured. What stays of an item is two unseen boxes to aim at, one round its
- * table and one round the object, so a click beside the object passes by. The
- * boxes stay out of the scene, which would place all of them again every frame.
+ * Draw each floor's tables and items as one mesh. What stays of an item is two
+ * unseen boxes to aim at, one round its table and one round the object, so a
+ * click beside the object passes by. The boxes stay out of the scene, which
+ * would place all of them again every frame.
+ * @param {number} hx
+ * @param {import("./lamps.js").LampLight} light
  */
-function mergeItems() {
+function mergeItems(hx, light) {
   for (const group of floorItems.values()) {
-    /** @type {Record<"white" | "black" | "covers", THREE.Mesh[]>} */
-    const { white, black, covers } = { white: [], black: [], covers: [] };
-    group.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const m = o.material;
-      (m === woodMat || m === pageMat
-        ? white
-        : m === dark
-          ? black
-          : covers
-      ).push(o);
-    });
-    const taps = group.children.map((g) => {
+    const mine = group.children.filter(
+      (g) => Math.abs(g.position.x - hx) < HALL_HALF && g.userData.locus,
+    );
+    if (!mine.length) continue;
+    /** @type {THREE.Mesh[]} */
+    const parts = [];
+    for (const g of mine)
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh) parts.push(o);
+      });
+    const taps = mine.map((g) => {
       const turn = g.rotation.y,
         at = g.position.clone();
       g.rotation.y = 0; // measured square to the table, so the boxes fit it
@@ -287,17 +281,15 @@ function mergeItems() {
       g.position.copy(at);
       return boxes;
     });
-    const drawn = [merge(white, woodMat), merge(covers, coverMat, true)];
-    if (black.length) drawn.push(merge(black, dark));
-    const items = [...group.children];
-    group.clear();
-    items.forEach((g, i) => {
+    const drawn = merge(parts, bakedMat, light);
+    group.remove(...mine);
+    mine.forEach((g, i) => {
       g.clear();
       g.add(...taps[i]);
       g.updateMatrixWorld(true);
       taps[i][1].getWorldPosition(g.userData.locus.middle);
     });
-    group.add(...drawn);
+    group.add(drawn);
   }
 }
 /**
@@ -416,58 +408,68 @@ function stairBand(/** @type {number} */ w) {
   return { x0: x1 - STAIR_WIDTH, x1, dir: w % 2 === 0 ? -1 : 1 };
 }
 
+/** each side of a floor: the wall it is in, which way is out, and how to turn its windows */
+const SIDES = /** @type {const} */ ([
+  ["south", 0, 1],
+  ["north", 0, -1],
+  ["east", 1, 0],
+  ["west", -1, 0],
+]);
 /**
- * The four walls of a floor; only the ground floor has a door.
- * @param {number} hx
- * @param {number} base
+ * The four walls of a floor with their windows; only the ground floor has a
+ * door. Sun or moon shines in through whichever openings face it, only inside
+ * this floor.
+ * @param {number} b
+ * @param {number} w
+ * @param {{ main: THREE.Material, cloth: THREE.Material }} paints
  */
-function floorWalls(hx, base) {
-  const [y0, y1, t] = [base, base + HALL_HEIGHT, WALL_THICKNESS];
-  const along = [-HALL_HALF - t / 2, HALL_HALF + t / 2];
-  const across = [hx - HALL_HALF + t / 2, hx + HALL_HALF - t / 2];
-  const sides = [win(-6, base), win(0, base), win(6, base)];
-  wall("z", hx - HALL_HALF, along[0], along[1], y0, y1, t, sides); // west
-  wall("z", hx + HALL_HALF, along[0], along[1], y0, y1, t, sides); // east
-  const north = [win(hx - 5.5, base), win(hx + 5.5, base)];
-  wall("x", -HALL_HALF, across[0], across[1], y0, y1, t, north);
-  const middle = base === 0 ? doorway(hx) : win(hx, base);
-  const south = [win(hx - 6.5, base), middle, win(hx + 6.5, base)];
-  wall("x", HALL_HALF, across[0], across[1], y0, y1, t, south);
-}
-
-/**
- * Sun or moon through whichever openings face it, only inside this floor.
- * @param {number} hx
- * @param {number} base
- */
-function floorBeams(hx, base) {
+function floorWalls(b, w, paints) {
+  const hx = hallX(b),
+    base = floorY(w),
+    t = WALL_THICKNESS;
   const sm = shareCloud(shaftMat.clone());
   sm.uniforms.k = U_RAYK;
   sm.uniforms.col = U_RAYCOL;
   sm.uniforms.lo.value.set(hx - HALL_INNER, base, -HALL_INNER);
   sm.uniforms.hi.value.set(hx + HALL_INNER, base + HALL_HEIGHT, HALL_INNER);
-  const y = base + 1.0;
-  for (const c of [-6, 0, 6]) {
-    beam(hx - HALL_INNER, y, c - 1.2, 0, 2.4, 2.7, 1, 0, sm); // west windows
-    beam(hx + HALL_INNER, y, c - 1.2, 0, 2.4, 2.7, -1, 0, sm); // east windows
+  for (const [side, nx, nz] of SIDES) {
+    const list = openings(side, b, w),
+      along = nx ? 0 : hx; // where the wall's middle is, along itself
+    const holes = list.map((o) => ({
+      a: along + o.c - o.w / 2,
+      b: along + o.c + o.w / 2,
+      y0: base + o.y,
+      y1: base + o.y + o.h,
+    }));
+    // the side walls run past the ends of the others
+    const end = HALL_HALF + (nx ? t / 2 : -t / 2),
+      at = (nx ? hx : 0) + (nx || nz) * HALL_HALF,
+      mat = w === 0 ? stoneMat : wallMat;
+    const [y0, y1] = [base, base + HALL_HEIGHT];
+    wall(nx ? "z" : "x", at, along - end, along + end, y0, y1, t, holes, mat);
+    const inner = (nx ? hx : 0) + (nx || nz) * HALL_INNER;
+    list.forEach((o, i) => {
+      const a = holes[i].a,
+        y = base + o.y;
+      if (nx) beam(inner, y, a, 0, o.w, o.h, -nx, 0, sm);
+      else beam(a, y, inner, o.w, 0, o.h, 0, -nz, sm);
+      const g = new THREE.Group();
+      g.add(...windowParts(o, paints, (w + i) % 2 === 0));
+      g.position.set(nx ? at : along + o.c, y, nx ? o.c : at);
+      g.rotation.y = Math.atan2(nx, nz);
+      g.updateMatrixWorld(true);
+      still.push(.../** @type {THREE.Mesh[]} */ (g.children));
+    });
   }
-  for (const c of [hx - 5.5, hx + 5.5])
-    beam(c - 1.2, y, -HALL_INNER, 2.4, 0, 2.7, 0, 1, sm); // north windows
-  for (const c of [hx - 6.5, hx + 6.5])
-    beam(c - 1.2, y, HALL_INNER, 2.4, 0, 2.7, 0, -1, sm); // south windows
-  if (base === 0) beam(hx - 1.6, 0, HALL_INNER, 3.2, 0, 3.8, 0, -1, sm);
-  else beam(hx - 1.2, y, HALL_INNER, 2.4, 0, 2.7, 0, -1, sm); // the middle south window
 }
 
 /**
  * The ceiling of floor w: the next floor, or on the top floor the roof, with
- * a hole for the stairs from w and a rail round the hole; the roof also has
- * railings round its edge.
+ * a hole for the stairs from w and a rail round the hole.
  * @param {number} hx
  * @param {number} w
- * @param {boolean} top
  */
-function ceiling(hx, w, top) {
+function ceiling(hx, w) {
   const t = WALL_THICKNESS;
   const [x0, x1, z0, z1] = [
     hx - HALL_HALF - t / 2,
@@ -490,26 +492,10 @@ function ceiling(hx, w, top) {
   block(h1, hz0, x1, hz1, y0, y1, floorMat);
   // rails along the hole, clear of the top step, and across its far end
   const [r0, r1] = band.dir < 0 ? [hz0 + 0.6, hz1] : [hz0, hz1 - 0.6];
-  block(h0 - SPINE, r0, h0, r1, y1, y1 + 1, blockMat);
-  if (band.dir > 0) block(h1, r0, h1 + SPINE, r1, y1, y1 + 1, blockMat);
+  block(h0 - SPINE, r0, h0, r1, y1, y1 + 1, timberMat);
+  if (band.dir > 0) block(h1, r0, h1 + SPINE, r1, y1, y1 + 1, timberMat);
   const end = band.dir < 0 ? hz1 - 0.1 : hz0;
-  block(h0, end, h1, end + 0.1, y1, y1 + 1, blockMat);
-  if (top) roofRails(x0, z0, x1, z1, y1);
-}
-
-/** railings round the edge of the roof */
-function roofRails(
-  /** @type {number} */ x0,
-  /** @type {number} */ z0,
-  /** @type {number} */ x1,
-  /** @type {number} */ z1,
-  /** @type {number} */ y,
-) {
-  const t = 0.1;
-  block(x0, z0, x1, z0 + t, y, y + 1, blockMat);
-  block(x0, z1 - t, x1, z1, y, y + 1, blockMat);
-  block(x0, z0, x0 + t, z1, y, y + 1, blockMat);
-  block(x1 - t, z0, x1, z1, y, y + 1, blockMat);
+  block(h0, end, h1, end + 0.1, y1, y1 + 1, timberMat);
 }
 
 /**
@@ -539,63 +525,70 @@ function furnish(b, w, hx) {
   room.loci.forEach((l, k) => placeLocus(l, k, { room, i, hx, base }));
 }
 
-for (let b = 0; b < HALL_COUNT; b++) {
+/** stairs up to the next floor, or from the top floor onto the roof */
+function stairs(/** @type {number} */ hx, /** @type {number} */ w) {
+  const { x0, x1, dir } = stairBand(w);
+  const tops = Array.from(
+    { length: STEPS },
+    (_, k) => ((k + 1) * FLOOR_HEIGHT) / STEPS,
+  );
+  flight(hx + x0, hx + x1, -dir * STAIR_START, tops, RUN, floorY(w), dir);
+}
+
+/** a whole building: walls, floors, what is in them, and the outside */
+function build(/** @type {number} */ b) {
   const hx = hallX(b),
-    n = storeys(b);
+    n = storeys(b),
+    module = MODULES[b],
+    hue = module?.hue ?? 0,
+    { main, pale } = paintsFor(hue);
+  /** @type {import("./decor.js").Floor[]} */
+  const floors = Array.from({ length: n }, (_, w) => ({
+    ...{ hue, b, w, hx, base: floorY(w), height: HALL_HEIGHT },
+    rings: ringsFor(module?.weeks[w]?.loci.length ?? 0),
+    half: HALL_INNER,
+    east: stairBand(1).x0 - SPINE,
+  }));
+  const roofLamp = { x: hx - 1.8, y: floorY(n) + 2.8, z: 0, power: 3 };
+  const lamps = [...floors.map(lampsOn), [roofLamp]];
+  const light = buildingLight(hx, HALL_INNER, lamps, doorLamps(hx));
   for (let w = 0; w < n; w++) {
-    floorWalls(hx, floorY(w));
-    floorBeams(hx, floorY(w));
-    ceiling(hx, w, w === n - 1);
-    {
-      // stairs up to the next floor, or from the top floor onto the roof
-      const band = stairBand(w);
-      const tops = Array.from(
-        { length: STEPS },
-        (_, k) => ((k + 1) * FLOOR_HEIGHT) / STEPS,
-      );
-      const start = -band.dir * STAIR_START;
-      flight(hx + band.x0, hx + band.x1, start, tops, RUN, floorY(w), band.dir);
-    }
+    floorWalls(b, w, { main, cloth: pale });
+    ceiling(hx, w);
+    stairs(hx, w);
     furnish(b, w, hx);
   }
-  settle(); // one building at a time, so those out of view are skipped
   const span = 2 * HALL_HALF + WALL_THICKNESS;
-  scene.add(box(span, 0.02, span, floorMat, hx, 0, 0)); // a white ground floor, 1 cm proud of the lawn (visual only)
+  still.push(box(span, 0.02, span, floorMat, hx, 0, 0)); // the ground floor, 1 cm proud of the lawn (visual only)
+  dressUp({
+    ...{ hx, floors: n, tile: main, roll: dice(b + 7) },
+    darkTile: new THREE.MeshBasicMaterial({
+      color: new THREE.Color(main.color).multiplyScalar(0.7),
+    }),
+    put: (...parts) => still.push(...parts),
+    solid: (o) => solid(o.x0, o.z0, o.x1, o.z1, o.y0, o.y1),
+    pillar: (cx, cz, r, y0, y1) => {
+      const [x0, x1, z0, z1] = [cx - r, cx + r, cz - r, cz + r];
+      solids.push({ x0, x1, z0, z1, y0, y1, on: true, cx, cz, r });
+    },
+  });
+  settle(light); // one building at a time, so those out of view are skipped
+  mergeItems(hx, light);
+  if (!module) return;
+  // the boards: the module over the door, and each week on its north wall,
+  // drawn with the floor's items, so only on the floors next to you
+  const sign = signsFor(module);
+  scene.add(sign(0, 12, hx, 5.0, HALL_HALF + WALL_THICKNESS / 2 + 0.1));
+  for (const floor of floors) {
+    const group = itemsOn(floor.base);
+    group.add(sign(floor.w + 1, 7.6, hx, floor.base + 3, -HALL_INNER));
+    decorate(group, floor, solid, light);
+  }
 }
+for (let b = 0; b < HALL_COUNT; b++) build(b);
 settleBeams();
 loci.forEach((l, i) => {
   l.i = i;
-});
-mergeItems();
-
-// -- the boards: the module over each door, and its weeks on the north walls
-MODULES.forEach((module, b) => {
-  const sign = signsFor(module),
-    hx = hallX(b);
-  scene.add(sign(0, 12, hx, 5.0, HALL_HALF + WALL_THICKNESS / 2));
-  // drawn with the floor's items, so only on the floors next to you
-  module.weeks.forEach((week, w) => {
-    const base = floorY(w),
-      group = itemsOn(base);
-    group.add(sign(w + 1, 7.6, hx, base + 3, -HALL_INNER));
-    const rings = ringsFor(week.loci.length),
-      east = stairBand(1).x0 - SPINE;
-    decorate(
-      group,
-      {
-        hue: module.hue,
-        b,
-        w,
-        hx,
-        base,
-        height: HALL_HEIGHT,
-        rings,
-        half: HALL_INNER,
-        east,
-      },
-      solid,
-    );
-  });
 });
 
 // -- the test course, south of the halls. Add or move anything here.
@@ -606,4 +599,4 @@ export const slab = (
   /** @type {number} */ d,
   /** @type {number} */ h,
   y0 = 0,
-) => block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y0, y0 + h, blockMat);
+) => block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y0, y0 + h, stoneMat);

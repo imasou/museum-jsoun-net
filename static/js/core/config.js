@@ -39,7 +39,7 @@ export const HALL_HEIGHT = 5,
 export const BUILDINGS = Math.max(1, MODULES.length),
   FLOOR_HEIGHT = HALL_HEIGHT + 0.4,
   STOREYS = Math.max(1, ...MODULES.map((m) => m.weeks.length)),
-  PALACE_TOP = STOREYS * FLOOR_HEIGHT + 2, // the highest roof, with room to spare
+  PALACE_TOP = STOREYS * FLOOR_HEIGHT + 11, // the highest roof, with room to spare
   PLATFORM_WIDTH = BUILDINGS * HALL_SPACING + 40,
   PLATFORM_NORTH = -24,
   PLATFORM_SOUTH = 70; // the platform: x within +-PW/2, z from PZ0 to PZ1
@@ -82,6 +82,8 @@ export const U_RAYK = { value: 0.5 }; // strength of the light shafts
 export const SUN_RAY = new THREE.Color(1.0, 0.96, 0.86),
   MOON_RAY = new THREE.Color(0.22, 0.42, 1.0),
   U_RAYCOL = { value: SUN_RAY.clone() };
+/** the lamps' light, brighter at night (world/lamps.js) */
+export const U_LAMP = { value: new THREE.Color(0, 0, 0) };
 /**
  * @type {any[]}
  */

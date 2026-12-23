@@ -15,8 +15,9 @@ import { shadeSunByClouds } from "./sunshade.js";
 import { SkyFillNode } from "./skyfill.js";
 
 import { syncUniforms } from "./uniforms.js";
-import { glowMats } from "../core/config.js";
-import { lampMat } from "../world/decor.js";
+import { U_LAMP, glowMats } from "../core/config.js";
+import { flameMat } from "../world/lamps.js";
+import { bakedMat } from "../world/materials.js";
 export { drawWide } from "./panini.js";
 
 // only loaded with ?webgpu, where the renderer is the WebGPURenderer
@@ -38,8 +39,15 @@ export function syncNodes() {
 // material with a node of its own is looked at every frame; this is the node it
 // would have used anyway.
 function dimGlow() {
-  for (const material of [...glowMats, lampMat])
+  for (const material of [...glowMats, flameMat])
     material.emissiveNode = THREE.materialEmissive;
+  // the twin of addLamplight() in world/clouds.js
+  const lamp = THREE.uniform(U_LAMP.value).mul(
+    THREE.attribute("lamp", "float"),
+  );
+  bakedMat.emissiveNode = THREE.materialEmissive
+    .add(lamp)
+    .mul(THREE.diffuseColor.rgb);
 }
 
 export function useNodeShaders() {
