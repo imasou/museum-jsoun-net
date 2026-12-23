@@ -85,41 +85,41 @@ npx -p typescript@5.7.2 tsc -p .         # the same check CI runs
 
 ## Adding to the palace
 
-A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a building in a row along the north edge, and each week is one floor of it, week 1 on the ground floor. Stairs go up the east wall from even floors and the west wall from odd ones, through a railed hole in the floor above. Items stand on tables round each floor, clockwise from the door, with gaps for the door and the stairs; the order of the items on a floor is the route. Only the floors next to you have their items drawn. Limits: 8 modules, 14 weeks a module, 30 items a week.
+A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a building in a row along the north edge, and each week is one floor of it, week 1 on the ground floor. The stairs stand back to back along the east wall: each flight comes up through a railed hole in the floor above, and the next starts behind you. A board over the door names the module, and one on each floor's north wall names the week, in the module's colour (the slider on the edit page). Items stand on tables round each floor, clockwise from the door, with gaps for the door and the stairs; the order of the items on a floor is the route. Only the floors next to you have their items drawn. Limits: 8 modules, 14 weeks a module, 30 items a week.
 
 A palace saved before modules (a list of rooms) still loads: each old room becomes a module with one week. It is saved in the new shape (storage key `modules`) the next time something is edited, and the old `rooms` entry is left as it was.
 
 Each item has:
 
-| field | meaning |
-| --- | --- |
-| `title` | the cue |
-| `shape` | what stands on the table: `book`, `open`, `page`, `stack`, or a cue object (`SHAPES` in `static/modules.js` lists them all) |
-| `color` | optional, such as `0xff2e88` |
-| `image` | optional: a picture to go with it, shown on the card |
-| `recall` | what it stands for; maths in LaTeX between `$…$`, or `$$…$$` on a line of its own |
+| field    | meaning                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `title`  | the cue                                                                                                                     |
+| `shape`  | what stands on the table: `book`, `open`, `page`, `stack`, or a cue object (`SHAPES` in `static/modules.js` lists them all) |
+| `color`  | optional, such as `0xff2e88`                                                                                                |
+| `image`  | optional: a picture to go with it, shown on the card                                                                        |
+| `recall` | what it stands for; maths in LaTeX between `$…$`, or `$$…$$` on a line of its own                                           |
 
 The `title` can hold LaTeX too. A new cue object is a builder in `static/js/world/things.js` plus its name in `SHAPES`; the server only keeps shapes from that list. Cards are typeset with KaTeX (`static/vendor/katex/`, loaded from the site like Three.js) with `trust: false`, so card text can't add links or HTML.
 
 ## Controls
 
-| key | action |
-| --- | --- |
-| click | look around (esc releases the cursor; esc again closes any open panel) |
-| `w a s d` or arrows | walk and turn |
-| `,` `.` | strafe |
-| page up, page down, end | look up, down, centre |
-| space | jump |
-| left click | open the item you face |
-| right click | hit a player you are looking at (Minecraft 1.7 knockback; 3.2 m reach to a rounded body, half a second before they can be hit again) |
-| `x` | close |
-| `n`, `p` | next, previous |
-| left alt | free the cursor (hold) |
-| `u` | unstuck (again to go further back) |
-| `c` (hold) | zoom (binoculars) |
-| `t` / `/` | chat & commands |
-| f3 | show or hide the controls |
-| tab (hold) | list the players |
+| key                     | action                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| click                   | look around (esc releases the cursor; esc again closes any open panel)                                                               |
+| `w a s d` or arrows     | walk and turn                                                                                                                        |
+| `,` `.`                 | strafe                                                                                                                               |
+| page up, page down, end | look up, down, centre                                                                                                                |
+| space                   | jump                                                                                                                                 |
+| left click              | open the item you face                                                                                                               |
+| right click             | hit a player you are looking at (Minecraft 1.7 knockback; 3.2 m reach to a rounded body, half a second before they can be hit again) |
+| `x`                     | close                                                                                                                                |
+| `n`, `p`                | next, previous                                                                                                                       |
+| left alt                | free the cursor (hold)                                                                                                               |
+| `u`                     | unstuck (again to go further back)                                                                                                   |
+| `c` (hold)              | zoom (binoculars)                                                                                                                    |
+| `t` / `/`               | chat & commands                                                                                                                      |
+| f3                      | show or hide the controls                                                                                                            |
+| tab (hold)              | list the players                                                                                                                     |
 
 On a phone: drag on the left to walk, drag anywhere else to look, tap an item or `open` to read it, `jump` to jump.
 
@@ -151,23 +151,23 @@ Open `http://localhost:8787/?name=ann` and `http://localhost:8787/?name=bob` in 
 
 Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
 
-| command | description |
-| --- | --- |
-| `key <password>` | save edit key for this browser |
-| `name <username>` | set your display name |
-| `who` | list online players |
-| `tp <floor or item>` | teleport to a floor (module · week) or item |
-| `home` | return to start position |
-| `time` | show current day/night cycle |
-| `time <sec>` or `time <hh:mm>` | set shared time (requires edit key) |
-| `renderer` | show WebGL/WebGPU backend |
-| `add <title> \| <shape> \| <#colour>` | add item to the floor you are on |
-| `newmodule <name>` | add a module (a new building) |
-| `newweek [name]` | add a week (a new top floor) to this module |
-| `renamemodule <name>` | rename this module |
-| `renameweek <name>` | rename this week |
-| `delweek` | remove this week (the last week removes the module) |
-| `clear` | clear command log |
+| command                               | description                                         |
+| ------------------------------------- | --------------------------------------------------- |
+| `key <password>`                      | save edit key for this browser                      |
+| `name <username>`                     | set your display name                               |
+| `who`                                 | list online players                                 |
+| `tp <floor or item>`                  | teleport to a floor (module · week) or item         |
+| `home`                                | return to start position                            |
+| `time`                                | show current day/night cycle                        |
+| `time <sec>` or `time <hh:mm>`        | set shared time (requires edit key)                 |
+| `renderer`                            | show WebGL/WebGPU backend                           |
+| `add <title> \| <shape> \| <#colour>` | add item to the floor you are on                    |
+| `newmodule <name>`                    | add a module (a new building)                       |
+| `newweek [name]`                      | add a week (a new top floor) to this module         |
+| `renamemodule <name>`                 | rename this module                                  |
+| `renameweek <name>`                   | rename this week                                    |
+| `delweek`                             | remove this week (the last week removes the module) |
+| `clear`                               | clear command log                                   |
 
 ## Multiplayer and editing
 
