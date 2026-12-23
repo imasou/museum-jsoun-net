@@ -27,7 +27,7 @@ import {
 import { scene } from "../core/renderer.js";
 import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
-import { beam, shaftMat } from "./shafts.js";
+import { beam, limitBeams, settleBeams, shaftMat } from "./shafts.js";
 import * as THREE from "three";
 import { dark, makeObj } from "./items.js";
 import { byMaterial, merge } from "./merge.js";
@@ -280,8 +280,15 @@ function mergeItems() {
     group.add(...drawn);
   }
 }
-/** show the items of the floors near height y */
-export function showFloors(/** @type {number} */ y) {
+/**
+ * show the items of the floors near height y, and indoors only their beams
+ * @param {number} y
+ * @param {boolean} indoors
+ */
+export function showFloors(y, indoors) {
+  const near = FLOOR_HEIGHT * 1.5;
+  if (indoors) limitBeams(y - near, y + near);
+  else limitBeams(-Infinity, Infinity);
   for (const [base, group] of floorItems)
     group.visible = Math.abs(base - y) < FLOOR_HEIGHT * 1.5;
 }
@@ -541,6 +548,7 @@ for (let b = 0; b < HALL_COUNT; b++) {
   const span = 2 * HALL_HALF + WALL_THICKNESS;
   scene.add(box(span, 0.02, span, floorMat, hx, 0, 0)); // a white ground floor, 1 cm proud of the lawn (visual only)
 }
+settleBeams();
 loci.forEach((l, i) => {
   l.i = i;
 });

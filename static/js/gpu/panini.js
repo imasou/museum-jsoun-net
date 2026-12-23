@@ -5,6 +5,7 @@
 import {
   Fn,
   PostProcessing,
+  UnsignedByteType,
   asin,
   atan2,
   clamp,
@@ -32,7 +33,10 @@ const zoom = uniform(1);
 const shift = uniform(post.uniforms.shift.value);
 const expo = uniform(1);
 
-const scenePass = pass(scene, camera, { samples: IS_TOUCH ? 2 : 4 });
+const scenePass = pass(scene, camera, {
+  samples: IS_TOUCH ? 2 : 4,
+  type: UnsignedByteType, // as in WebGL; the default, half floats, is twice the memory to fill
+});
 const colour =
   /** @type {import("three").ShaderNodeObject<import("three").TextureNode>} */ (
     /** @type {unknown} */ (scenePass.getTextureNode())

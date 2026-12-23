@@ -61,10 +61,12 @@ scene.add(rays);
 // an opening in a wall: corner (ox, oy, oz), running (ux, uz) along the wall, h tall, (nx, nz) pointing into the room.
 // The prism is swept away from the sun until its top edge reaches the floor, and re-swept as the sun moves.
 /**
- * @type {{ m: THREE.Mesh; unit: THREE.TypedArray; ox: number; oy: number; oz: number; ux: number; uz: number; h: number; nx: number; nz: number; }[]}
+ * @typedef {{ ox: number, oy: number, oz: number, ux: number, uz: number,
+ *   h: number, nx: number, nz: number }} Beam
  */
-const beams = [],
-  sweep = new THREE.Vector3();
+const sweep = new THREE.Vector3();
+/** the beams of each room, which share its material @type {Map<THREE.Material, Beam[]>} */
+const waiting = new Map();
 /**
  * @param {number} ox
  * @param {number} oy
@@ -76,55 +78,93 @@ const beams = [],
  * @param {number} nz
  */
 export function beam(ox, oy, oz, ux, uz, h, nx, nz, mat = shaftMat) {
-  const geo = new THREE.BoxGeometry(1, 1, 1),
-    pos = geo.attributes.position,
-    along = new Float32Array(pos.count);
-  const unit = pos.array.slice(); // the unit box, kept to sweep from
-  for (let i = 0; i < pos.count; i++) along[i] = unit[i * 3 + 2] + 0.5;
-  geo.setAttribute("along", new THREE.BufferAttribute(along, 1));
-  geo.setAttribute(
-    "fade",
-    new THREE.BufferAttribute(new Float32Array(pos.count), 1),
-  );
-  const m = new THREE.Mesh(geo, mat);
-  m.frustumCulled = false;
-  m.receiveShadow = true;
-  rays.add(m);
-  beams.push({ m, unit, ox, oy, oz, ux, uz, h, nx, nz });
+  const list = waiting.get(mat) ?? [];
+  waiting.set(mat, list);
+  list.push({ ox, oy, oz, ux, uz, h, nx, nz });
 }
+
+const unit = new THREE.BoxGeometry(1, 1, 1), // swept into each beam's shape
+  UNIT = unit.attributes.position.array,
+  CORNERS = unit.attributes.position.count;
+/** @type {{ m: THREE.Mesh, beams: Beam[] }[]} */
+const rooms = [];
+/** put the beams made so far in the scene, one mesh per room */
+export function settleBeams() {
+  for (const [mat, beams] of waiting) {
+    const count = beams.length * CORNERS,
+      along = new Float32Array(count),
+      index = beams.flatMap((_, b) =>
+        Array.from(unit.index?.array ?? [], (i) => i + b * CORNERS),
+      );
+    for (let i = 0; i < count; i++)
+      along[i] = UNIT[(i % CORNERS) * 3 + 2] + 0.5;
+    const geo = new THREE.BufferGeometry();
+    const empty = (/** @type {number} */ size) =>
+      new THREE.BufferAttribute(new Float32Array(count * size), size);
+    geo.setAttribute("position", empty(3));
+    geo.setAttribute("along", new THREE.BufferAttribute(along, 1));
+    geo.setAttribute("fade", empty(1));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.frustumCulled = false;
+    m.receiveShadow = true;
+    rays.add(m);
+    rooms.push({ m, beams });
+  }
+  waiting.clear();
+}
+
 const SHAFT_INSET = 0.12; // the prism sits this far inside its opening: faces lying exactly on the shadow's edge flicker as the sun moves
+let low = -Infinity,
+  high = Infinity;
+/** only the beams between these heights are drawn: indoors no others show */
+export function limitBeams(/** @type {number} */ y0, /** @type {number} */ y1) {
+  low = y0;
+  high = y1;
+}
+
+/** how much light comes in at a beam's opening: it eases in, so a shaft never pops or lies along its wall */
+const facing = (/** @type {Beam} */ b) =>
+  THREE.MathUtils.smoothstep(sweep.x * b.nx + sweep.z * b.nz, 0.05, 0.35);
+
+/**
+ * Shape one beam, from corner `first` on. One the light does not enter shrinks to nothing.
+ * @param {Beam} b
+ * @param {number} lit
+ * @param {THREE.BufferGeometry} geo
+ * @param {number} first
+ */
+function sweepBeam(b, lit, geo, first) {
+  const { position: pos, fade } = geo.attributes;
+  const width = Math.hypot(b.ux, b.uz),
+    len = lit ? ((b.oy + b.h) / SUNDIR.y) * 1.02 : 0;
+  const inset = (/** @type {number} */ x, /** @type {number} */ size) =>
+    lit && SHAFT_INSET / size + (x + 0.5) * (1 - (2 * SHAFT_INSET) / size);
+  for (let i = 0; i < CORNERS; i++) {
+    const u = inset(UNIT[i * 3], width),
+      v = inset(UNIT[i * 3 + 1], b.h),
+      t = (UNIT[i * 3 + 2] + 0.5) * len; // across, up, along the beam
+    fade.setX(first + i, lit);
+    pos.setXYZ(
+      first + i,
+      b.ox + b.ux * u + sweep.x * t,
+      b.oy + v * b.h + sweep.y * t,
+      b.oz + b.uz * u + sweep.z * t,
+    );
+  }
+}
+
 export function sweepBeams() {
   sweep.copy(SUNDIR).negate();
-  for (const b of beams) {
-    const facing = THREE.MathUtils.smoothstep(
-      sweep.x * b.nx + sweep.z * b.nz,
-      0.05,
-      0.35,
-    ); // eases in, so a shaft never pops or lies along its wall
-    b.m.visible = facing > 0; // only openings the light actually enters
-    if (!b.m.visible) continue;
-    const width = Math.hypot(b.ux, b.uz),
-      fade = b.m.geometry.attributes.fade;
-    fade.array.fill(facing);
-    fade.needsUpdate = true;
-    const len = ((b.oy + b.h) / SUNDIR.y) * 1.02,
-      pos = b.m.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const u =
-          SHAFT_INSET / width +
-          (b.unit[i * 3] + 0.5) * (1 - (2 * SHAFT_INSET) / width),
-        v =
-          SHAFT_INSET / b.h +
-          (b.unit[i * 3 + 1] + 0.5) * (1 - (2 * SHAFT_INSET) / b.h),
-        t = b.unit[i * 3 + 2] + 0.5; // across, up, along the beam
-      pos.setXYZ(
-        i,
-        b.ox + b.ux * u + sweep.x * t * len,
-        b.oy + v * b.h + sweep.y * t * len,
-        b.oz + b.uz * u + sweep.z * t * len,
-      );
-    }
-    pos.needsUpdate = true;
-    b.m.geometry.computeVertexNormals();
+  for (const { m, beams } of rooms) {
+    const y = beams[0].oy,
+      lit = beams.map(facing);
+    m.visible = y >= low && y <= high && lit.some((x) => x > 0);
+    if (!m.visible) continue;
+    beams.forEach((b, i) => sweepBeam(b, lit[i], m.geometry, i * CORNERS));
+    m.geometry.attributes.position.needsUpdate = true;
+    m.geometry.attributes.fade.needsUpdate = true;
+    m.geometry.computeVertexNormals();
   }
 }
