@@ -177,7 +177,7 @@ function drawModule(module) {
   const hue = document.createElement("input");
   Object.assign(hue, { type: "range", min: 0, max: 0.99, step: 0.01 });
   hue.value = String(module.hue);
-  hue.title = "module colour (not shown in the palace yet)";
+  hue.title = "module colour, for the signs on its building";
   const tint = () =>
     (hue.style.accentColor = `hsl(${module.hue * 360} 70% 55%)`);
   tint();

@@ -32,6 +32,7 @@ import * as THREE from "three";
 import { dark, makeObj } from "./items.js";
 import { byMaterial, merge } from "./merge.js";
 import { shareCloud, std } from "./clouds.js";
+import { signsFor } from "./signs.js";
 
 // ---- the playground ------------------------------------------------------------------
 // One flat platform in the sea. Each module is a building in a row along the north edge, one floor (a plain hall
@@ -189,18 +190,18 @@ function makeTable() {
 // Items stand in islands: small rings of up to five tables, each ring facing
 // its own middle, where you stand to read them. The islands go round the floor
 // clockwise from the south door, clear of the door's path and of the stairs
-// along the east and west walls.
+// along the east wall.
 const ISLAND_SIZE = 5,
   ISLAND_RADIUS = 1.65, // middle of the island to a table's centre
   READ_AT = 1.2; // where you stand: this far from the table, towards the middle
 /** island middles in route order, relative to the floor's centre */
 const ISLANDS = [
-  [-4.7, 5.3],
-  [-5.1, 0],
-  [-4.7, -5.4],
-  [4.7, -5.4],
-  [5.1, 0],
-  [4.7, 5.3],
+  [-5.2, 5.3],
+  [-5.8, 0],
+  [-5.2, -5.4],
+  [3.4, -5.4],
+  [3.4, 0],
+  [3.4, 5.3],
 ];
 /**
  * Item k of n: its table's spot and the middle of its island, relative to the
@@ -361,7 +362,7 @@ function placeLocus(l, k, { room, i, hx, base }) {
 
 // a straight flight of stairs as ONE mesh (a stepped profile pulled along x), so no seams leak light; the
 // per-step boxes are only for collision. tops[k] is step k's height above y0; step k runs from
-// zStart - k*run to zStart - (k+1)*run
+// zStart + dir*k*run to zStart + dir*(k+1)*run: dir is -1 to climb north, 1 to climb south
 /**
  * @param {number} x0
  * @param {number} x1
@@ -369,9 +370,9 @@ function placeLocus(l, k, { room, i, hx, base }) {
  * @param {number[]} tops
  * @param {number} run
  */
-export function flight(x0, x1, zStart, tops, run, y0 = 0) {
-  const u0 = -zStart,
-    shape = new THREE.Shape(); // profile in (u = -z, height); it sinks 5 cm below the floor so nothing is coplanar with it
+export function flight(x0, x1, zStart, tops, run, y0 = 0, dir = -1) {
+  const u0 = dir * zStart,
+    shape = new THREE.Shape(); // profile in (u = dir * z, height); it sinks 5 cm below the floor so nothing is coplanar with it
   shape.moveTo(u0, -0.05);
   tops.forEach((t, k) => {
     shape.lineTo(u0 + k * run, t);
@@ -382,27 +383,29 @@ export function flight(x0, x1, zStart, tops, run, y0 = 0) {
     new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false }),
     blockMat,
   );
-  m.rotation.y = Math.PI / 2;
-  m.position.set(x0, y0, 0);
+  m.rotation.y = (-dir * Math.PI) / 2;
+  m.position.set(dir < 0 ? x0 : x1, y0, 0);
   still.push(m);
-  tops.forEach((t, k) =>
-    solid(x0, zStart - (k + 1) * run, x1, zStart - k * run, y0, y0 + t),
-  );
+  tops.forEach((t, k) => {
+    const [a, b] = [zStart + dir * k * run, zStart + dir * (k + 1) * run];
+    solid(x0, Math.min(a, b), x1, Math.max(a, b), y0, y0 + t);
+  });
 }
 
 // ---- the buildings: one per module, one floor per week ----------------------------------
-// Stairs climb north along a side wall, east from even floors and west from odd ones, so each flight comes up
-// through a hole in the floor above while the next flight starts on the other side. 18 steps of 0.3 m.
+// The stairs stand back to back along the east wall: from even floors they climb north against the wall, from odd
+// ones south beside that. Each flight comes up through a hole in the floor above, and the next one starts right
+// there, behind you. 18 steps of 0.3 m.
 const STEPS = 18,
   RUN = 0.4,
-  STAIR_START = (STEPS * RUN) / 2, // z where a flight starts; it ends at -STAIR_START
-  STAIR_WIDTH = 2;
-/** the stairs' x range from floor w up, relative to the building's centre */
+  STAIR_START = (STEPS * RUN) / 2, // how far from the middle a flight starts and ends
+  STAIR_WIDTH = 1.5,
+  SPINE = 0.1; // the rail between the two flights
+/** the stairs from floor w up: x range relative to the building's centre, and which way they climb */
 function stairBand(/** @type {number} */ w) {
-  const outer = HALL_INNER - 0.05;
-  return w % 2 === 0
-    ? { x0: outer - STAIR_WIDTH, x1: outer, open: outer - STAIR_WIDTH }
-    : { x0: -outer, x1: -outer + STAIR_WIDTH, open: -outer + STAIR_WIDTH };
+  const wall = HALL_INNER - 0.05,
+    x1 = w % 2 === 0 ? wall : wall - STAIR_WIDTH - SPINE;
+  return { x0: x1 - STAIR_WIDTH, x1, dir: w % 2 === 0 ? -1 : 1 };
 }
 
 /**
@@ -468,31 +471,21 @@ function ceiling(hx, w, top) {
     y1 = floorY(w + 1);
   const band = stairBand(w);
   const [h0, h1] = [hx + band.x0, hx + band.x1];
-  const [hz0, hz1] = [-STAIR_START - 0.05, STAIR_START + 0.3];
+  // a little longer at the foot of the stairs, for headroom
+  const [hz0, hz1] =
+    band.dir < 0
+      ? [-STAIR_START - 0.05, STAIR_START + 0.3]
+      : [-STAIR_START - 0.3, STAIR_START + 0.05];
   block(x0, z0, x1, hz0, y0, y1, floorMat); // north of the hole
   block(x0, hz1, x1, z1, y0, y1, floorMat); // south of it
-  block(x0, hz0, Math.min(h0, h1), hz1, y0, y1, floorMat); // beside it
-  block(Math.max(h0, h1), hz0, x1, hz1, y0, y1, floorMat);
-  const rail = hx + band.open,
-    side = Math.sign(band.open);
-  block(
-    rail - side * 0.05,
-    hz0 + 0.6,
-    rail + side * 0.05,
-    hz1,
-    y1,
-    y1 + 1,
-    blockMat,
-  ); // along the open side, clear of the top step
-  block(
-    Math.min(h0, h1),
-    hz1 - 0.1,
-    Math.max(h0, h1),
-    hz1,
-    y1,
-    y1 + 1,
-    blockMat,
-  ); // across the far end
+  block(x0, hz0, h0, hz1, y0, y1, floorMat); // beside it
+  block(h1, hz0, x1, hz1, y0, y1, floorMat);
+  // rails along the hole, clear of the top step, and across its far end
+  const [r0, r1] = band.dir < 0 ? [hz0 + 0.6, hz1] : [hz0, hz1 - 0.6];
+  block(h0 - SPINE, r0, h0, r1, y1, y1 + 1, blockMat);
+  if (band.dir > 0) block(h1, r0, h1 + SPINE, r1, y1, y1 + 1, blockMat);
+  const end = band.dir < 0 ? hz1 - 0.1 : hz0;
+  block(h0, end, h1, end + 0.1, y1, y1 + 1, blockMat);
   if (top) roofRails(x0, z0, x1, z1, y1);
 }
 
@@ -552,7 +545,8 @@ for (let b = 0; b < HALL_COUNT; b++) {
         { length: STEPS },
         (_, k) => ((k + 1) * FLOOR_HEIGHT) / STEPS,
       );
-      flight(hx + band.x0, hx + band.x1, STAIR_START, tops, RUN, floorY(w));
+      const start = -band.dir * STAIR_START;
+      flight(hx + band.x0, hx + band.x1, start, tops, RUN, floorY(w), band.dir);
     }
     furnish(b, w, hx);
   }
@@ -565,6 +559,17 @@ loci.forEach((l, i) => {
   l.i = i;
 });
 mergeItems();
+
+// -- the boards: the module over each door, and its weeks on the north walls
+MODULES.forEach((module, b) => {
+  const sign = signsFor(module),
+    hx = hallX(b);
+  scene.add(sign(0, 12, hx, 5.0, HALL_HALF + WALL_THICKNESS / 2));
+  // drawn with the floor's items, so only on the floors next to you
+  module.weeks.forEach((_, w) =>
+    itemsOn(floorY(w)).add(sign(w + 1, 7.6, hx, floorY(w) + 3, -HALL_INNER)),
+  );
+});
 
 // -- the test course, south of the halls. Add or move anything here.
 export const slab = (
