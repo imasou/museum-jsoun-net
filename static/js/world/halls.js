@@ -149,17 +149,17 @@ function wall(axis, f, a0, a1, y0, y1, t, ops = []) {
   put(cur, a1, y0, y1);
 }
 
-scene.add(
-  box(
-    PLATFORM_WIDTH,
-    16,
-    PLATFORM_SOUTH - PLATFORM_NORTH,
-    [cliffMat, cliffMat, groundMat, cliffMat, cliffMat, cliffMat],
-    0,
-    -8,
-    (PLATFORM_NORTH + PLATFORM_SOUTH) / 2,
-  ),
+const platform = box(
+  PLATFORM_WIDTH,
+  16,
+  PLATFORM_SOUTH - PLATFORM_NORTH,
+  [cliffMat, cliffMat, groundMat, cliffMat, cliffMat, cliffMat],
+  0,
+  -8,
+  (PLATFORM_NORTH + PLATFORM_SOUTH) / 2,
 ); // the platform: green on top (y = 0), pale stone down the sides
+platform.renderOrder = 2; // after the lawn, which hides most of it
+scene.add(platform);
 
 // -- the halls
 const win = (/** @type {number} */ c, base = 0) => ({

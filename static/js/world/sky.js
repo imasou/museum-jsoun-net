@@ -139,4 +139,5 @@ export const land = new THREE.Mesh(
 );
 land.rotation.x = -Math.PI / 2;
 land.frustumCulled = false;
+land.renderOrder = 9; // after the lawn, which hides most of it
 scene.add(sky, land);

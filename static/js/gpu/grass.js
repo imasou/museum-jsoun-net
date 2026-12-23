@@ -48,8 +48,9 @@ const MASK = U_GRASS.grassMask.value;
 const WIDTH = PLATFORM_WIDTH;
 const DEPTH = PLATFORM_SOUTH - PLATFORM_NORTH;
 
-// 1 where grass may grow, 0 under objects, with a crisp edge
-export function grassOk(/** @type {TSLNode} */ xz) {
+// x: 1 where grass may grow, 0 under objects, with a crisp edge; yz: which way
+// blades fan out near an object
+function lawnAt(/** @type {TSLNode} */ xz) {
   const at = vec2(
     xz.x.add(WIDTH / 2).div(WIDTH),
     xz.y.sub(PLATFORM_NORTH).div(DEPTH),
@@ -59,8 +60,10 @@ export function grassOk(/** @type {TSLNode} */ xz) {
     .and(at.x.lessThan(1))
     .and(at.y.greaterThan(0))
     .and(at.y.lessThan(1));
-  const mask = smoothstep(0.35, 0.65, texture(MASK, at, 0).r);
-  return select(inside, mask, float(0));
+  const lawn = texture(MASK, at, 0).toVar();
+  const free = smoothstep(0.35, 0.65, lawn.r);
+  const fan = lawn.gb.mul(255).sub(128).div(127);
+  return select(inside, vec3(free, fan), vec3(0));
 }
 
 const ground = new Color(GROUND);
@@ -98,20 +101,6 @@ function ringShare(/** @type {TSLNode} */ dist) {
   return fadeOut.mul(fadeIn);
 }
 
-// the inner ring only: near an object, blades fan away from it
-const fanned = nodeFn(([root]) => {
-  const away = vec2(0, 0).toVar();
-  If(trailed.greaterThan(0.5), () => {
-    const e = 0.3;
-    away.assign(
-      vec2(
-        grassOk(root.add(vec2(e, 0))).sub(grassOk(root.sub(vec2(e, 0)))),
-        grassOk(root.add(vec2(0, e))).sub(grassOk(root.sub(vec2(0, e)))),
-      ),
-    );
-  });
-  return away;
-});
 // the inner ring only: trampled? (xy: pushed away from your path, z: how flat)
 const trampled = nodeFn(([root]) => {
   const trample = vec4(0, 0, 0, 0).toVar();
@@ -155,12 +144,14 @@ function shape() {
   const own = fract(
     seed.x.mul(17.3).add(seed.y.mul(131.7)).add(seed.w.mul(7.1)),
   );
+  const lawn = lawnAt(root).toVar();
   const live = clamp(ringShare(dist).mul(1.2).sub(own).mul(5), 0, 1).mul(
-    grassOk(root),
+    lawn.x,
   );
   const widen = dist.mul(0.1).add(1);
   const tall = dist.div(70).add(1); // wider and taller with distance
-  const away = fanned(root);
+  // the inner ring only: near an object, blades fan away from it
+  const away = select(trailed.greaterThan(0.5), lawn.yz, vec2(0));
   const trample = trampled(root);
   const t = local.y;
   const base = seed.z.mul(0.45).add(0.3).mul(tall).mul(live);

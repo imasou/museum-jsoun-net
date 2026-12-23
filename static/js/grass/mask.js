@@ -74,18 +74,50 @@ clearRect(
   PLATFORM_WIDTH / 2 + 1,
   PLATFORM_SOUTH + 1,
 );
+// Beside the mask, which way blades fan out near an object: how much freer the
+// lawn is 0.3 m to one side than to the other. Worked out once here, it costs a
+// blade one lookup instead of five.
+const FAN = 0.3 * MPX; // in pixels
+/** the mask between pixels, with the crisp edge the shaders give it */
+function freeAt(/** @type {number} */ x, /** @type {number} */ y) {
+  const at = (/** @type {number} */ i, /** @type {number} */ j) =>
+    maskData[
+      Math.min(MD - 1, Math.max(0, j)) * MW + Math.min(MW - 1, Math.max(0, i))
+    ] / 255;
+  const [i, j] = [Math.floor(x), Math.floor(y)];
+  const [u, v] = [x - i, y - j];
+  const free =
+    (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) +
+    (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+  return THREE.MathUtils.smoothstep(free, 0.35, 0.65);
+}
+const lawnData = new Uint8Array(MW * MD * 4);
+for (let j = 0; j < MD; j++)
+  for (let i = 0; i < MW; i++) {
+    const p = j * MW + i;
+    const awayX = freeAt(i + FAN, j) - freeAt(i - FAN, j),
+      awayZ = freeAt(i, j + FAN) - freeAt(i, j - FAN);
+    // red: the mask; green and blue: the fan, with 128 for none
+    lawnData.set(
+      [maskData[p], 128 + 127 * awayX, 128 + 127 * awayZ, 255],
+      p * 4,
+    );
+  }
 const maskTex = new THREE.DataTexture(
-  maskData,
+  lawnData,
   MW,
   MD,
-  THREE.RedFormat,
+  THREE.RGBAFormat,
   THREE.UnsignedByteType,
 );
 maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter;
 maskTex.needsUpdate = true;
 export const GRASS_MASK_GLSL = `uniform sampler2D grassMask;
-  float grassOk(vec2 xz) {   // 1 where grass may grow, 0 under objects, with a crisp edge
+  vec3 lawnAt(vec2 xz) {   // x: 1 where grass may grow, 0 under objects, with a crisp edge; yz: which way blades fan out near an object
     vec2 uv = vec2((xz.x + ${(PLATFORM_WIDTH / 2).toFixed(2)}) / ${PLATFORM_WIDTH.toFixed(2)}, (xz.y - ${PLATFORM_NORTH.toFixed(2)}) / ${(PLATFORM_SOUTH - PLATFORM_NORTH).toFixed(2)});
-    return (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) ? smoothstep(0.35, 0.65, texture2D(grassMask, uv).r) : 0.0;
-  }`;
+    if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) return vec3(0.0);
+    vec3 lawn = texture2D(grassMask, uv).rgb;
+    return vec3(smoothstep(0.35, 0.65, lawn.r), (lawn.gb * 255.0 - 128.0) / 127.0);
+  }
+  float grassOk(vec2 xz) { return lawnAt(xz).x; }`;
 export const U_GRASS = { grassMask: { value: maskTex } };

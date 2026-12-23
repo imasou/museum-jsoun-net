@@ -17,17 +17,19 @@ export let renderer;
 export let gpuRenderer = null;
 /** true when WebGPU itself draws, false for WebGL 2 (either kind of shader) */
 export let onWebGPU = false;
+// The canvas only gets the finished picture; the smoothing of edges happens in
+// the target the scene is drawn to (view/panini.js).
 try {
   const canvas = /** @type {HTMLCanvasElement} */ (select("#c"));
   if (GPU) {
-    gpuRenderer = new THREE.WebGPURenderer({ canvas, antialias: true });
+    gpuRenderer = new THREE.WebGPURenderer({ canvas });
     await gpuRenderer.init();
     onWebGPU = "isWebGPUBackend" in gpuRenderer.backend;
     renderer = /** @type {THREE.WebGLRenderer} */ (
       /** @type {unknown} */ (gpuRenderer)
     );
   } else {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   }
   const name = onWebGPU ? "WebGPU" : GPU ? "WebGL2 (node shaders)" : "WebGL2";
   console.info("[renderer] initialized:", name);
