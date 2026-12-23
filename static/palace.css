@@ -705,6 +705,9 @@ body.touch header {
   background: var(--bg);
   border: 1px solid var(--rule);
 }
+#rooms a {
+  justify-self: center;
+}
 .panel[hidden] {
   display: none;
 }
