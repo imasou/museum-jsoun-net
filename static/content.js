@@ -13,13 +13,13 @@
 //         it), recall (what it stands for). Write maths in LaTeX between $…$,
 //         or $$…$$ for a line of its own.
 //
-// Three Year 2 modules: maths, fluid mechanics and strength of materials. One
+// Three Year 2 modules: mathematics 2, fluid mechanics and strength of materials. One
 // floor per week, bite-sized items covering the topic notes, each standing as
 // an object that cues it.
 /** @type {import("./modules.js").Module[]} */
 export const MODULES = [
   {
-    name: "maths year 2",
+    name: "mathematics 2",
     hue: 0.58,
     weeks: [
       {

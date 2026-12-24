@@ -5,7 +5,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 
 **Features**
 
-- One building per module and one floor per week, with stairs between the floors; the palace shipped with the site is in `static/content.js` (maths, fluid mechanics and strength of materials)
+- One building per module and one floor per week, with stairs between the floors; the palace shipped with the site is in `static/content.js` (mathematics 2, fluid mechanics and strength of materials)
 - Each item stands on its table as a cue object (a mug, a ladder, a bell curve, …) and its card shows maths typeset with KaTeX
 - First-person walking and jumping, with a card for each item and a set route through them
 - A day/night cycle: 10 minutes from noon to midnight and 10 back
