@@ -12,7 +12,6 @@ import {
   surface,
   turnBy,
 } from "../core/planets.js";
-import { scene } from "../core/renderer.js";
 import { makeMask } from "../grass/mask.js";
 import { boxSolid, roundSolid } from "./bumps.js";
 import { gateLamps } from "./castle.js";
@@ -67,7 +66,7 @@ import {
   fromPath,
   pathsOf,
 } from "./paths.js";
-import { anywhere, footing, outside, place, polar } from "./place.js";
+import { anywhere, footing, outside, place, polar, worlds } from "./place.js";
 import { water, waterfall } from "./pool.js";
 import { signsFor } from "./signs.js";
 import { cyl, mesh, turn } from "./solids.js";
@@ -328,10 +327,10 @@ function notice(p, x, z, facing, { name, hue }) {
   hold.add(board);
   hold.position.fromArray(at);
   hold.quaternion.fromArray(q);
-  scene.add(hold);
+  worlds[p.i].add(hold);
 }
 /** a launcher from one planet to another @param {Planet} p @param {number} x @param {number} z
- * @param {Planet} other @param {{ x: number, z: number, yaw: number }} land where you come down @param {string} name */
+ * @param {Planet} other @param {{ x: number, z: number }} land where you come down @param {string} name */
 function launcher(p, x, z, other, land, name) {
   const [tx, ty, tz] = surface(other, land.x, land.z),
     at = surface(p, x, z);
@@ -341,7 +340,7 @@ function launcher(p, x, z, other, land, name) {
   });
   pads.push({
     ...{ planet: p.i, at, name },
-    to: { x: tx, y: ty, z: tz, yaw: land.yaw },
+    to: { planet: other.i, x: tx, y: ty, z: tz },
   });
 }
 
@@ -432,7 +431,7 @@ function furnishHome() {
       sign = polar(a, PADS + 2.9);
     launcher(
       ...[HOME, at[0], at[1], PLANETS[b + 1]],
-      { x: 0, z: LANDING, yaw: 0 },
+      { x: 0, z: LANDING },
       module.name,
     );
     notice(HOME, sign[0], sign[1], towards(...sign, 0, 0), module);
@@ -451,7 +450,7 @@ function furnishCastle(/** @type {Planet} */ p) {
   });
   launcher(
     ...[p, HOMEWARD.x, HOMEWARD.z, HOME],
-    { x: 0, z: 30, yaw: 0 },
+    { x: 0, z: 30 },
     "the great willow",
   );
   notice(p, HOMEWARD.x + 2.6, HOMEWARD.z, -Math.PI / 2, {
@@ -568,7 +567,7 @@ export function groundsOf(/** @type {number} */ i) {
       parts.set(key, [...(parts.get(key) ?? []), o]);
     }
     return [...parts.values()].map(
-      (part) => () => void scene.add(...bake(part, light, false)),
+      (part) => () => void worlds[i].add(...bake(part, light, false)),
     );
   };
   return [
@@ -581,7 +580,7 @@ export function groundsOf(/** @type {number} */ i) {
     () => {
       const paths = merge([layPaths(p)], bakedMat, shine(mine.lamps), null);
       paths.castShadow = false;
-      scene.add(paths);
+      worlds[i].add(paths);
     },
     () => draw().forEach((job) => job()),
     // the woods can come a little later

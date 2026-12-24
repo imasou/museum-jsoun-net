@@ -2,8 +2,8 @@
 // An object held up in front of you: the one being edited, or being carried.
 import * as THREE from "three";
 import { EYE_HEIGHT, REDUCED_MOTION } from "../core/config.js";
-import { scene } from "../core/renderer.js";
 import { turnBy } from "../core/planets.js";
+import { withYou } from "../world/place.js";
 import { player, stance } from "../player/physics.js";
 import { dark, makeObj } from "../world/items.js";
 import { pageMat } from "../world/materials.js";
@@ -12,7 +12,7 @@ const SIZE = 0.6, // its longest side, in metres
   AHEAD = 1.5;
 const holder = new THREE.Group();
 holder.visible = false;
-scene.add(holder);
+withYou.add(holder);
 let aside = 0;
 
 /** @param {THREE.Object3D} object */

@@ -77,19 +77,15 @@ function reload() {
 
 // The server tells us how hard we were shoved or hit; our own physics, with
 // its friction and gravity, then carries it out, so it looks like real motion.
-/** @param {{ vx: number, vz: number, vy: number, replace: boolean }} push */
-function applyPush({ vx, vz, vy, replace }) {
-  if (replace) {
-    // a hit, as in Minecraft 1.7: halve what you had, add the knockback, and
-    // the upward speed may not pass the knockback's own
-    player.vx = player.vx / 2 + vx;
-    player.vz = player.vz / 2 + vz;
-    player.vy = Math.min(player.vy / 2 + vy, vy);
-    state.wasGrounded = false;
-    return;
-  }
+/** an impulse: it changes your speed by so much, whatever you were doing
+ * @param {{ vx: number, vz: number, vy: number }} push */
+function applyPush({ vx, vz, vy }) {
   player.vx += vx;
   player.vz += vz;
+  // the ground takes a push downwards
+  if (vy < 0 && state.wasGrounded) return;
+  player.vy += vy;
+  if (vy > 0) state.wasGrounded = false;
 }
 
 const note = (/** @type {string} */ message) =>

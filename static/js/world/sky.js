@@ -11,68 +11,125 @@ import { renderer, scene } from "../core/renderer.js";
 
 const outer =
   "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0); }";
-/** where each nebula is, how wide, its two colours, and its shape: `long` how much
- * narrower it is one way than the other, `turn` which way it lies, `twist` how far
- * it is wound up, `hole` how much of a ring it is, `arms` how clearly it has arms
- * @type {{ way: number[], wide: number, edge: number, core: number, long: number, turn: number, twist: number, hole: number, arms: number }[]} */
-const NEBULAE = [
-  // a long torn veil, a spiral, a ring, a pillar of cloud, a small knot, ...
+/** the shapes: `wide` as an angle, two colours, `long` how much narrower it is one
+ * way than the other, `flat` the same front to back, `twist` how far it is wound
+ * up, `hole` how much of a ring it is, `arms` how many arms or rays, `clear` how
+ * clearly it has them, `pinch` how thin its waist is, `tail` how far it trails off
+ * to one side
+ * @typedef {{ wide: number, edge: number, core: number, long?: number, flat?: number, twist?: number,
+ *   hole?: number, arms?: number, clear?: number, pinch?: number, tail?: number }} Shape */
+/** @type {Shape[]} */
+const SHAPES = [
+  // a long torn veil, and a spiral with two arms
+  { wide: 0.62, edge: 0x4a1fb8, core: 0xe070b8, long: 3.2, twist: 0.4 },
   {
-    ...{ way: [-0.75, 0.42, -0.62], wide: 0.7, edge: 0x4a1fb8, core: 0xe070b8 },
-    ...{ long: 3.2, turn: 0.5, twist: 0.4, hole: 0, arms: 0 },
+    ...{ wide: 0.46, edge: 0x1746b8, core: 0x86d8ff, long: 1.3, flat: 2.5 },
+    ...{ twist: 4.2, arms: 2, clear: 1 },
   },
+  // an hourglass
   {
-    ...{ way: [0.62, 0.6, -0.6], wide: 0.46, edge: 0x1746b8, core: 0x86d8ff },
-    ...{ long: 1.5, turn: -0.5, twist: 4.2, hole: 0, arms: 1 },
+    ...{ wide: 0.42, edge: 0x1a6f8c, core: 0xffb080, long: 1.1, flat: 1.1 },
+    ...{ pinch: 1, twist: 0.3 },
   },
+  // a smoke ring
+  { wide: 0.36, edge: 0x7a2f8c, core: 0xffb48a, hole: 1, flat: 2, twist: 0.6 },
+  // a comet's head with its tail
+  { wide: 0.56, edge: 0x12509c, core: 0x9af0e0, long: 2.4, tail: 1 },
+  // a flower of five petals
   {
-    ...{ way: [0.12, 0.92, 0.3], wide: 0.42, edge: 0x7a2f8c, core: 0xffb48a },
-    ...{ long: 1.25, turn: 0.9, twist: 0.6, hole: 1, arms: 0 },
+    ...{ wide: 0.34, edge: 0x8c2a54, core: 0xffc07a, flat: 1.6, twist: 0.9 },
+    ...{ arms: 5, clear: 0.9 },
   },
+  // a pillar of cloud
+  { wide: 0.44, edge: 0x24389c, core: 0xc09aff, long: 2.6, tail: 0.5 },
+  // a galaxy seen aslant, wound the other way
   {
-    ...{ way: [-0.4, 0.25, 0.88], wide: 0.62, edge: 0x12509c, core: 0x7ad0f0 },
-    ...{ long: 2.4, turn: 1.7, twist: 1.2, hole: 0, arms: 0.4 },
+    ...{ wide: 0.4, edge: 0x5a1f90, core: 0xf0a0d8, flat: 4, twist: -5.5 },
+    ...{ arms: 3, clear: 0.9 },
   },
+  // a bubble, a thin shell all round
+  { wide: 0.3, edge: 0x155f96, core: 0x90e0e0, hole: 0.85 },
+  // a burst with many rays
   {
-    ...{ way: [0.92, 0.12, 0.35], wide: 0.36, edge: 0x8c2a54, core: 0xffc07a },
-    ...{ long: 1.1, turn: 0, twist: 2.2, hole: 0.4, arms: 0.5 },
+    ...{ wide: 0.38, edge: 0x7a3a1c, core: 0xffd890, flat: 1.2, twist: 0.2 },
+    ...{ arms: 9, clear: 0.7 },
   },
+  // a small round knot, and wings that hardly touch
+  { wide: 0.22, edge: 0x2a5f3c, core: 0xd0f0a0, twist: 1.8 },
   {
-    ...{ way: [-0.95, -0.25, 0.2], wide: 0.6, edge: 0x24389c, core: 0xc09aff },
-    ...{ long: 2.8, turn: -0.9, twist: 0.3, hole: 0, arms: 0 },
-  },
-  {
-    ...{ way: [0.25, -0.6, -0.75], wide: 0.46, edge: 0x5a1f90, core: 0xe080d0 },
-    ...{ long: 1.3, turn: 0.4, twist: -3.6, hole: 0, arms: 1 },
-  },
-  {
-    ...{ way: [0.1, -0.85, 0.5], wide: 0.5, edge: 0x155f96, core: 0x90e0e0 },
-    ...{ long: 1.6, turn: 1.2, twist: 0.8, hole: 0.8, arms: 0 },
+    ...{ wide: 0.48, edge: 0x3a1f9c, core: 0xff90b0, long: 0.8, flat: 1.6 },
+    ...{ pinch: 0.8, twist: 1.5 },
   },
 ];
+/** chance, but the same for everyone, so that you can point one out to a friend */
+let luck = 11;
+const roll = () => {
+  luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0;
+  return luck / 2 ** 32;
+};
+/** a direction, all as likely */
+const anyway = () => {
+  const y = 2 * roll() - 1,
+    a = 2 * Math.PI * roll(),
+    s = Math.sqrt(1 - y * y);
+  return new THREE.Vector3(s * Math.cos(a), y, s * Math.sin(a));
+};
+/** each shape somewhere in the sky, clear of the others, and turned any way but
+ * edge on @type {(Shape & { way: THREE.Vector3, turn: THREE.Matrix4 })[]} */
+const NEBULAE = [];
+for (const shape of SHAPES) {
+  let way = anyway();
+  const apart = (/** @type {number} */ k) =>
+    NEBULAE.every((o) => o.way.angleTo(way) > (o.wide + shape.wide) * k);
+  for (let i = 0; i < 400 && !apart(1.05 - i * 0.001); i++) way = anyway();
+  const face = way.clone().addScaledVector(anyway(), 0.9).normalize(),
+    turn = new THREE.Matrix4().lookAt(face, new THREE.Vector3(), anyway());
+  NEBULAE.push({ ...shape, way, turn });
+}
 const vec = (/** @type {number[]} */ v) =>
   `vec3(${v.map((x) => x.toFixed(4)).join(", ")})`;
+/** the line of the shader that paints one of them */
+function paintOne(
+  /** @type {Shape & { way: THREE.Vector3, turn: THREE.Matrix4 }} */ o,
+  /** @type {number} */ i,
+) {
+  const { long = 1, flat = 1, twist = 0, hole = 0 } = o,
+    { arms = 0, clear = 0, pinch = 0, tail = 0 } = o,
+    turn = new THREE.Matrix3().setFromMatrix4(o.turn).elements;
+  const colours = [o.edge, o.core].map((c) =>
+    vec(new THREE.Color(c).toArray()),
+  );
+  return `nebula(col, dir, ${[
+    ...[vec(o.way.toArray()), o.wide.toFixed(3), ...colours],
+    `mat3(${turn.map((v) => v.toFixed(4)).join(", ")})`,
+    ...[vec([long, flat, twist]), vec([hole, arms, clear])],
+    ...[`vec2(${pinch.toFixed(2)}, ${tail.toFixed(2)})`, (i * 3.7).toFixed(1)],
+  ].join(", ")});`;
+}
 const paintMat = new THREE.ShaderMaterial({
   uniforms: { steps: { value: 40 } },
   vertexShader: outer,
   fragmentShader: `varying vec3 vDir; uniform float steps;
     ${CLOUD_GLSL}
     // a cloud round the point at way, marched through as the day's clouds were.
-    // shape: how narrow, which way it lies, how far it is wound up; form: ring, arms
-    void nebula(inout vec3 col, vec3 dir, vec3 way, float wide, vec3 edge, vec3 core, vec3 shape, vec2 form, float seed) {
+    // turn: its axes; shape: how narrow, how flat, how far it is wound up; form: ring,
+    // number of arms, how clear they are; more: waist, tail
+    void nebula(inout vec3 col, vec3 dir, vec3 way, float wide, vec3 edge, vec3 core, mat3 turn, vec3 shape, vec3 form, vec2 more, float seed) {
       float along = dot(dir, way), off2 = 1.0 - along * along;
       if (along < 0.0 || off2 > wide * wide) return;
-      vec3 e1 = normalize(cross(way, vec3(0.13, 0.97, 0.21))), e2 = cross(way, e1);
       float half_ = sqrt(wide * wide - off2), T = 1.0; vec3 glow = vec3(0.0);
       for (int i = 0; i < 40; i++) {
         if (float(i) >= steps) break;
         vec3 p = dir * (along - half_ + 2.0 * half_ * (float(i) + 0.5) / steps) - way;
-        vec3 q = vec3(dot(p, e1), dot(p, e2), dot(p, way)) / wide;
-        float a0 = shape.y + shape.z * length(q.xy);
+        vec3 q = p * turn / wide;
+        float a0 = shape.z * length(q.xy);
         q.xy = mat2(cos(a0), -sin(a0), sin(a0), cos(a0)) * q.xy;
-        q.y *= shape.x;
-        float r = length(q), in_ = mix(1.0 - r, 1.0 - abs(r - 0.6) / 0.36, form.x);
-        in_ -= form.y * smoothstep(0.1, 0.35, r) * (0.35 - 0.5 * cos(2.0 * atan(q.y, q.x)));
+        q.yz *= mix(1.0, 1.0 / (0.16 + 1.25 * abs(q.x)), more.x);
+        q.yz *= mix(1.0, 0.7 + 2.2 * smoothstep(0.5, -0.9, q.x), more.y);
+        q.x = mix(q.x, q.x < 0.55 ? (q.x - 0.55) * 0.62 : (q.x - 0.55) * 2.6, more.y);
+        q.yz *= shape.xy;
+        float r = length(q), in_ = mix(1.0 - r, 1.0 - abs(r - 0.6) / 0.3, form.x);
+        in_ -= form.z * smoothstep(0.1, 0.35, r) * (0.35 - 0.5 * cos(form.y * atan(q.y, q.x)));
         vec3 w = vec3(q.x * 2.4, q.y * 2.0, q.z * 2.4) + seed;
         w += 1.3 * vec3(cl_n3(w * 0.9), cl_n3(w * 0.9 + 7.0), cl_n3(w * 0.9 + 13.0));
         float n = cl_fbm(w * 1.25), d = clamp((n - 0.6 + 0.42 * in_) * 5.0, 0.0, 1.0) * smoothstep(0.0, 0.35, in_);
@@ -89,7 +146,7 @@ const paintMat = new THREE.ShaderMaterial({
       vec3 col = mix(vec3(0.0008, 0.0014, 0.006), vec3(0.002, 0.0035, 0.015), 0.5 + 0.5 * dir.y);
       float haze = cl_fbm(dir * 3.0 + 5.0);
       col += vec3(0.006, 0.007, 0.026) * haze * haze + river * pow(cl_fbm(dir * 6.0 + 2.0), 2.2) * vec3(0.05, 0.05, 0.11);
-      ${NEBULAE.map((n, i) => `nebula(col, dir, ${vec(new THREE.Vector3(...n.way).normalize().toArray())}, ${n.wide.toFixed(3)}, ${vec(new THREE.Color(n.edge).toArray())}, ${vec(new THREE.Color(n.core).toArray())}, ${vec([n.long, n.turn, n.twist])}, vec2(${n.hole.toFixed(2)}, ${n.arms.toFixed(2)}), ${(i * 3.7).toFixed(1)});`).join("\n      ")}
+      ${NEBULAE.map(paintOne).join("\n      ")}
       gl_FragColor = vec4(col, 1.0);
     }`,
   side: THREE.BackSide,

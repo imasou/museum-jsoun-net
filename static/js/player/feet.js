@@ -4,8 +4,8 @@
 // else but casts and receives no shadow, and only this window has it.
 import * as THREE from "three";
 import { BODY_HEIGHT, BODY_RADIUS } from "../core/config.js";
-import { scene } from "../core/renderer.js";
 import { turnBy } from "../core/planets.js";
+import { withYou } from "../world/place.js";
 import { state } from "../core/state.js";
 import { player, stance } from "./physics.js";
 
@@ -23,7 +23,7 @@ const feet = new THREE.Mesh(
 feet.castShadow = false;
 feet.receiveShadow = false;
 feet.frustumCulled = false;
-scene.add(feet);
+withYou.add(feet);
 
 export function moveFeet() {
   const [x, y, z] = turnBy(stance.q, [0, HEIGHT / 2, 0]);

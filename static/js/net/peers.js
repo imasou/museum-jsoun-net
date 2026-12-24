@@ -7,7 +7,15 @@ import {
   EYE_HEIGHT,
   SITTING,
 } from "../core/config.js";
-import { frameAt, turnBy } from "../core/planets.js";
+import {
+  PLANETS,
+  both,
+  frameAt,
+  fromSpace,
+  nearest,
+  toSpace,
+  turnBy,
+} from "../core/planets.js";
 import { tread } from "../grass/trail.js";
 import { drawDevice } from "../ui/devices.js";
 import { newTrack, record, shownPose } from "./smoothing.js";
@@ -121,7 +129,7 @@ function makeFigure(name, device) {
  */
 export function addPeer(
   scene,
-  { id, name, device, x, y, z, yaw, pitch, zoom, sit, grounded, ping, t },
+  { id, name, device, x, y, z, yaw, pitch, zoom, sit, on, grounded, ping, t },
 ) {
   let peer = peers.get(id);
   if (!peer) {
@@ -155,6 +163,8 @@ export function addPeer(
     peer.name = name;
     peer.device = device;
   }
+  // kept in space, so that flying from one planet's axes to another's is no jump
+  [x, y, z] = toSpace(PLANETS[on] ?? nearest(x, y, z), x, y, z);
   record(peer.track, { x, y, z, yaw, pitch: pitch ?? 0 }, t);
   peer.zoom = zoom ?? 1;
   if (sit) peer.sit = sit;
@@ -201,8 +211,10 @@ function placeFigure(peer, k) {
   peer.label.position.y = CAPSULE_CENTER_Y + 0.1 / tall;
   const pose = shownPose(peer.track);
   if (pose) {
-    peer.target = { x: pose.x, y: pose.y, z: pose.z };
-    const { q } = frameAt(pose.x, pose.y, pose.z),
+    const p = nearest(pose.x, pose.y, pose.z),
+      [a, b, c] = fromSpace(p, pose.x, pose.y, pose.z);
+    peer.target = { x: a, y: b, z: c };
+    const q = both(p.q, frameAt(a, b, c, p).q),
       [x, y, z] = turnBy(q, [
         0,
         CAPSULE_CENTER_Y * tall + peer.sit * peer.low,

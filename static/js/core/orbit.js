@@ -1,26 +1,25 @@
 // @ts-check
-// Gravity between the planets, after Newton. Every planet is a ball of the same
-// stuff, so its mass follows from its size, and all of them pull on you at once:
+// Gravity between the planets, after Newton. Each planet is as heavy
+// as it takes to pull equally hard at the ground of all of them, and all of them
+// pull on you at once. Places here are places in space (`toSpace`):
 //
-//   a = sum of -G M d / |d|^3      G M = g r^2, with g = 4/3 pi G density r
+//   a = sum of -G M d / |d|^3      G M = g r^2, g the pull at the ground
 //
 // Inside a planet only the ball below you pulls (the shell theorem), so the pull
 // falls to nothing in its middle. The planets themselves stay where they are.
 // Flights are free fall: nothing but this acts on you between take-off and
 // landing. Numbers only.
-import { HOME, PLANETS } from "./planets.js";
+import { PLANETS } from "./planets.js";
 import { MODULES } from "../../data.js";
 
 /** @typedef {import("./planets.js").Vec} Vec */
 /** @typedef {{ at: Vec, v: Vec }} Moving */
 
-export const GRAVITY = 22; // m/s^2 on the ground of the first planet
-/** 4/3 pi G density: how strong the pull at the ground is, for each metre of radius */
-const PULL = GRAVITY / HOME.r;
+export const GRAVITY = 22; // m/s^2 on the ground of a planet
 /** the planets there are, with their G M @type {{ x: number, y: number, z: number, r: number, gm: number }[]} */
 const BODIES = PLANETS.slice(0, MODULES.length + 1).map(({ x, y, z, r }) => ({
   ...{ x, y, z, r },
-  gm: PULL * r ** 3,
+  gm: GRAVITY * r * r,
 }));
 
 /** the pull at a point, in m/s^2 @returns {Vec} */

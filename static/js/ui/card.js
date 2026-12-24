@@ -9,6 +9,7 @@ import { typeset } from "./tex.js";
 import { dueNow, grade, inRoute, preview, saveScope, scope } from "./study.js";
 
 // ---- maths: $…$ inline and $$…$$ on its own line, drawn by KaTeX ----------------------
+const GLIDE = 24; // m/s^2: how hard you speed up and brake on the way to a note
 // ---- card, travel --------------------------------------------------------------------
 /**
  * @param {any} l
@@ -23,8 +24,10 @@ function go(l) {
     }, 230);
     return;
   }
+  const far = Math.hypot(l.sx - player.x, l.sz - player.z);
   state.tween = {
     t: 0,
+    time: Math.max(0.5, 2 * Math.sqrt(far / GLIDE)),
     x: player.x,
     z: player.z,
     yaw: player.yaw,

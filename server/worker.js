@@ -44,7 +44,7 @@ class RateLimiter {
 /**
  * What the server keeps for each connection: what others see, plus its own books.
  * @typedef {Visible & { sent: number, seen: number, named?: boolean, at?: number,
- *   vx?: number, vz?: number, sprintOff?: boolean, lastSwing?: number,
+ *   vx?: number, vz?: number, lastSwing?: number,
  *   hurtUntil?: number, past?: Spot[] }} Player
  * @typedef {{ at: number, x: number, y: number, z: number }} Spot
  */
@@ -54,37 +54,33 @@ const MAX_PER_IP = 3;
 const DEVICES = ["phone", "tablet", "laptop", "desktop"];
 const IDLE_MS = 120000; // silent this long: the page is frozen or gone
 // Bodies are circles of this radius. Overlapping players push each other with
-// a bounce (E) and a gentle spring; a right click is a 1.7-style knockback.
+// a bounce (E) and a gentle spring; a right click is a blow.
 const BODY = 0.4;
 const BOUNCE = 0.3;
 const SPRING = 6; // metres a second per metre of overlap
 const MAX_PUSH = 6;
 
-// Right click is a Minecraft 1.7 hit (no damage here, so only its rules):
-// - reach 3 blocks from the eye along where you look, against the target's
-//   box made 0.1 bigger all round
-// - no cooldown for the attacker, but whoever was hit cannot be hit again
-//   for 10 ticks (half a second)
-// - knockback: halve the victim's speed, add 0.4 blocks a tick away from the
-//   attacker, add 0.4 up, and never let the upward speed pass 0.4
-// 1.7 speeds are per 1/20 s tick with its own gravity (0.08) and air drag
-// (0.91). The same arc here, with this world's gravity of 22 m/s^2 and no air
-// drag, is: up 6.6 m/s (peaks 1 block high, as 0.4 does there) and 4.7 m/s
-// sideways (about 2.8 blocks before landing, as there).
+// Right click is a blow (no damage here, only the push). It follows Newton:
+// - the weapon gives you an impulse away from the attacker and up, and your
+//   speed changes by impulse / mass, on top of whatever speed you had
+// - if the two of you were closing in on each other, your bodies trade that
+//   momentum too, so a running blow carries further
+// - every push has its equal and opposite: the attacker is thrown back by as
+//   much, less what the grip of their shoes can take up while the blow lasts
+// Reach is 3.2 m from the eye along where they look, and whoever was hit cannot
+// be hit again for half a second.
 const EYE = 1.7;
 const BODY_HEIGHT = 1.85;
-const HIT_REACH = 3.2; // to the capsule's surface, a little more than 1.7's 3
+const HIT_REACH = 3.2; // to the capsule's surface
 // the hit zone is a rounded capsule (radius BODY + HIT_MARGIN), not a box:
-// 0.15 fatter than the body, so about 0.5 across at eye height as the old
-// box was, and nobody is hit by an empty corner
+// 0.15 fatter than the body, so about 0.5 across at eye height, and nobody is hit
+// by an empty corner
 const HIT_MARGIN = 0.15;
-const HURT_TIME = 500; // milliseconds: 10 ticks
-const KB_SIDE = 4.7;
-const KB_UP = 6.6;
-// The game has no sprint key, so a hit while moving faster than 3 m/s (about
-// half walking speed) counts as a sprint hit: 1.4 times the sideways knockback.
-const SPRINT_SPEED = 3;
-const SPRINT_BONUS = 1.4;
+const HURT_TIME = 500; // milliseconds
+const MASS = 70; // kg, everyone
+const BLOW_SIDE = 330; // N s: 4.7 m/s for one of us
+const BLOW_UP = 460; // N s: 6.6 m/s, a metre high in this world's gravity
+const BRACE = 1.5 * 22 * 0.08; // m/s: grip x gravity x how long a blow lasts
 // Lag compensation: you aim at others where your screen shows them, which is
 // where they were a little while ago (their trip here, your trip back, and the
 // 100 ms your page draws them behind to keep them smooth). A swing is checked
@@ -222,6 +218,7 @@ export class Palace {
       pitch: 0,
       zoom: 1,
       sit: 0,
+      on: 0,
       grounded: true,
       ping: null,
       sent: 0,
@@ -252,9 +249,23 @@ export class Palace {
   // what other players are allowed to know about someone
   /** @param {Player} player @returns {Visible} */
   visible(player) {
-    const { id, name, device, x, y, z, yaw, pitch, zoom, sit } = player;
+    const { id, name, device, x, y, z, yaw, pitch, zoom, sit, on } = player;
     const { grounded, ping } = player;
-    return { id, name, device, x, y, z, yaw, pitch, zoom, sit, grounded, ping };
+    return {
+      id,
+      name,
+      device,
+      x,
+      y,
+      z,
+      yaw,
+      pitch,
+      zoom,
+      sit,
+      on,
+      grounded,
+      ping,
+    };
   }
 
   /**
@@ -314,6 +325,7 @@ export class Palace {
     player.grounded = message.grounded !== false;
     player.pitch = number(pitch, 0);
     player.zoom = number(zoom, 1);
+    player.on = number(message.on, 0);
     player.sit = Math.max(0, Math.min(1, number(message.sit, 0)));
     // Position is the client's; the server decides who pushes whom (collide).
     const own = { x, y, z, yaw, pitch: player.pitch, zoom: player.zoom };
@@ -450,10 +462,6 @@ export class Palace {
     const moved = step(player, player, { x, y, z });
     player.vx = ((player.vx ?? 0) + (had ? moved.x / dt : 0)) / 2;
     player.vz = ((player.vz ?? 0) + (had ? moved.z / dt : 0)) / 2;
-    // a hit ends the sprint bonus until you have slowed down (let go of
-    // forward) and built up speed again
-    if (Math.hypot(player.vx, player.vz) < SPRINT_SPEED)
-      player.sprintOff = false;
   }
 
   // where this player has been lately, for checking swings at them
@@ -476,9 +484,9 @@ export class Palace {
    * @param {number} vx
    * @param {number} vz
    */
-  push(socket, vx, vz, vy = 0, replace = false) {
+  push(socket, vx, vz, vy = 0) {
     const cap = (/** @type {number} */ v) => Math.max(-12, Math.min(12, v));
-    const message = { type: "push", vx: cap(vx), vz: cap(vz), vy, replace };
+    const message = { type: "push", vx: cap(vx), vz: cap(vz), vy };
     try {
       socket.send(JSON.stringify(message));
     } catch (e) {
@@ -628,7 +636,29 @@ export class Palace {
     return best;
   }
 
-  // right click, the 1.7 way (see the notes at the top)
+  /** a blow from a to b (see the notes at the top)
+   * @param {WebSocket} socket @param {Player} a @param {WebSocket} other @param {Player} b */
+  strike(socket, a, other, b) {
+    const { x: dx, z: dz } = step(a, a, b),
+      d = Math.hypot(dx, dz) || 1,
+      [nx, nz] = [dx / d, dz / d],
+      theirs = this.speedSeenBy(a, b);
+    const closing = Math.max(
+      0,
+      ((a.vx ?? 0) - theirs.x) * nx + ((a.vz ?? 0) - theirs.z) * nz,
+    );
+    const side = BLOW_SIDE / MASS + (closing * (1 + BOUNCE)) / 2,
+      up = BLOW_UP / MASS;
+    const [x, , z] = turnBack(
+      upright(b),
+      turnBy(upright(a), [nx * side, 0, nz * side]),
+    );
+    this.push(other, x, z, up);
+    const back = a.grounded ? Math.max(0, side - BRACE) : side;
+    this.push(socket, -nx * back, -nz * back, a.grounded ? 0 : -up);
+  }
+
+  // right click
   /**
    * @param {WebSocket} socket
    * @param {Player} a
@@ -641,13 +671,7 @@ export class Palace {
     const best = this.target(socket, a, message);
     if (!best || now < (best.b.hurtUntil ?? 0)) return; // missed, or still protected
     best.b.hurtUntil = now + HURT_TIME;
-    const { x: dx, z: dz } = step(best.b, a, best.b);
-    const f = Math.hypot(dx, dz) || 1;
-    const fast =
-      !a.sprintOff && Math.hypot(a.vx ?? 0, a.vz ?? 0) > SPRINT_SPEED;
-    a.sprintOff = true; // sprint is cancelled by hitting, as in 1.7
-    const side = KB_SIDE * (fast ? SPRINT_BONUS : 1);
-    this.push(best.other, (dx / f) * side, (dz / f) * side, KB_UP, true);
+    this.strike(socket, a, best.other, best.b);
     this.send({ type: "hurt", id: best.b.id }); // everyone sees the red flash
   }
 

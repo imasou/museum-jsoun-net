@@ -2,48 +2,109 @@
 // The planets: where they are, how their ground lies and which way is up. Plain
 // numbers only, because the server (server/worker.js) needs the same answers.
 //
-// Every planet is a ball. A castle stands on a level terrace that rises a little
-// out of it, with a bank all round, and every terrace looks the same way (+y). So a
-// castle is an ordinary building with upright walls, and "up" only starts to lean
-// where the ground curves away round it.
+// Every planet is a ball, and a castle stands on it at some spot, turned some way.
+// The planet's own axes are put so that the castle is at the top (+y) and looks
+// along +z, so a castle is an ordinary building with upright walls on level
+// ground, and "up" only starts to lean where the ground curves away round it.
+//
+// Everything on a planet (its solids, its paths, and you while you are there) is
+// kept in those axes, measured from the planet's middle in space. `toSpace` turns
+// it to where it really is, and only what is drawn or flies between planets needs that.
 
 /** @typedef {[number, number, number]} Vec */
 /** @typedef {[number, number, number, number]} Quat */
 /**
- * x, y, z: the middle. r: radius. cut: how far the level top reaches, h: how far
- * the top is above the middle. flat: up to here "up" is exactly +y. bank: how wide
- * the bank is from the edge of the top down to the ball. hills: how high they are,
- * calm: how far from the top they begin.
+ * x, y, z: the middle. r: radius. cut: how far the level ground at the top
+ * reaches, h: how far it is above the middle: just enough that its edge is on
+ * the ball. flat: up to here "up" is exactly +y. hills: how high they are, calm:
+ * how far from the top they begin. q: how the planet's axes are turned in space.
  * @typedef {{ i: number, x: number, y: number, z: number, r: number, cut: number, h: number,
- *   flat: number, bank: number, hills: number, calm: number }} Planet */
+ *   flat: number, hills: number, calm: number, q: Quat }} Planet */
 
 const MOST = 8; // modules (MAX_MODULES in modules.js)
-/** @returns {Planet} */
-function planet(
-  /** @type {number} */ i,
-  /** @type {Vec} */ [x, top, z],
-  /** @type {{ r: number, cut: number, flat: number, bank: number, hills: number, calm: number, h?: number }} */ o,
-) {
-  const h = o.h ?? Math.sqrt(o.r * o.r - o.cut * o.cut);
-  return { ...o, i, x, y: top - h, z, h };
-}
-// which way each module's planet lies from the first one: degrees from north
-const TURNS = [-30, 30, 78, -78, 126, -126, 174, -174],
-  TOPS = [6, 24, 44, 18, 30, 52, 12, 80],
-  AWAY = 232;
-/** the planet you start on, then one for each module */
-export const PLANETS = [
-  planet(0, [0, 0, 0], {
-    ...{ r: 84, cut: 16, flat: 10, bank: 2, hills: 1.7, calm: 52 },
-  }),
-  ...Array.from({ length: MOST }, (_, b) => {
-    const a = (TURNS[b] * Math.PI) / 180,
-      far = AWAY * (b === 7 ? 1.7 : 1);
-    return planet(b + 1, [far * Math.sin(a), TOPS[b], -far * Math.cos(a)], {
-      ...{ r: 80, h: 71, cut: 51, flat: 50, bank: 20, hills: 1.5, calm: 70 },
-    });
-  }),
+/** a after b @returns {Quat} */
+export const both = (
+  /** @type {Quat} */ [x, y, z, w],
+  /** @type {Quat} */ [a, b, c, d],
+) => [
+  w * a + x * d + y * c - z * b,
+  w * b - x * c + y * d + z * a,
+  w * c + x * b - y * a + z * d,
+  w * d - x * a - y * b - z * c,
 ];
+/** chance, but the same for everyone and on the server: planet i's nth number */
+const chance = (/** @type {number} */ i, /** @type {number} */ n) => {
+  let t = Math.imul(i * 97 + n * 1009 + 40503, 1597334677);
+  t = Math.imul(t ^ (t >>> 15), 1 | t);
+  t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+/** the turn that brings straight up to look along `way`, itself turned by `round`
+ * @returns {Quat} */
+function upTo(/** @type {Vec} */ [x, y, z], /** @type {number} */ round) {
+  const long = Math.hypot(z, x, 1 + y);
+  return both(
+    [z / long, 0, -x / long, (1 + y) / long],
+    [0, Math.sin(round / 2), 0, Math.cos(round / 2)],
+  );
+}
+const unit = (/** @type {Vec} */ v) => {
+  const long = Math.hypot(...v);
+  return /** @type {Vec} */ (v.map((a) => a / long));
+};
+// roughly which way each module's planet lies from the first one: degrees from
+// north, on the side its launcher is on
+const TURNS = [-32, 32, 85, -85, 132, -132, 180, 0],
+  STRAY = 16; // and how far off that it may be
+/** where a castle's planet is, and where on it the castle: always on the half
+ * you can see from the first planet; `out` is how much further off it is than it
+ * might be @returns {Planet} */
+function planet(/** @type {number} */ i, /** @type {number} */ out) {
+  const r = 100 + 16 * chance(i, 1),
+    turn = TURNS[i - 1] + STRAY * (2 * chance(i, 2) - 1),
+    a = (turn * Math.PI) / 180,
+    // the last one hangs overhead
+    high = i === MOST ? 1.2 : -0.06 + 0.62 * chance(i, 3),
+    far = 270 + 70 * chance(i, 4) + out,
+    way = /** @type {Vec} */ ([
+      Math.sin(a) * Math.cos(high),
+      Math.sin(high),
+      -Math.cos(a) * Math.cos(high),
+    ]);
+  // from the point that faces the first planet, 25 to 65 degrees any way
+  const side = 2 * Math.PI * chance(i, 5),
+    off = 0.44 + 0.7 * chance(i, 6);
+  const e1 = unit([way[2], 0, -way[0]]),
+    e2 = unit([-way[1] * way[0], 1 - way[1] ** 2, -way[1] * way[2]]);
+  const up = /** @type {Vec} */ (
+    way.map(
+      (v, k) =>
+        -v * Math.cos(off) +
+        (e1[k] * Math.cos(side) + e2[k] * Math.sin(side)) * Math.sin(off),
+    )
+  );
+  const cut = 39;
+  return {
+    ...{ i, r, cut, h: Math.sqrt(r * r - cut * cut), flat: 38.5 },
+    ...{ x: far * way[0], y: far * way[1] - 60, z: far * way[2] },
+    ...{ hills: 2, calm: 56, q: upTo(up, 2 * Math.PI * chance(i, 7)) },
+  };
+}
+const FIRST = Math.sqrt(84 * 84 - 16 * 16);
+/** the planet you start on, then one for each module @type {Planet[]} */
+export const PLANETS = [
+  {
+    ...{ i: 0, x: 0, y: -FIRST, z: 0, r: 84, cut: 16, h: FIRST, flat: 10 },
+    ...{ hills: 1.7, calm: 52, q: [0, 0, 0, 1] },
+  },
+];
+for (let i = 1; i <= MOST; i++) {
+  let [p, out] = [planet(i, 0), 0];
+  const close = (/** @type {Planet} */ o) =>
+    Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < o.r + p.r + 70;
+  while (PLANETS.some(close)) p = planet(i, (out += 20));
+  PLANETS.push(p);
+}
 export const HOME = PLANETS[0];
 /** the planet of module b */
 export const planetOf = (/** @type {number} */ b) => PLANETS[b + 1];
@@ -96,9 +157,8 @@ export function groundR(
   /** @type {number} */ y,
   /** @type {number} */ z,
 ) {
-  const edge = Math.hypot(p.h, p.cut);
   const top = y > 0.2 ? p.h / y : 1e6;
-  if (top < edge) return top;
+  if (top < p.r) return top;
   // how far down from the edge of the top, along the ground
   const down = (Math.acos(y) - Math.atan(p.cut / p.h)) * p.r,
     k = p.r / 15;
@@ -108,11 +168,7 @@ export function groundR(
       0.5 +
       0.3 * (noise(x * k * 3 + 9, y * k * 3 + 9, z * k * 3 + 9) - 0.5)
     : 0;
-  return (
-    p.r +
-    (edge - p.r) * (1 - ease(down, 0, p.bank)) +
-    2 * p.hills * rough * wild
-  );
+  return p.r + 2 * p.hills * rough * wild;
 }
 
 /**
@@ -153,7 +209,31 @@ export function surface(
   return [p.x + d[0] * r, p.y + d[1] * r, p.z + d[2] * r];
 }
 
-/** the planet whose ground is nearest */
+/** a point of planet p, where it is in space @returns {Vec} */
+export function toSpace(
+  /** @type {Planet} */ p,
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ z,
+) {
+  const [a, b, c] = turnBy(p.q, [x - p.x, y - p.y, z - p.z]);
+  return [p.x + a, p.y + b, p.z + c];
+}
+/** a point in space, as planet p has it @returns {Vec} */
+export function fromSpace(
+  /** @type {Planet} */ p,
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ z,
+) {
+  const [a, b, c] = turnBack(p.q, [x - p.x, y - p.y, z - p.z]);
+  return [p.x + a, p.y + b, p.z + c];
+}
+
+/** over how many metres "up" goes from straight up to away from the middle */
+export const LEANS = 7;
+/** the planet whose ground is nearest: near a planet its own axes and space agree
+ * on that, since they share its middle */
 export function nearest(
   /** @type {number} */ x,
   /** @type {number} */ y,
@@ -179,7 +259,7 @@ export function frameAt(
 ) {
   const [dx, dy, dz] = [x - p.x, y - p.y, z - p.z],
     side = Math.hypot(dx, dz);
-  const t = dy > 0 ? ease(side, p.flat, p.flat + 10) : 1;
+  const t = dy > 0 ? ease(side, p.flat, p.flat + LEANS) : 1;
   if (t === 0 || side < 1e-6)
     return { p, q: [dy < 0 ? 1 : 0, 0, 0, dy < 0 ? 0 : 1], level: dy > 0 };
   const half = (Math.atan2(side, dy) * t) / 2,

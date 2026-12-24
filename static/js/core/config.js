@@ -52,8 +52,7 @@ export const START = {
   pitch: 0,
 };
 export const SPEED = 6.5,
-  ACCEL = 10,
-  FRICTION = 8,
+  GRIP = 1.5, // how much of your weight your shoes hold: the friction of rubber
   AIR_CAP = 0.9,
   FOCUS_ZOOM = 0.5,
   ZOOM_STEP = 1.0; // the z key zooms the view in and out (binoculars)

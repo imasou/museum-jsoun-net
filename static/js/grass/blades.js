@@ -5,11 +5,12 @@
 // blend by thinning out blade by blade, so there is no edge to either.
 import * as THREE from "three";
 import { U_LAMP } from "../core/config.js";
-import { HOME, cubeDir, groundR } from "../core/planets.js";
+import { HOME, cubeDir, fromSpace, groundR } from "../core/planets.js";
 import { camera, scene } from "../core/renderer.js";
 import { U_CLOUD, std } from "../world/clouds.js";
 import { landMap } from "../world/land.js";
 import { GLOW, GROUND } from "../world/materials.js";
+import { settle } from "../world/place.js";
 import { lawnMask } from "./mask.js";
 import {
   FRAGMENT_DECLARATIONS,
@@ -27,6 +28,7 @@ export const U_LAND = {
   landMap: { value: /** @type {THREE.Texture | null} */ (null) },
   lawnMask: { value: /** @type {THREE.Texture | null} */ (null) },
   ball: { value: new THREE.Vector3() },
+  eye: { value: new THREE.Vector3() },
   shape: { value: new THREE.Vector4() },
 };
 /** inn, out: where a ring fades in and out, in metres from you; n: blades in a
@@ -167,10 +169,12 @@ const seenFrom = new THREE.Vector3(1e9, 0, 0),
   ahead = new THREE.Vector3(),
   to = new THREE.Vector3();
 let on = -1;
+const eye = U_LAND.eye.value,
+  back = new THREE.Quaternion();
 /** the patches near enough to see, found again every few steps
  * @param {import("../core/planets.js").Planet} p */
 function lookAround(p) {
-  seenFrom.copy(camera.position);
+  seenFrom.copy(eye);
   around = [];
   for (const { face, a, b, d } of middles) {
     to.set(d[0] * p.r + p.x, d[1] * p.r + p.y, d[2] * p.r + p.z);
@@ -182,11 +186,14 @@ function lookAround(p) {
 }
 /** choose what to draw this frame @param {import("../core/planets.js").Planet} p the planet you are on */
 export function growGrass(p) {
+  const c = camera.position;
+  eye.fromArray(fromSpace(p, c.x, c.y, c.z));
+  settle(grass, p);
   const map = landMap(p),
     mask = lawnMask(p.i);
   grass.visible = Boolean(map && mask) && grassOn;
   if (!grass.visible) return;
-  if (on !== p.i || camera.position.distanceTo(seenFrom) > 3) {
+  if (on !== p.i || eye.distanceTo(seenFrom) > 3) {
     on = p.i;
     U_LAND.landMap.value = /** @type {THREE.Texture} */ (map);
     U_LAND.lawnMask.value = /** @type {THREE.Texture} */ (mask);
@@ -195,13 +202,14 @@ export function growGrass(p) {
     lookAround(p);
   }
   camera.getWorldDirection(ahead);
+  ahead.applyQuaternion(back.fromArray(p.q).conjugate());
   const half = (Math.max(camera.fov, sideways()) * Math.PI) / 360 + 0.12,
     least = Math.cos(Math.min(Math.PI, half * 1.15));
   for (const { geo, inn, out } of grassRings) {
     const list = geo.attributes.chunk;
     let n = 0;
     for (const { face, a, b, at } of around) {
-      const far = to.subVectors(at, camera.position).length();
+      const far = to.subVectors(at, eye).length();
       if (far > out[1] + 4 || far < inn[0] - 4 || n === MOST) continue;
       if (far > 7 && to.dot(ahead) < far * least - 4) continue;
       list.setXYZ(n++, face, a, b);

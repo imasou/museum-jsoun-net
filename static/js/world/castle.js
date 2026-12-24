@@ -3,8 +3,8 @@
 // slate spires, parapets, a gate, and a banner over it.
 import * as THREE from "three";
 import { FLOOR_HEIGHT, HALL_HALF, WALL_THICKNESS } from "../core/config.js";
-import { scene } from "../core/renderer.js";
 import { U_CLOUD, WIND } from "./clouds.js";
+import { worlds } from "./place.js";
 import {
   arch,
   column,
@@ -523,6 +523,7 @@ const FLAG = { long: 5.2, high: 1.9 },
 /** the banner of a castle in its module's colour, to know it by from afar. It
  * streams from a mast on the hall, in waves that run out to its two tails. */
 export function banner(
+  /** @type {number} */ planet,
   /** @type {number} */ hue,
   /** @type {number} */ x,
   /** @type {number} */ y,
@@ -559,5 +560,5 @@ export function banner(
   const flag = new THREE.Mesh(geo, mat);
   flag.position.set(x, y + MAST - 1.2, z);
   flag.rotation.y = Math.atan2(-WIND.z, WIND.x);
-  scene.add(flag);
+  worlds[planet].add(flag);
 }

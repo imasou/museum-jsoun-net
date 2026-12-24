@@ -23,7 +23,6 @@ import {
 } from "./materials.js";
 import { later } from "../core/later.js";
 import { planetOf } from "../core/planets.js";
-import { scene } from "../core/renderer.js";
 import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
 import * as THREE from "three";
@@ -37,6 +36,7 @@ import { openings, windowParts } from "./windows.js";
 import { signsFor } from "./signs.js";
 import { decorate, decorateHub, dice, lampsOn, paintsFor } from "./decor.js";
 import { lifts } from "./lifts.js";
+import { worlds } from "./place.js";
 import { roofTile } from "./roof.js";
 
 /** @typedef {import("./bumps.js").Solid} Solid */
@@ -438,7 +438,7 @@ function openWall({ nx, nz, at, from, to, base, list, paints, mat }) {
   }
 }
 
-/** put the part made so far at (x, y, z), turned a number of quarter turns
+/** make the part made so far ready to stand on its planet at (x, y, z), turned a number of quarter turns
  * @param {{ b: number, x: number, y: number, z: number, quarter: number }} spot
  * @param {import("./lamps.js").LampLight} light
  * @returns {{ group: THREE.Group, turn: (x: number, z: number) => [number, number] }} */
@@ -460,7 +460,6 @@ function finish(spot, light) {
   ownItems.clear();
   group.position.set(x, y, z);
   group.rotation.y = (quarter * Math.PI) / 2;
-  scene.add(group);
   group.updateMatrixWorld(true);
   keep(mine, spot, turn);
   mine = [];
@@ -559,6 +558,7 @@ function wing(b, k, look) {
   const out = HALL_HALF + WALL_THICKNESS / 2;
   keep([boxSolid(-out, -out, out, out, -1, 1)], spot, turn, covered[b + 1]);
   lifts({ b, k, n, turn, y: spot.y, group });
+  worlds[b + 1].add(group);
 }
 /** what stands in a room is made after the first frame */
 function furnishLater(
@@ -770,7 +770,7 @@ function hub(b, look) {
   still.push(...decorateHub(n, look.hue, solid));
   if (look.sign)
     made.push(look.sign(0, 9, 0, 5.15, HALL_HALF + WALL_THICKNESS / 2 + 0.1));
-  finish(spot, light);
+  worlds[b + 1].add(finish(spot, light).group);
   covered[b + 1].push(
     // a little wider, to take in the doorsteps to the wings
     boxSolid(
@@ -778,7 +778,7 @@ function hub(b, look) {
       ...[top.z + span + 1.7, -1, 1],
     ),
   );
-  banner(look.hue, spot.x, spot.y + over, spot.z + 4);
+  banner(b + 1, look.hue, spot.x, spot.y + over, spot.z + 4);
 }
 
 /** a whole castle */

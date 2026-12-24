@@ -8,9 +8,9 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - One planet with a castle per module and one floor per week; launchers send you between the planets from the willow you start under; the palace shipped with the site is in `static/content.js` (mathematics 2, fluid mechanics and strength of materials)
 - Each item stands on its table as a cue object (a mug, a ladder, a bell curve, …) and its card shows maths typeset with KaTeX
 - First-person walking and jumping, with a card for each item and a set route through them
-- Newtonian gravity towards the planets: walk all the way round one, and fly between them in free fall
+- Newtonian gravity towards the planets: walk all the way round one, and fly between them in free fall; walking, bumping and hits are forces and impulses on the same body
 - Press `v` and click to go to a spot, through floors and ceilings too; click a seat to sit on it
-- A starry sky with nebulae
+- A starry sky with nebulae; castles and nebulae stand at random places and angles, the same for everyone (seeded in `core/planets.js` and `world/sky.js`)
 - Touch controls on phones, played in landscape
 - Graphics that step down by themselves when frames are slow
 - Settings for sensitivity, field of view, shadows, nebulae and grass
@@ -108,26 +108,26 @@ The `title` can hold LaTeX too. A new cue object is a builder in `static/js/worl
 
 ## Controls
 
-| key                     | action                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| click                   | look around (esc releases the cursor; esc again closes any open panel)                                                               |
-| `w a s d` or arrows     | walk and turn                                                                                                                        |
-| `,` `.`                 | strafe                                                                                                                               |
-| page up, page down, end | look up, down, centre                                                                                                                |
-| space                   | jump                                                                                                                                 |
-| left click              | open the item you face, or sit down                                                                                                  |
-| `v`, then click         | go to the spot you face; the mouse wheel moves it up or down a floor                                                                 |
-| right click             | hit a player you are looking at (Minecraft 1.7 knockback; 3.2 m reach to a rounded body, half a second before they can be hit again) |
-| `x`                     | close                                                                                                                                |
-| wheel                   | move the spot up or down a floor                                                                                                     |
-| `m`                     | travel to any module and week                                                                                                        |
-| `n`, `p`                | next, previous                                                                                                                       |
-| left alt                | free the cursor (hold)                                                                                                               |
-| `u`                     | unstuck (again to go further back)                                                                                                   |
-| `c` (hold)              | zoom (binoculars)                                                                                                                    |
-| `t` / `/`               | chat & commands                                                                                                                      |
-| f3                      | show or hide the controls                                                                                                            |
-| tab (hold)              | list the players                                                                                                                     |
+| key                     | action                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| click                   | look around (esc releases the cursor; esc again closes any open panel)                                                                            |
+| `w a s d` or arrows     | walk and turn                                                                                                                                     |
+| `,` `.`                 | strafe                                                                                                                                            |
+| page up, page down, end | look up, down, centre                                                                                                                             |
+| space                   | jump                                                                                                                                              |
+| left click              | open the item you face, or sit down                                                                                                               |
+| `v`, then click         | go to the spot you face; the mouse wheel moves it up or down a floor                                                                              |
+| right click             | hit a player you are looking at (an impulse that also pushes you back; 3.2 m reach to a rounded body, half a second before they can be hit again) |
+| `x`                     | close                                                                                                                                             |
+| wheel                   | move the spot up or down a floor                                                                                                                  |
+| `m`                     | travel to any module and week                                                                                                                     |
+| `n`, `p`                | next, previous                                                                                                                                    |
+| left alt                | free the cursor (hold)                                                                                                                            |
+| `u`                     | unstuck (again to go further back)                                                                                                                |
+| `c` (hold)              | zoom (binoculars)                                                                                                                                 |
+| `t` / `/`               | chat & commands                                                                                                                                   |
+| f3                      | show or hide the controls                                                                                                                         |
+| tab (hold)              | list the players                                                                                                                                  |
 
 On a phone: drag on the left to walk, drag anywhere else to look, tap an item or `open` to read it, `jump` to jump.
 

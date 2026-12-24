@@ -7,7 +7,8 @@ import {
   NARROW_SCREEN,
 } from "../core/config.js";
 import * as THREE from "three";
-import { turnBy } from "../core/planets.js";
+import { toSpace, turnBy } from "../core/planets.js";
+import { settle, withYou } from "../world/place.js";
 import { camera } from "../core/renderer.js";
 import { state } from "../core/state.js";
 import { body, inspect, player, stance, wrap } from "../player/physics.js";
@@ -84,6 +85,11 @@ export function placeCamera(reading, dt) {
     0,
   );
   camera.quaternion.setFromEuler(turned).premultiply(up);
+  // so far as your planet has it: now to where that is in space
+  const { p } = stance,
+    c = camera.position;
+  c.fromArray(toSpace(p, c.x, c.y, c.z));
+  camera.quaternion.premultiply(settle(withYou, p).quaternion);
   const waist = turnBy(stance.q, [0, 0.9, 0]);
   body.position.set(
     player.x + waist[0],

@@ -23,21 +23,21 @@ export function lifts({ b, n, y, group, turn }) {
     const [x0, z0] = turn(s * UP.from, -FOOT),
       [u1, v1] = turn(s * UP.to, -TOP),
       [x1, z1] = turn(s * DOWN, -TOP),
-      [u0, v0] = turn(s * DOWN, -FOOT),
-      [outX, outZ] = turn(0, -1),
-      [midX, midZ] = turn(0, 0);
-    // you land looking the way you went
-    const out = Math.atan2(midX - outX, midZ - outZ),
-      into = out + Math.PI;
+      [u0, v0] = turn(s * DOWN, -FOOT);
     covered[b + 1].push(roundSolid(x0, z0, 1.5, -1, 1));
     pads.push(
       {
         ...{ planet: b + 1, at: [x0, y, z0], name: "up the tower" },
-        to: { x: u1, y: y + high, z: v1, yaw: into },
+        to: { planet: b + 1, x: u1, y: y + high, z: v1 },
+        // or a little to either side
+        or: [-1, 0.8, -2, -3].map((aside) => {
+          const [x, z] = turn(s * (UP.to + aside), -TOP);
+          return { planet: b + 1, x, y: y + high, z };
+        }),
       },
       {
         ...{ planet: b + 1, at: [x1, y + high, z1], name: "down the tower" },
-        to: { x: u0, y, z: v0, yaw: out },
+        to: { planet: b + 1, x: u0, y, z: v0 },
       },
     );
     for (const [x, h, z] of [

@@ -123,7 +123,7 @@ function sendState(now, seq) {
   const sit = state.sitting?.high ?? 0;
   send({
     ...{ type: "move", x, y, z, yaw, pitch, zoom, grounded },
-    ...{ sit, seq, t: now },
+    ...{ sit, on: stance.p.i, seq, t: now },
   });
 }
 

@@ -1,7 +1,7 @@
 // @ts-check
 // GLSL added to the standard material to shape and sway the blades.
 import * as THREE from "three";
-import { CUBE_GLSL } from "../core/planets.js";
+import { CUBE_GLSL, LEANS } from "../core/planets.js";
 import { WIND_GLSL } from "../world/clouds.js";
 import { CELLS } from "../world/land.js";
 import { GROUND } from "../world/materials.js";
@@ -14,9 +14,9 @@ const GROUND_LIN = new THREE.Color(GROUND)
   .join(", "); // the lawn colour in the shader's linear space
 const N = (CELLS + 1).toFixed(1);
 
-/** the ground of the planet you are on: \`ball\` is its middle, \`shape\` its cut
+/** the ground of the planet you are on, in its own axes: \`ball\` is its middle, \`eye\` where you look from, \`shape\` its cut
  * (metres), height of the top and flat part */
-export const GROUND_GLSL = `uniform sampler2D landMap, lawnMask; uniform vec3 ball; uniform vec4 shape;
+export const GROUND_GLSL = `uniform sampler2D landMap, lawnMask; uniform vec3 ball, eye; uniform vec4 shape;
   ${CUBE_GLSL}
   // x: how far the ground is from the middle, y: how much grass, z: lamplight
   vec3 landAt(float face, vec2 at) {
@@ -33,7 +33,7 @@ export const GROUND_GLSL = `uniform sampler2D landMap, lawnMask; uniform vec3 ba
   }
   // the way up: straight on the level top, away from the middle further out
   vec3 upAt(vec3 dir, float r) {
-    float t = dir.y > 0.0 ? smoothstep(shape.z, shape.z + 10.0, length(dir.xz) * r) : 1.0;
+    float t = dir.y > 0.0 ? smoothstep(shape.z, shape.z + ${LEANS.toFixed(1)}, length(dir.xz) * r) : 1.0;
     return normalize(mix(vec3(0.0, 1.0, 0.0), dir, t));
   }`;
 
@@ -51,8 +51,8 @@ export const VERTEX_BODY = `#include <begin_vertex>
           vec2 at = (chunk.yz + seed.xy) / chunks * 2.0 - 1.0;
           vec3 dir = cubeDir(chunk.x, at), land = landAt(chunk.x, at);
           vec3 up = upAt(dir, land.x), root = ball + dir * land.x;
-          vUp = up;
-          float dist = length(root - cameraPosition);
+          vUp = mat3(modelMatrix) * up;
+          float dist = length(root - eye);
           float f = (1.0 - smoothstep(gOut.x, gOut.y, dist)) * (gIn.y > gIn.x ? smoothstep(gIn.x, gIn.y, dist) : 1.0);   // how much of this ring is here
           float r = fract(seed.x * 17.3 + seed.y * 131.7 + roll.w * 7.1);   // this blade's own threshold: rings blend by thinning out, blade by blade
           vLamp = land.z * (0.45 + 0.55 * position.y);   // lamplight, less of it down among the blades

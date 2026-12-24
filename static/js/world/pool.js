@@ -2,10 +2,9 @@
 // The water of the fountain on the first planet: the old sea's shader (branch
 // saved/day-night-sky) made small, and the sheet of water that falls into it.
 import * as THREE from "three";
-import { scene } from "../core/renderer.js";
 import { GRAVITY } from "../core/orbit.js";
 import { U_CLOUD } from "./clouds.js";
-import { footing } from "./place.js";
+import { footing, worlds } from "./place.js";
 
 // deep water waves travel by w^2 = g k: how close together the rings are gives
 // how fast they run
@@ -59,7 +58,7 @@ function lay(p, { x, z }, high = 0, /** @type {THREE.Mesh} */ m) {
   const { at, up, q } = footing(p, x, z);
   m.position.set(...at).addScaledVector(new THREE.Vector3(...up), high);
   m.quaternion.fromArray(q);
-  scene.add(m);
+  worlds[p.i].add(m);
 }
 /** open water, r across, at a height over (x, z) of a planet's plan; `foot`: how
  * far from the middle more water falls into it

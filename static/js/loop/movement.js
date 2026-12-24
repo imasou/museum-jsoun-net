@@ -1,9 +1,8 @@
 // @ts-check
 // Moves the player: travel to an item, walking, jumping and collision.
 import {
-  ACCEL,
   AIR_CAP,
-  FRICTION,
+  GRIP,
   JUMP_SPEED,
   MAX_PITCH,
   SPEED,
@@ -11,7 +10,13 @@ import {
   STEP_HEIGHT,
 } from "../core/config.js";
 import { fall, gravityAt, TICK } from "../core/orbit.js";
-import { frameAt, turnBack } from "../core/planets.js";
+import {
+  both,
+  fromSpace,
+  nearest,
+  toSpace,
+  turnBack,
+} from "../core/planets.js";
 import { state } from "../core/state.js";
 import { keys } from "../player/keyboard.js";
 import {
@@ -52,8 +57,10 @@ function look(input, dt) {
 function travel(dt) {
   const tween = state.tween;
   if (!tween) return;
-  tween.t = Math.min(1, tween.t + dt / 0.9);
-  const e = tween.t * tween.t * (3 - 2 * tween.t);
+  tween.t = Math.min(1, tween.t + dt / tween.time);
+  // an even push for the first half of the way, and an even brake for the rest
+  const { t } = tween,
+    e = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
   player.x = tween.x + (tween.b.sx - tween.x) * e;
   player.z = tween.z + (tween.b.sz - tween.z) * e;
   player.yaw = tween.yaw + tween.dy * e;
@@ -61,18 +68,6 @@ function travel(dt) {
   player.vx = player.vz = 0;
   stance.at = [player.x, player.y, player.z];
   if (tween.t === 1) state.tween = null;
-}
-
-/**
- * @param {number} dt
- */
-function applyFriction(dt) {
-  const speed = Math.hypot(player.vx, player.vz);
-  if (!speed) return;
-  const lost = Math.max(speed, 1.5) * FRICTION * dt;
-  const kept = Math.max(speed - lost, 0) / speed;
-  player.vx *= kept;
-  player.vz *= kept;
 }
 
 /**
@@ -90,11 +85,21 @@ function walk(input, grounded, dt) {
   wz /= length;
   // a half-pushed stick walks slower
   const gait = stick.id === null ? 1 : Math.min(1, Math.hypot(forward, strafe));
-  const onGround = grounded && player.vy <= 0;
-  if (onGround) applyFriction(dt);
-  const cap = onGround ? SPEED * gait : AIR_CAP;
-  const wanted = Math.max(cap - (player.vx * wx + player.vz * wz), 0);
-  const add = Math.min(wanted, ACCEL * SPEED * dt);
+  if (grounded && player.vy <= 0) {
+    // Your shoes push the ground back and it pushes you on, at most as hard as
+    // friction allows (Coulomb's law: grip x weight). The same force speeds you
+    // up, turns you, stops you, and brakes you after somebody's blow.
+    const go = forward || strafe ? SPEED * gait : 0,
+      [x, z] = [wx * go - player.vx, wz * go - player.vz],
+      need = Math.hypot(x, z),
+      k = Math.min(1, (GRIP * pull * dt) / (need || 1));
+    player.vx += x * k;
+    player.vz += z * k;
+    return;
+  }
+  // in the air there is nothing to push against: you can only throw your weight about
+  const wanted = Math.max(AIR_CAP - (player.vx * wx + player.vz * wz), 0);
+  const add = forward || strafe ? Math.min(wanted, GRIP * pull * dt) : 0;
   player.vx += wx * add;
   player.vz += wz * add;
 }
@@ -185,23 +190,55 @@ function fly(dt) {
   }
   // between the last two steps
   const part = f.step < f.n ? 1 - (f.step * TICK - f.t) / TICK : 1;
-  const [x, y, z] = f.was.map((v, k) => v + (f.at[k] - v) * part);
+  const [u, v, w] = f.was.map((o, k) => o + (f.at[k] - o) * part);
+  const p = f.step < f.n ? nearest(u, v, w) : f.over,
+    [x, y, z] = fromSpace(p, u, v, w);
   Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0 });
-  const s = Math.min(1, f.t / f.time),
-    e = s * s * (3 - 2 * s);
-  player.yaw = f.yaw + f.turn * e;
-  player.pitch += (0 - player.pitch) * Math.min(1, dt * 1.5);
-  from.fromArray(f.q);
-  to.fromArray(frameAt(f.to[0], f.to[1], f.to[2]).q);
-  stance.q = /** @type {any} */ (from.slerp(to, e).toArray());
+  turnWithPull(f, [u, v, w], dt);
+  const [a, b, c, d] = p.q;
+  stance.p = p;
+  stance.q = both([-a, -b, -c, d], /** @type {any} */ (f.q));
   stance.level = false;
-  stance.at = [player.x, player.y, player.z];
+  // a hair off, so that on landing your heading is carried over to the ground
+  stance.at = [player.x + 1e-4, player.y, player.z];
   state.wasGrounded = false;
   if (f.step < f.n) return;
   state.flight = null;
   state.knees.v -= Math.hypot(...f.v);
-  put({ ...player, pitch: 0 });
+  lean();
 }
+/** In flight "up" is away from the pull of gravity, and follows it at an easy
+ * pace; in the last moments it goes over to the way up where you land, and gets
+ * there just as you do. Where you look is left to you.
+ * @param {NonNullable<typeof state.flight>} f @param {import("../core/planets.js").Vec} at @param {number} dt */
+function turnWithPull(f, at, dt) {
+  const left = Math.max(0, f.time - f.t);
+  from.fromArray(f.q);
+  landing.set(0, 1, 0).applyQuaternion(to.fromArray(f.to));
+  above
+    .fromArray(gravityAt(...at))
+    .normalize()
+    .negate();
+  // up a tower you stay upright; on a longer way the ground takes over near the end
+  const near = f.time < 4 ? 1 : THREE.MathUtils.smoothstep(3 - left, 0, 2.5);
+  above.lerp(landing, near).normalize();
+  now.set(0, 1, 0).applyQuaternion(from);
+  const angle = now.angleTo(above);
+  if (angle > 1e-5) {
+    const share = Math.max(
+      Math.min(1 - Math.exp(-2 * dt), (1.1 * dt) / angle),
+      left < 1.5 ? Math.min(1, (2.5 * dt) / Math.max(left, dt)) : 0,
+    );
+    axis.crossVectors(now, above);
+    if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0).applyQuaternion(from);
+    from.premultiply(to.setFromAxisAngle(axis.normalize(), angle * share));
+  }
+  f.q = from.normalize().toArray();
+}
+const [now, above, landing, axis] = Array.from(
+  { length: 4 },
+  () => new THREE.Vector3(),
+);
 
 // remember free standing spots, at least 1.5 m apart, for "unstuck"
 /**
@@ -230,10 +267,15 @@ function rememberSpot(grounded, dt) {
  */
 export function movePlayer(input, dt) {
   bendKnees(dt);
-  if (state.flight) return fly(dt);
   look(input, dt);
+  if (state.flight) {
+    player.yaw += input.turn * 2.6 * dt;
+    return fly(dt);
+  }
   lean();
-  pull = -turnBack(stance.q, gravityAt(player.x, player.y, player.z))[1];
+  const { p, q } = stance,
+    g = gravityAt(...toSpace(p, player.x, player.y, player.z));
+  pull = -turnBack(q, turnBack(p.q, g))[1];
   const { gap, slide: down } = support();
   const grounded = gap <= 0.01 && !down;
   if (state.sitting) {

@@ -6,8 +6,17 @@ import * as THREE from "three";
 import { state } from "../core/state.js";
 import { BODY_HEIGHT, BODY_RADIUS } from "../core/config.js";
 import { aim, fall, gravityAt, TICK } from "../core/orbit.js";
-import { above, nearest, turnBack } from "../core/planets.js";
-import { player, stance, wrap } from "../player/physics.js";
+import {
+  PLANETS,
+  above,
+  both,
+  frameAt,
+  fromSpace,
+  nearest,
+  toSpace,
+  turnBack,
+} from "../core/planets.js";
+import { player, stance } from "../player/physics.js";
 import { beside, castles, props } from "./bumps.js";
 import { beamOfLight } from "./fire.js";
 import { glowPaint, ironMat, paleStoneMat, stoneMat } from "./materials.js";
@@ -16,10 +25,12 @@ import { cyl, mesh, ring, turn } from "./solids.js";
 
 /** @typedef {import("../core/planets.js").Vec} Vec */
 /** @typedef {import("./bumps.js").Solid} Solid */
-/** `to` is where you land, and which way you look then; `plan` the flight there,
+/** `to` is where you land, and on which planet; `or`
+ * other spots that will do if the way there is not clear; `plan` the flight there,
  * worked out the first time
+ * @typedef {{ planet: number, x: number, y: number, z: number }} Landing
  * @typedef {{ planet: number, at: Vec, name: string, plan?: { v: Vec, n: number, clear: boolean },
- *   to: { x: number, y: number, z: number, yaw: number } }} Pad */
+ *   to: Landing, or?: Landing[] }} Pad */
 /** @type {Pad[]} */
 export const pads = [];
 export const PAD_R = 1.05;
@@ -62,9 +73,10 @@ export function padParts(s = 1, high = 9) {
   ];
 }
 
-/** does a flight touch anything on its way at this point? */
-function blocked(/** @type {Vec} */ [x, y, z]) {
-  const p = nearest(x, y, z);
+/** does a flight touch anything on its way at this point in space? */
+function blocked(/** @type {Vec} */ at) {
+  const p = nearest(...at),
+    [x, y, z] = fromSpace(p, ...at);
   if (Math.hypot(x - p.x, y - p.y, z - p.z) > p.r + 60) return false;
   if (above(p, x, y, z) < 0.3) return true;
   const inWay = (/** @type {Solid[]} */ list, /** @type {Vec} */ [u, v, w]) =>
@@ -106,7 +118,7 @@ function clear(
  * @returns {{ v: Vec, n: number, clear: boolean }} */
 function plan(/** @type {Vec} */ from, /** @type {Vec} */ to) {
   const far = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-  const [least, most, by] = far > 100 ? [5, 12, 0.5] : [1.2, 5, 0.2];
+  const [least, most, by] = far > 100 ? [5, 12, 0.5] : [1.2, 5, 0.1];
   let best = null,
     cost = Infinity,
     last = null;
@@ -126,25 +138,31 @@ function plan(/** @type {Vec} */ from, /** @type {Vec} */ to) {
 }
 /** throw the player to where a pad leads */
 export function launch(/** @type {Pad} */ pad) {
+  // a flight is worked out in space, not as either planet has it
+  const { p, q } = stance,
+    from = toSpace(p, player.x, player.y, player.z);
+  const spot = (/** @type {Landing} */ { planet, x, y, z }) =>
+    toSpace(PLANETS[planet], x, y, z);
+  if (!pad.plan)
+    for (const to of [pad.to, ...(pad.or ?? [])]) {
+      const way = plan(from, spot(to));
+      if (pad.plan && !way.clear) continue;
+      Object.assign(pad, { plan: way, to });
+      if (way.clear) break;
+    }
   const { to } = pad,
-    from = /** @type {Vec} */ ([player.x, player.y, player.z]),
-    end = /** @type {Vec} */ ([to.x, to.y, to.z]);
-  pad.plan ??= plan(from, end);
+    over = PLANETS[to.planet],
+    end = spot(to);
+  if (!pad.plan) return;
   const { n } = pad.plan;
   // you never stand on quite the same spot, so correct the speed for it
   const v = aim(from, end, n, pad.plan.v) ?? pad.plan.v;
-  // look where you are going on the way, and to where it says on landing
-  const ahead = turnBack(stance.q, [
-    to.x - from[0],
-    to.y - from[1],
-    to.z - from[2],
-  ]);
-  if (n * TICK > 4) player.yaw = Math.atan2(-ahead[0], -ahead[2]);
   Object.assign(state, { tween: null, sitting: null, stepOff: 0 });
   state.flight = {
-    ...{ t: 0, step: 0, n, time: n * TICK, to: end },
+    ...{ t: 0, step: 0, n, time: n * TICK, over, end },
+    to: both(over.q, frameAt(to.x, to.y, to.z, over).q),
     ...{ at: from, v: [...v], was: [...from] },
-    ...{ q: stance.q, yaw: player.yaw, turn: wrap(to.yaw - player.yaw) },
+    q: both(p.q, q),
   };
 }
 /** the launcher under your feet, if any */

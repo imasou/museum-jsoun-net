@@ -15,14 +15,17 @@ import {
   PLANETS,
   above,
   frameAt,
+  fromSpace,
   groundNormal,
+  toSpace,
   turnBack,
   turnBy,
 } from "../core/planets.js";
-import { camera, scene } from "../core/renderer.js";
+import { camera } from "../core/renderer.js";
 import { state } from "../core/state.js";
 import { free, player, put, stance, support } from "../player/physics.js";
 import { beside, castles, props } from "../world/bumps.js";
+import { worlds } from "../world/place.js";
 import { card, fade } from "./elements.js";
 
 /** @typedef {import("../core/planets.js").Vec} Vec */
@@ -109,15 +112,22 @@ function groundOn(
   }
   return null;
 }
-/** what a look from `from` along `way` meets first */
+/** a look in space, as planet p has it @returns {[Vec, Vec]} */
+const asSeenFrom = (
+  /** @type {Planet} */ p,
+  /** @type {Vec} */ eye,
+  /** @type {Vec} */ sight,
+) => [fromSpace(p, ...eye), turnBack(p.q, sight)];
+/** what a look in space, from `eye` along `sight`, meets first */
 function lookAlong(
-  /** @type {Vec} */ from,
-  /** @type {Vec} */ way,
+  /** @type {Vec} */ eye,
+  /** @type {Vec} */ sight,
   reach = REACH,
 ) {
   /** @type {Hit | null} */ let best = null;
   for (const p of PLANETS) {
     if (p.i && !castles[p.i].length) continue; // no such module
+    const [from, way] = asSeenFrom(p, eye, sight);
     /** @type {number} */ const most = best?.t ?? reach;
     const t = groundOn(p, from, way, most);
     if (t !== null) best = { t, p, kind: "ground" };
@@ -145,7 +155,7 @@ function storeys(p, x, z) {
 }
 /** @typedef {{ at: Vec, out: Vec, high: number }} Seat a place to sit, the way you
  * look there, and how high it is */
-/** @typedef {{ x: number, y: number, z: number, seat?: Seat, through?: boolean }} Spot */
+/** @typedef {{ p: Planet, far: number, x: number, y: number, z: number, seat?: Seat, through?: boolean }} Spot */
 const along = (/** @type {number} */ v, /** @type {number} */ most) =>
   Math.max(-most, Math.min(most, v));
 /** the seat you look at, if it is one @returns {Seat | null} */
@@ -173,18 +183,19 @@ function seatIn(/** @type {Hit} */ { prop, solid: o, at }) {
   };
 }
 /** the place you would stand after looking there @returns {Spot | null} */
-function standAt(/** @type {Vec} */ from, /** @type {Vec} */ way) {
-  const hit = lookAlong(from, way, armed ? REACH : SIT);
+function standAt(/** @type {Vec} */ eye, /** @type {Vec} */ sight) {
+  const hit = lookAlong(eye, sight, armed ? REACH : SIT);
   if (!hit) return null;
-  const { p, kind } = hit,
+  const { p, kind, t: far } = hit,
+    [from, way] = asSeenFrom(p, eye, sight),
     seat = hit.t < SIT ? seatIn(hit) : null;
-  if (seat) return { x: 0, y: 0, z: 0, seat };
+  if (seat) return { p, far, x: 0, y: 0, z: 0, seat };
   if (!armed) return null;
   // beside a wall, not in it
   const t = kind === "side" ? Math.max(0, hit.t - BODY_RADIUS - 0.12) : hit.t;
   const [x, y, z] = from.map((v, k) => v + way[k] * t);
   // on top of something that is not part of the castle
-  if (kind === "top" && hit.prop) return { x, y, z };
+  if (kind === "top" && hit.prop) return { p, far, x, y, z };
   const high = y - p.y - p.h;
   if (y > p.y && Math.hypot(x - p.x, z - p.z) < p.flat && high > -1) {
     const list = storeys(p, x, z);
@@ -194,12 +205,16 @@ function standAt(/** @type {Vec} */ from, /** @type {Vec} */ way) {
     if (kind === "under") i = Math.min(list.length - 1, i + 1);
     const to = Math.max(0, Math.min(list.length - 1, Math.max(0, i) + lifted));
     lifted = to - Math.max(0, i);
-    return { x, y: list[to], z, through: lifted !== 0 || kind === "under" };
+    return {
+      ...{ p, far, x, y: list[to], z },
+      through: lifted !== 0 || kind === "under",
+    };
   }
   lifted = 0;
-  return onGround(p, [x, y, z]);
+  const at = onGround(p, [x, y, z]);
+  return at && { ...at, p, far };
 }
-/** @returns {Spot | null} */
+/** @returns {{ x: number, y: number, z: number } | null} */
 function onGround(/** @type {Planet} */ p, /** @type {Vec} */ at) {
   const { q } = frameAt(...at, p),
     up = turnBy(q, [0, 1, 0]);
@@ -239,7 +254,6 @@ const parts = [
   ),
 ];
 mark.visible = false;
-scene.add(mark);
 let lifted = 0; // floors above (or below) the one you look at
 /** @type {Spot | null} */ let spot = null;
 let armed = false; // the move button is on
@@ -258,31 +272,29 @@ export function aimMark(on) {
   spot = null;
   if (on && !state.flight && !state.sitting && !state.tween) {
     camera.getWorldDirection(sight);
-    const eye = turnBy(stance.q, [0, EYE_HEIGHT, 0]);
+    const up = turnBy(stance.q, [0, EYE_HEIGHT, 0]);
     spot = standAt(
-      [player.x + eye[0], player.y + eye[1], player.z + eye[2]],
+      toSpace(stance.p, player.x + up[0], player.y + up[1], player.z + up[2]),
       /** @type {Vec} */ (sight.toArray()),
     );
   }
   mark.visible = spot !== null && !spot.seat;
   document.body.classList.toggle("sit", Boolean(spot?.seat));
   if (!spot || spot.seat) return;
-  const far = Math.hypot(
-    ...[spot.x - player.x, spot.y - player.y, spot.z - player.z],
-  );
+  worlds[spot.p.i].add(mark); // it stands as its planet does
   mark.position.set(spot.x, spot.y, spot.z);
-  mark.quaternion.fromArray(frameAt(spot.x, spot.y, spot.z).q);
+  mark.quaternion.fromArray(frameAt(spot.x, spot.y, spot.z, spot.p).q);
   mark.translateY(0.04);
-  mark.scale.setScalar(Math.max(1, far / 14));
+  mark.scale.setScalar(Math.max(1, spot.far / 14));
   for (const m of parts) m.material.depthTest = !spot.through;
 }
 /** a click: go to the mark, which turns the button off, or sit down @returns {boolean} whether there was one */
 export function goToMark() {
   if (!spot) return false;
-  const to = spot;
-  if (to.seat) return sit(to.seat);
+  const { x, y, z, seat } = spot;
+  if (seat) return sit(seat);
   armMove(false);
-  jump(to);
+  jump({ x, y, z });
   return true;
 }
 /** a free place beside someone, looking at them @param {{ x: number, y: number, z: number }} them */
@@ -336,10 +348,7 @@ addEventListener(
 );
 
 /** a tap on a touch screen: go where the finger points, or sit there */
-export function tapGo(/** @type {THREE.Ray} */ ray) {
-  spot = standAt(
-    /** @type {Vec} */ (ray.origin.toArray()),
-    /** @type {Vec} */ (ray.direction.toArray()),
-  );
+export function tapGo(/** @type {Vec} */ from, /** @type {Vec} */ way) {
+  spot = standAt(from, way);
   return goToMark();
 }

@@ -8,6 +8,8 @@ import { keys, look } from "./keyboard.js";
 import { pick, target, toSource } from "../ui/aim.js";
 import { camera } from "../core/renderer.js";
 import { carrying, use } from "../ui/carry.js";
+import { fromSpace, turnBack } from "../core/planets.js";
+import { stance } from "./physics.js";
 import { tapGo } from "../ui/teleport.js";
 import { setZoom } from "../core/state.js";
 import { pressHit, releaseHit } from "./combat.js";
@@ -86,9 +88,14 @@ canvas.addEventListener("pointerup", (e) => {
     ),
     camera,
   );
+  // the items are where your planet has them
+  const { origin, direction } = ray.ray;
+  const [from, way] = [origin.toArray(), direction.toArray()];
+  origin.fromArray(fromSpace(stance.p, ...from));
+  direction.fromArray(turnBack(stance.p.q, way));
   const item = pick(ray);
   if (item || carrying()) use(item, true);
-  else tapGo(ray.ray);
+  else tapGo(from, way);
 });
 
 export const jumpBtn = select("#jump"),

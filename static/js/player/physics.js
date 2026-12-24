@@ -17,10 +17,10 @@ import {
   turnBack,
   turnBy,
 } from "../core/planets.js";
-import { scene } from "../core/renderer.js";
 import { beside, castles, isCircle, props } from "../world/bumps.js";
 import { rooms } from "../world/halls.js";
 
+import { withYou } from "../world/place.js";
 /** @typedef {import("../core/planets.js").Vec} Vec */
 /** @typedef {import("../core/planets.js").Quat} Quat */
 /** @typedef {import("../world/bumps.js").Solid} Solid */
@@ -86,7 +86,7 @@ export const body = new THREE.Mesh(
   }),
 );
 body.castShadow = true;
-scene.add(body);
+withYou.add(body);
 
 /** everything near you: solids, where you are among them, and the way back out
  * @param {(list: Solid[], x: number, y: number, z: number, q: Quat) => void} visit */
@@ -112,7 +112,7 @@ export function free() {
         o.on &&
         o.y1 > y + STEP_HEIGHT &&
         o.y0 < y + BODY_HEIGHT - 0.01 &&
-        beside(o, x, z) < BODY_RADIUS,
+        beside(o, x, z) < BODY_RADIUS - 1e-4, // touching is not in the way
     );
   });
   return clear;

@@ -1,12 +1,32 @@
 // @ts-check
 // Putting things on a planet: each stands on the ground there, leaning with it.
 import * as THREE from "three";
-import { PLANETS, frameAt, planAt, surface, turnBy } from "../core/planets.js";
+import {
+  PLANETS,
+  frameAt,
+  planAt,
+  surface,
+  toSpace,
+  turnBy,
+} from "../core/planets.js";
+import { scene } from "../core/renderer.js";
 import { props } from "./bumps.js";
 
 /** @typedef {import("../core/planets.js").Planet} Planet */
 /** @typedef {import("./bumps.js").Solid} Solid */
 /** @typedef {import("./lamps.js").Lamp} Lamp */
+
+/** put a group where the axes of planet p are, so that what is in it can be
+ * placed as the planet has it @template {THREE.Object3D} T @param {T} group @param {Planet} p */
+export function settle(group, p) {
+  group.position.fromArray(toSpace(p, 0, 0, 0));
+  group.quaternion.fromArray(p.q);
+  return group;
+}
+/** a group for everything on each planet, and one for what goes where you go */
+export const worlds = PLANETS.map((p) => settle(new THREE.Group(), p));
+export const withYou = new THREE.Group();
+scene.add(...worlds, withYou);
 
 /** everything that stands on a planet, to be baked (world/garden.js), and its lamps
  * @type {{ things: THREE.Mesh[], lamps: Lamp[] }[]} */

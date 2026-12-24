@@ -3,7 +3,7 @@
 // and a soft glow from everywhere. Both turn with you as you walk round a
 // planet, so there is no dark side, and shadows always fall the same way.
 import * as THREE from "three";
-import { PLANETS } from "../core/planets.js";
+import { PLANETS, toSpace } from "../core/planets.js";
 import { scene } from "../core/renderer.js";
 
 export const hemi = new THREE.HemisphereLight(0xb9c3ec, 0x6a6c62, 1.9);
@@ -26,6 +26,7 @@ const SLANT = new THREE.Vector3(-0.5, 0.78, 0.42).normalize(),
   middle = new THREE.Vector3(),
   shown = new THREE.Vector3(1e9, 0, 0),
   lean = new THREE.Quaternion(),
+  own = new THREE.Quaternion(),
   shownLean = new THREE.Quaternion();
 /**
  * Bring the light to where you are. On top of a planet the shadows cover the
@@ -34,11 +35,12 @@ const SLANT = new THREE.Vector3(-0.5, 0.78, 0.42).normalize(),
  * @param {{ p: import("../core/planets.js").Planet, q: number[] }} stance
  * @returns {boolean} whether the shadows have to be drawn again */
 export function followLight(at, { p, q }) {
-  lean.fromArray(q);
+  lean.fromArray(p.q).multiply(own.fromArray(q));
   hemi.position.set(0, 1, 0).applyQuaternion(lean);
   const top = p !== PLANETS[0] && Math.hypot(at.x - p.x, at.z - p.z) < p.flat;
   if (top && at.y > p.y) middle.set(p.x, p.y + p.h + 14, p.z - 4);
   else middle.set(at.x, at.y, at.z);
+  middle.fromArray(toSpace(p, middle.x, middle.y, middle.z));
   if (middle.distanceTo(shown) < 6 && lean.angleTo(shownLean) < 0.05)
     return false;
   shown.copy(middle);

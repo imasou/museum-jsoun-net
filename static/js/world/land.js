@@ -3,12 +3,11 @@
 // for the blades of grass (grass/blades.js).
 import * as THREE from "three";
 import { PLANETS, cubeDir, groundR, noise, planAt } from "../core/planets.js";
-import { scene } from "../core/renderer.js";
 import { FIT } from "./grain.js";
 import { DARK, shine } from "./lamps.js";
 import { GROUND, bakedMat } from "./materials.js";
 import { fromPath } from "./paths.js";
-import { outside } from "./place.js";
+import { outside, worlds } from "./place.js";
 
 /** @typedef {import("../core/planets.js").Planet} Planet */
 /** @typedef {import("../core/planets.js").Vec} Vec */
@@ -141,7 +140,7 @@ function laySide(p, face, map) {
   ground.position.set(p.x, p.y, p.z);
   ground.receiveShadow = true;
   ground.renderOrder = 2; // after the grass, which hides much of it
-  scene.add(ground);
+  worlds[p.i].add(ground);
 }
 /** the jobs that lay the ground of planet i, one for each side; its lamps must be known */
 export function layLand(/** @type {number} */ i) {
