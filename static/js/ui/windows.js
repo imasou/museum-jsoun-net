@@ -1,6 +1,7 @@
 // @ts-check
 // The menus as windows: they tile beside each other (and beside the card) when
-// more than one is open, and can be dragged anywhere.
+// more than one is open. Dragged by the heading or sideways they move; dragged
+// up or down they scroll.
 import { card } from "./elements.js";
 
 /** @type {HTMLElement[]} */
@@ -15,7 +16,9 @@ const dragged = new Set();
 const GAP = 12; // px
 const USABLE = 220; // px of height a window needs to be worth having
 const NARROW = 230; // px, the least width that is still easy to use
-const CONTROLS = "a, button, input, select, textarea, label, table";
+const FIELDS = "input, select, textarea"; // these use a drag themselves
+const OVERLAY = 12; // px at the edge for a scroll bar drawn over the contents
+const SLACK = 6; // px you can move and still be clicking
 
 /** the part of the screen the windows share: what the card and header leave */
 function freeArea() {
@@ -194,29 +197,98 @@ function keepOnScreen(
   );
 }
 
+/** the scrolled parts of a window round `at`, innermost first
+ * @param {Element} at @param {HTMLElement} el */
+function scrollers(at, el) {
+  const found = [];
+  for (let p = /** @type {Element | null} */ (at); p; p = p.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(p);
+    if (/auto|scroll/.test(overflowX + overflowY)) found.push(p);
+    if (p === el) break;
+  }
+  return found;
+}
+
+/** @param {Element} part */
+const canScroll = (part) =>
+  part.scrollHeight > part.clientHeight + 1 &&
+  !part.matches(FIELDS) &&
+  /auto|scroll/.test(getComputedStyle(part).overflowY);
+
+/** is the pointer on a scroll bar of `part`? @param {Element} part @param {PointerEvent} e */
+function onScrollbar(part, e) {
+  const box = part.getBoundingClientRect(),
+    { clientWidth, clientHeight } = part,
+    x = e.clientX - box.left - part.clientLeft,
+    y = e.clientY - box.top - part.clientTop;
+  // some browsers lay the bars over the contents, where they take no room
+  const over = (/** @type {number} */ whole, /** @type {number} */ inner) =>
+    whole - inner < 4 ? OVERLAY : 0;
+  const right = clientWidth - over(box.width, clientWidth),
+    bottom = clientHeight - over(box.height, clientHeight);
+  return (
+    (part.scrollHeight > clientHeight + 1 && x >= right) ||
+    (part.scrollWidth > clientWidth + 1 && y >= bottom)
+  );
+}
+
+/** a drag that began on a button should not press it as well @param {HTMLElement} el */
+function swallowClick(el) {
+  const stop = (/** @type {Event} */ e) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  el.addEventListener("click", stop, { capture: true, once: true });
+  setTimeout(() => el.removeEventListener("click", stop, true));
+}
+
 /** @param {HTMLElement} el */
 function draggable(el) {
-  /** @type {{ x: number, y: number } | null} */
+  /**
+   * What you hold: where you took it, inside the window and on the screen,
+   * whether by the heading, and the part a drag up or down would scroll.
+   * @type {{ x: number, y: number, fromX: number, fromY: number, grip: boolean,
+   *   part: Element | undefined, top: number } | null}
+   */
   let held = null;
+  /** @type {"" | "move" | "scroll"} */
+  let doing = "";
   el.addEventListener("pointerdown", (e) => {
     for (const other of windows) other.style.zIndex = other === el ? "8" : "";
-    const at = /** @type {Element} */ (e.target);
-    // a finger scrolls the window, so it drags by the heading only
-    const handle = e.pointerType === "mouse" || at.closest(".grip");
-    const box = el.getBoundingClientRect();
-    const onScrollbar = at === el && e.clientX - box.left > el.clientWidth;
-    if (e.button || !handle || onScrollbar || at.closest(CONTROLS)) return;
-    held = { x: e.clientX - box.left, y: e.clientY - box.top };
-    el.setPointerCapture(e.pointerId);
+    const at = /** @type {Element} */ (e.target),
+      grip = Boolean(at.closest(".grip"));
+    // a finger scrolls the window by itself, so it drags by the heading only
+    if (e.button || !(e.pointerType === "mouse" || grip)) return;
+    const parts = scrollers(at, el);
+    if (at.closest(FIELDS) || parts.some((p) => onScrollbar(p, e))) return;
+    const box = el.getBoundingClientRect(),
+      // under the pointer, or else wherever this window's list is
+      part = [...parts, ...el.querySelectorAll("*")].find(canScroll);
+    held = {
+      ...{ x: e.clientX - box.left, y: e.clientY - box.top },
+      ...{ fromX: e.clientX, fromY: e.clientY },
+      ...{ grip, part, top: part?.scrollTop ?? 0 },
+    };
   });
   el.addEventListener("pointermove", (e) => {
     if (!held) return;
+    const [dx, dy] = [e.clientX - held.fromX, e.clientY - held.fromY];
+    if (!doing) {
+      if (Math.hypot(dx, dy) < SLACK) return;
+      const upright = Math.abs(dy) > Math.abs(dx);
+      doing = held.part && upright && !held.grip ? "scroll" : "move";
+      el.setPointerCapture(e.pointerId); // only now, so that clicks still work
+      el.classList.add("dragging");
+    }
+    if (doing === "scroll" && held.part) held.part.scrollTop = held.top - dy;
+    if (doing !== "move") return;
     dragged.add(el);
-    el.classList.add("dragging");
     keepOnScreen(el, e.clientX - held.x, e.clientY - held.y);
   });
   const drop = () => {
+    if (doing) swallowClick(el);
     held = null;
+    doing = "";
     el.classList.remove("dragging");
   };
   el.addEventListener("pointerup", drop);
