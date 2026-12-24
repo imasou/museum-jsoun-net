@@ -4,13 +4,14 @@
 import * as THREE from "three";
 
 /**
- * One mesh holding every given mesh where it stands. With `tint`, each keeps
- * its own material's colour as vertex colours, so they can share `material`.
+ * One mesh holding every given mesh where it stands. With `light`, each keeps
+ * its own material's colour as vertex colours, so they can share `material`,
+ * and gets the lamplight that falls on it.
  * @param {THREE.Mesh[]} meshes standing in the space the result is added to
  * @param {THREE.Material} material
- * @param {boolean} [tint]
+ * @param {import("./lamps.js").LampLight | null} [light]
  */
-export function merge(meshes, material, tint = false) {
+export function merge(meshes, material, light = null) {
   let vertices = 0,
     corners = 0;
   for (const { geometry: g } of meshes) {
@@ -19,7 +20,8 @@ export function merge(meshes, material, tint = false) {
   }
   const position = new Float32Array(vertices * 3),
     normal = new Float32Array(vertices * 3),
-    color = tint ? new Float32Array(vertices * 3) : null,
+    color = light ? new Float32Array(vertices * 3) : null,
+    lamp = new Float32Array(light ? vertices : 0),
     index = new Uint32Array(corners);
   let v = 0,
     c = 0;
@@ -32,7 +34,19 @@ export function merge(meshes, material, tint = false) {
     normal.set(g.attributes.normal.array, v * 3);
     if (color) {
       const m = /** @type {THREE.MeshStandardMaterial} */ (mesh.material);
-      for (let i = 0; i < n; i++) m.color.toArray(color, (v + i) * 3);
+      if (g.attributes.color) color.set(g.attributes.color.array, v * 3);
+      else for (let i = 0; i < n; i++) m.color.toArray(color, (v + i) * 3);
+    }
+    for (let i = v; light && i < v + n; i++) {
+      const k = i * 3;
+      lamp[i] = light(
+        position[k],
+        position[k + 1],
+        position[k + 2],
+        normal[k],
+        normal[k + 1],
+        normal[k + 2],
+      );
     }
     const count = g.index?.count ?? n;
     for (let i = 0; i < count; i++)
@@ -45,24 +59,9 @@ export function merge(meshes, material, tint = false) {
   geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
   geo.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
   if (color) geo.setAttribute("color", new THREE.BufferAttribute(color, 3));
+  if (light) geo.setAttribute("lamp", new THREE.BufferAttribute(lamp, 1));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   const out = new THREE.Mesh(geo, material);
   out.castShadow = out.receiveShadow = true;
   return out;
-}
-
-/**
- * The meshes sorted by the material they use.
- * @param {THREE.Mesh[]} meshes
- */
-export function byMaterial(meshes) {
-  /** @type {Map<THREE.Material, THREE.Mesh[]>} */
-  const groups = new Map();
-  for (const mesh of meshes) {
-    const m = /** @type {THREE.Material} */ (mesh.material);
-    const group = groups.get(m);
-    if (group) group.push(mesh);
-    else groups.set(m, [mesh]);
-  }
-  return groups;
 }
