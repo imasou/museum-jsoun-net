@@ -20,11 +20,11 @@ import { lightLamps } from "./lamps.js";
 
 // ---- day and night -------------------------------------------------------------------
 const ramp = THREE.MathUtils.smoothstep;
-const DAY_SKY = new THREE.Color(0xeceaff),
-  DAY_GND = new THREE.Color(0xb9b6d6),
+const DAY_SKY = new THREE.Color(0xc4d6ff),
+  DAY_GND = new THREE.Color(0xc6b69e),
   NIGHT_SKY = new THREE.Color(0x6878b8),
   NIGHT_GND = new THREE.Color(0x30385c);
-const NOON_SUN = new THREE.Color(0xfff2dc),
+const NOON_SUN = new THREE.Color(0xfff0d6),
   LOW_SUN = new THREE.Color(0xff9a4a),
   MOONLIGHT = new THREE.Color(0xaac4ff);
 /**
@@ -50,10 +50,10 @@ export function setTime(sec) {
   U_DAY.dusk.value = Math.exp(-((el / 0.18) ** 2));
   U_DAY.moon.value = isMoon ? 1 : 0;
   U_DAY.bodyUp.value = up;
-  sun.intensity = (isMoon ? 0.6 : 2.5) * up;
+  sun.intensity = (isMoon ? 0.6 : 3.3) * up;
   if (isMoon) sun.color.copy(MOONLIGHT);
   else sun.color.copy(LOW_SUN).lerp(NOON_SUN, ramp(el, 0.05, 0.5));
-  hemi.intensity = THREE.MathUtils.lerp(1.7, 0.8, night);
+  hemi.intensity = THREE.MathUtils.lerp(1.65, 0.8, night);
   hemi.color.copy(DAY_SKY).lerp(NIGHT_SKY, night);
   hemi.groundColor.copy(DAY_GND).lerp(NIGHT_GND, night);
   glowMats.forEach((m) => {
@@ -64,7 +64,9 @@ export function setTime(sec) {
   const daylight = ramp(el, -0.35, 0.35);
   U_RAYK.value = THREE.MathUtils.lerp(0.3, 0.5, daylight) * up;
   U_RAYCOL.value.copy(MOON_RAY).lerp(SUN_RAY, daylight);
-  background.setRGB(1, 1, 1).lerp(new THREE.Color(0.008, 0.012, 0.04), night);
+  background
+    .setRGB(0.42, 0.63, 0.88)
+    .lerp(new THREE.Color(0.008, 0.012, 0.04), night);
   document.body.classList.toggle("night", night > 0.5);
   fitShadow();
   sweepBeams();

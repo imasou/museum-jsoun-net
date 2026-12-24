@@ -8,6 +8,7 @@ import { flameMat } from "./lamps.js";
 import {
   bakedMat,
   box,
+  cloth,
   ironMat,
   paint,
   timberMat,
@@ -15,8 +16,8 @@ import {
 } from "./materials.js";
 import { merge } from "./merge.js";
 import * as furniture from "./furniture.js";
-import { BRUSH, CLOTH, WOOD } from "./skins.js";
 import { mesh } from "./solids.js";
+import { Tiles, boards, shades } from "./tiles.js";
 
 /** @typedef {[number, number]} Point */
 /** @typedef {import("./furniture.js").Paints} Paints */
@@ -36,8 +37,8 @@ const hsl = (h, s, l) =>
   new THREE.Color().setHSL(((h % 1) + 1) % 1, s, l, THREE.SRGBColorSpace);
 /** the cloth of a module @param {number} hue @returns {Paints} */
 export const paintsFor = (hue) => ({
-  main: paint(hsl(hue, 0.5, 0.38), CLOTH),
-  pale: paint(hsl(hue, 0.38, 0.7), CLOTH),
+  main: cloth(hsl(hue, 0.5, 0.38)),
+  pale: cloth(hsl(hue, 0.38, 0.7)),
 });
 /** repeatable random numbers, 0 to 1 @param {number} seed */
 export function dice(seed) {
@@ -83,53 +84,19 @@ export class Flat {
         this.color.push(c.r, c.g, c.b);
       }
   }
-  mesh(skin = BRUSH) {
+  mesh() {
     const geo = new THREE.BufferGeometry();
     const set = (/** @type {string} */ name, /** @type {number[]} */ list) =>
       geo.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
     set("position", this.position);
     set("color", this.color);
     geo.computeVertexNormals();
-    return mesh(geo, paint(0xffffff, skin));
+    return mesh(geo, paint(0xffffff));
   }
 }
 
-const PLANKS = [0xb98a58, 0xa97a4a, 0xc39763, 0x9d6f42].map(
-  (c) => new THREE.Color(c),
-);
-/** planks over a rectangle, each cut into short lengths so lamplight falls off smoothly */
-function layPlanks(
-  /** @type {Flat} */ flat,
-  /** @type {number} */ y,
-  /** @type {{ x0: number, z0: number, x1: number, z1: number }} */ {
-    x0,
-    z0,
-    x1,
-    z1,
-  },
-) {
-  const wide = 0.42,
-    long = 1.3;
-  for (let i = 0; x0 + i * wide < x1; i++) {
-    const [a, b] = [x0 + i * wide, Math.min(x1, x0 + (i + 1) * wide)];
-    for (let k = -2; z0 + k * long < z1; k++) {
-      const from = z0 + k * long + ((i * 1.7) % 2.6);
-      const [c, d] = [Math.max(z0, from), Math.min(z1, from + long)];
-      if (d <= c) continue;
-      const shade = PLANKS[(i * 5 + Math.floor((k + 2) / 2) * 3) % 4];
-      flat.add(
-        [
-          [a, c],
-          [b - 0.012, c],
-          [b - 0.012, d],
-          [a, d],
-        ],
-        y,
-        shade,
-      );
-    }
-  }
-}
+const FLOOR = shades(new THREE.Color(0xb58c5e), [1, 0.96, 1.04, 0.98]),
+  CEILING = shades(new THREE.Color(0xb8966a), [1, 0.97, 1.02]);
 
 /** a rug of rings of colour, with `sides` corners */
 function layRug(
@@ -144,7 +111,7 @@ function layRug(
     const a = ((k + 0.5) / sides) * TAU;
     return /** @type {Point} */ ([cx + r * Math.sin(a), cz + r * Math.cos(a)]);
   };
-  const edges = [2.4, 2.25, 1.9, 1.75, 1.2, 0.6, 0];
+  const edges = [2.4, 2.1, 2.0, 1.2, 0];
   for (let i = 0; i + 1 < edges.length; i++)
     for (let k = 0; k < sides; k++) {
       const [r, s] = [edges[i], edges[i + 1]];
@@ -158,29 +125,25 @@ function layRug(
 }
 
 /** @param {Floor} floor */
-function layFloor({ hue, w, b, hx, base, rings, half, east }) {
-  const flat = new Flat(),
+function layFloor({ hue, w, b, hx, base, height, rings, half, east }) {
+  const planks = new Tiles(),
     rugs = new Flat(),
-    y = base + 0.018,
     hole = 4; // the stairs and their hole reach this far north and south
   const x0 = hx - half,
     x1 = hx + half;
-  layPlanks(flat, y, { x0, z0: -half, x1: hx + east, z1: half });
-  layPlanks(flat, y, { x0: hx + east, z0: -half, x1, z1: -hole });
-  layPlanks(flat, y, { x0: hx + east, z0: hole, x1, z1: half });
-  const gold = new THREE.Color(0xc99a3a),
-    cream = new THREE.Color(0xe9d9b4);
-  const colors = [
-    gold,
-    hsl(hue, 0.45, 0.32),
-    cream,
-    hsl(hue, 0.42, 0.42),
-    hsl(hue, 0.45, 0.32),
-    gold,
-  ];
+  for (const area of [
+    { x0, z0: -half, x1: hx + east, z1: half },
+    { x0: hx + east, z0: -half, x1, z1: -hole },
+    { x0: hx + east, z0: hole, x1, z1: half },
+  ]) {
+    boards(planks, area, base + 0.01, FLOOR);
+    boards(planks, area, base + height - 0.005, CEILING, -1, 0.5, 2.1);
+  }
+  const field = hsl(hue, 0.42, 0.34),
+    colors = [field, new THREE.Color(0xd9cdb4), field, field];
   for (const [x, z] of rings)
     layRug(rugs, hx + x, z, base + 0.03, (w + b) % 2 ? 8 : 40, colors);
-  return [flat.mesh(WOOD), rugs.mesh(CLOTH)];
+  return [planks.mesh(), rugs.mesh()];
 }
 
 // ---- the room ---------------------------------------------------------------------------

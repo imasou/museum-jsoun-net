@@ -56,5 +56,5 @@ export function fitShadow() {
 }
 fitShadow();
 sun.shadow.bias = -0.0002;
-sun.shadow.normalBias = 0.05;
+sun.shadow.normalBias = 0.12;
 scene.add(sun, sun.target);

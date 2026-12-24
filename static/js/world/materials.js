@@ -2,34 +2,35 @@
 // Matte materials and the box helper.
 import { std } from "./clouds.js";
 import * as THREE from "three";
-import { BRUSH, CLOTH, PLANKS, PLASTER, ROCK, STONE, WOOD } from "./skins.js";
 
 // matte, like a clean unfinished model: plaster-white surfaces, depth comes from shadow and occlusion
-export const GLOW = 0.25; // the same everywhere: a shadow is the same grey on a wall, a floor or a table
-export const GROUND = 0x86c26a; // meadow green; it glows its own green (not white), so shade keeps the hue
+export const GLOW = 0.12; // the same everywhere: a shadow is the same grey on a wall, a floor or a table
+export const GROUND = 0x6d9a4a; // meadow green; it glows its own green (not white), so shade keeps the hue
 export const cliffMat = std(0xd8cdbb, 1, GLOW);
 export const pageMat = std(0xffffff, 1, GLOW);
 // Buildings, furniture and items are baked into big meshes that share this one:
-// each corner has its own colour, painted surface and share of the lamplight.
+// each corner has its own colour and share of the lamplight.
 /** @type {any} its WebGPU twin gets an emissiveNode (gpu/nodes.js) */
 export const bakedMat = std(0xffffff, 0.85, GLOW, 0xffffff, true);
 bakedMat.vertexColors = true;
-/** a colour to bake, and the painted surface it goes on (world/skins.js); it is
- * never drawn as itself
+/** a colour to bake; it is never drawn as itself
  * @param {THREE.ColorRepresentation} color */
-export const paint = (color, skin = BRUSH) => {
-  const m = new THREE.MeshBasicMaterial({ color });
-  m.userData.skin = skin;
+export const paint = (color) => new THREE.MeshBasicMaterial({ color });
+/** a colour for cushions and curtains: boxes of it are stuffed, so rounder
+ * @param {THREE.ColorRepresentation} color */
+export const cloth = (color) => {
+  const m = paint(color);
+  m.userData.stuffed = true;
   return m;
 };
-export const wallMat = paint(0xf2dcb0, PLASTER),
-  stoneMat = paint(0xb3a489, STONE),
-  rockMat = paint(0xb0a088, ROCK),
-  paleStoneMat = paint(0xdac8a4, ROCK),
-  timberMat = paint(0x6b4226, WOOD),
-  floorMat = paint(0xc9a06a, PLANKS),
-  blockMat = paint(0xa9744a, WOOD), // stairs, rails and blocks: lighter wood
-  woodMat = paint(0x97602f, WOOD),
+export const wallMat = paint(0xe2d3b4),
+  stoneMat = paint(0xaca08a),
+  rockMat = paint(0x928b7e),
+  paleStoneMat = paint(0xcdc2aa),
+  timberMat = paint(0x59402c),
+  floorMat = paint(0xa8865c),
+  blockMat = paint(0x8a6544), // stairs, rails and blocks: lighter wood
+  woodMat = paint(0x85603c),
   ironMat = paint(0x3d3a3c);
 
 /** the corners and triangles of a box with its edges taken off: each face is
@@ -119,8 +120,9 @@ export const box = (
   y = 0,
   z = 0,
 ) => {
-  const cloth = m.userData.skin === CLOTH; // stuffed, so rounder
-  const geo = cloth ? new SoftBox(w, h, d, 0.1, 0.4) : new SoftBox(w, h, d);
+  const geo = m.userData.stuffed
+    ? new SoftBox(w, h, d, 0.1, 0.4)
+    : new SoftBox(w, h, d);
   const b = new THREE.Mesh(geo, m);
   b.position.set(x, y, z);
   b.castShadow = b.receiveShadow = true;

@@ -2,7 +2,6 @@
 // The cloud field shared by sky, ground, sea and shafts.
 import { SUNDIR, U_LAMP, glowMats } from "../core/config.js";
 import * as THREE from "three";
-import { SKIN_GLSL, U_SKINS } from "./skins.js";
 
 // ---- the cloud field, shared by everything that has to agree about it: the sky draws the clouds, and the ground, the sea and the light shafts
 // ask the same function how much cloud sits between a point and the sun. Positions are world positions, so a cloud overhead really shades what is under it.
@@ -52,36 +51,25 @@ export const CLOUD_MAP_GLSL = `uniform float cloudSteps; uniform sampler2D cloud
     return cloudSteps < 0.5 ? 1.0 : texture2D(cloudMap, vec2(dot(at, cloudMapX), dot(at, cloudMapY))).r;
   }`;
 /**
- * The painted surface (world/skins.js), and
- * lamplight (world/lamps.js) baked into each corner as `lamp`, with a glow in the
+ * Lamplight (world/lamps.js) baked into each corner as `lamp`, with a glow in the
  * surface's own colour, so that wood in the shade does not turn grey.
  * @param {{ uniforms: any, vertexShader: string, fragmentShader: string }} sh
  */
 function addLamplight(sh) {
   sh.uniforms.lampColor = U_LAMP;
-  Object.assign(sh.uniforms, U_SKINS);
   sh.vertexShader = sh.vertexShader
     .replace(
       "#include <common>",
-      "#include <common>\nattribute float lamp; varying float vLamp; attribute vec3 skin; varying vec3 vSkin;",
+      "#include <common>\nattribute float lamp; varying float vLamp;",
     )
     .replace(
       "#include <begin_vertex>",
-      "#include <begin_vertex>\nvLamp = lamp; vSkin = skin;",
+      "#include <begin_vertex>\nvLamp = lamp;",
     );
   sh.fragmentShader = sh.fragmentShader
     .replace(
       "#include <common>",
-      "#include <common>\nuniform vec3 lampColor; varying float vLamp;\n" +
-        SKIN_GLSL,
-    )
-    .replace(
-      "#include <color_fragment>",
-      "#include <color_fragment>\n{ vec3 tone = skinAt(vSkin.xy); skinTone = tone.g; diffuseColor.rgb *= tone * tone * 1.7; }",
-    )
-    .replace(
-      "#include <normal_fragment_maps>",
-      "#include <normal_fragment_maps>\nnormal = raise(normal, -vViewPosition, faceDirection);",
+      "#include <common>\nuniform vec3 lampColor; varying float vLamp;",
     )
     .replace(
       "#include <emissivemap_fragment>",

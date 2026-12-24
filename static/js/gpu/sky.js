@@ -52,6 +52,7 @@ import {
   sunDir,
 } from "./uniforms.js";
 
+const DAY_HAZE = vec3(0.42, 0.63, 0.88);
 const NIGHT_SKY = vec3(0.008, 0.012, 0.04);
 
 // ---- the cloud layer, marched along the view ray ----
@@ -65,8 +66,8 @@ function cloudLayer(dir, ang, col) {
   If(skySteps.greaterThan(0.5).and(dir.y.greaterThan(0.04)), () => {
     const t0 = float(35).sub(cameraPosition.y).div(dir.y);
     const dt = float(60).div(dir.y).div(skySteps);
-    const grain = dot(screenCoordinate.xy, vec2(12.9898, 78.233));
-    const jitter = fract(sin(grain).mul(43758.5453));
+    const grain = dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715));
+    const jitter = fract(fract(grain).mul(52.9829189));
     const trans = float(1).toVar();
     const lit = float(0).toVar();
     Loop(12, (/** @type {{ i: TSLNode }} */ { i }) => {
@@ -136,7 +137,7 @@ function skyRays(dir, ang, cover, col) {
   const strength = clamp(
     max(wide.mul(mid).mul(low), 0)
       .mul(shine)
-      .mul(1.7)
+      .mul(0.6)
       .mul(smoothstep(0, 0.3, dir.y)),
     0,
     0.92,
@@ -153,7 +154,8 @@ const skyColour = Fn(() => {
   If(dir.y.lessThan(0), () => {
     Discard();
   });
-  const col = mix(vec3(1), NIGHT_SKY, night).toVar();
+  const day = mix(vec3(0.05, 0.2, 0.6), DAY_HAZE, exp(dir.y.max(0).mul(-4)));
+  const col = mix(day, NIGHT_SKY, night).toVar();
   col.assign(
     mix(col, vec3(1, 0.45, 0.22), dusk.mul(exp(dir.y.mul(-3.5))).mul(0.8)),
   );
@@ -323,7 +325,7 @@ const seaColour = Fn(() => {
       .mul(0.5)
       .mul(sunny),
   );
-  const haze = mix(vec3(1), NIGHT_SKY, night);
+  const haze = mix(DAY_HAZE, NIGHT_SKY, night);
   col.assign(mix(col, haze, smoothstep(150, 800, dist).mul(0.65)));
   return vec4(col, 1);
 });

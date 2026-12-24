@@ -11,8 +11,14 @@ import {
 import { scene } from "../core/renderer.js";
 import { doorLamps } from "./castle.js";
 import { dice } from "./decor.js";
-import { bush, firTree, flower, leafyTree, toadstool } from "./foliage.js";
-import { ROCK, SHINGLE } from "./skins.js";
+import {
+  boulder,
+  bush,
+  firTree,
+  flower,
+  leafyTree,
+  toadstool,
+} from "./foliage.js";
 import {
   CAMPFIRE,
   GROUND_LAMPS,
@@ -43,9 +49,9 @@ const roll = dice(41),
   TAU = Math.PI * 2;
 const between = (/** @type {number} */ a, /** @type {number} */ b) =>
   a + (b - a) * roll();
-const WATER = paint(0x4f9fc0),
-  ROOF = paint(0xb5653f, SHINGLE);
-const STONES = [0xb9ab93, 0xa89a83, 0xc7baa2, 0x9c917f].map(
+const WATER = paint(0x3f7f9c),
+  ROOF = paint(0x9a5438);
+const STONES = [0x9c9484, 0x958d7e, 0xa39b8b, 0x8f8778].map(
   (c) => new THREE.Color(c),
 );
 
@@ -102,7 +108,7 @@ function surface(corners, index) {
   for (const [name, list] of Object.entries(corners))
     geo.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
   geo.setIndex(index);
-  return mesh(geo, paint(0xffffff, ROCK));
+  return mesh(geo, paint(0xffffff));
 }
 
 /** uneven cobbles, each with a rounded top, and the grass showing between them */
@@ -175,29 +181,17 @@ const lampPost = () => [
       box(0.04, 0.44, 0.04, ironMat, s * 0.15, POST_LIGHT, t * 0.15),
     ),
   ),
-  cone(0.34, 0.32, ironMat, 0, POST_LIGHT + 0.37, 0, 6),
+  cone(0.34, 0.28, ironMat, 0, POST_LIGHT + 0.35, 0, 4).rotateY(Math.PI / 4),
+  cyl(0.03, 0.12, ironMat, 0, POST_LIGHT + 0.52, 0, 0.05, 8),
+  cyl(0.11, 0.1, ironMat, 0, 0.32, 0, 0.17, 12),
+  cyl(0.09, 0.06, ironMat, 0, POST_LIGHT - 0.5, 0, 0.09, 12),
 ];
 
 const well = () => [
-  cyl(1.02, 0.9, rockMat, 0, 0.45, 0, 1.1, 16),
-  ...Array.from({ length: 42 }, (_, i) => {
-    const row = Math.floor(i / 14),
-      a = ((i + (row % 2) / 2) / 14) * TAU,
-      r = 1.13 - row * 0.03;
-    const block = box(
-      0.49,
-      0.29,
-      0.2,
-      i % 3 ? rockMat : paleStoneMat,
-      r * Math.sin(a),
-      0.15 + row * 0.3,
-      r * Math.cos(a),
-    );
-    block.rotation.y = a;
-    return block;
-  }),
+  cyl(1.05, 0.9, rockMat, 0, 0.45, 0, 1.14, 32),
+  cyl(1.2, 0.14, paleStoneMat, 0, 0.07, 0, 1.22, 32),
   turn(ring(1.08, 0.13, paleStoneMat, 0, 0.92, 0), Math.PI / 2),
-  cyl(0.96, 0.02, WATER, 0, 0.91, 0, 0.96, 16),
+  cyl(0.96, 0.02, WATER, 0, 0.91, 0, 0.96, 32),
   ...[-1, 1].map((s) => box(0.16, 2.4, 0.16, timberMat, s * 1.05, 1.5, 0)),
   cyl(0.09, 2.1, woodMat, 0, 2.0, 0, 0.09, 8).rotateZ(Math.PI / 2),
   box(0.03, 0.7, 0.03, timberMat, 0, 1.65, 0),
@@ -208,16 +202,22 @@ const well = () => [
 ];
 
 const bench = () => [
-  box(1.8, 0.08, 0.45, woodMat, 0, 0.42, 0),
-  turn(box(1.8, 0.4, 0.07, woodMat, 0, 0.8, -0.26), -0.15),
+  ...[-0.17, 0, 0.17].map((z) => box(1.8, 0.07, 0.14, woodMat, 0, 0.42, z)),
+  ...[0.66, 0.86].map((y) =>
+    turn(box(1.8, 0.15, 0.06, woodMat, 0, y, -0.1 - y * 0.2), -0.18),
+  ),
+  ...[-0.75, 0.75].map((x) =>
+    turn(box(0.08, 0.6, 0.08, timberMat, x, 0.68, -0.28), -0.18),
+  ),
   ...[-0.75, 0.75].map((x) => box(0.1, 0.4, 0.42, timberMat, x, 0.2, 0)),
 ];
 
 const campfire = () => [
   ...Array.from({ length: 9 }, (_, i) => {
     const a = (i / 9) * TAU;
-    const stone = new THREE.IcosahedronGeometry(0.2, 0);
-    return mesh(stone, rockMat, 0.62 * Math.cos(a), 0.1, 0.62 * Math.sin(a));
+    const stone = boulder(0.24, roll);
+    stone.position.set(0.66 * Math.cos(a), 0.07, 0.66 * Math.sin(a));
+    return turn(stone, 0, i, 0);
   }),
   ...[0, 1, 2, 3].map((i) =>
     turn(cyl(0.07, 0.95, timberMat, 0, 0.14, 0, 0.07, 7), 1.35, i * 0.8, 0),
@@ -251,9 +251,9 @@ const flowers = () => {
 
 const mushrooms = () =>
   [
-    [0, 0, 1],
-    [0.5, 0.2, 0.7],
-    [-0.25, 0.5, 0.5],
+    [0, 0, 0.6],
+    [0.35, 0.15, 0.42],
+    [-0.15, 0.35, 0.34],
   ].flatMap(([x, z, s]) => toadstool(x, z, s, roll));
 
 /** a raised bed under the windows, `long` metres of it */
@@ -355,6 +355,11 @@ function plant() {
     );
     pillar(x, z, 0.42, 6);
     if (roll() < 0.4) place(mushrooms(), x + 0.9, z + 0.5, roll() * TAU);
+  });
+  scatter(26, 2, 1.8, (x, z) => {
+    const r = between(0.7, 1.7);
+    place([boulder(r, roll)], x, z, roll() * TAU);
+    pillar(x, z, r * 0.8, r * 0.85);
   });
   scatter(70, 0.8, 0.5, (x, z) => place(flowers(), x, z, roll() * TAU));
 }

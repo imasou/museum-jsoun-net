@@ -21,23 +21,10 @@ function line(pen, text, size, y) {
   pen.fillText(text, WIDE / 2, y, WIDE - 80);
 }
 
-/** the wood showing through the paint, and a worn gold line round each board
+/** a worn gold line round each board
  * @param {CanvasRenderingContext2D} pen @param {number} height */
-function grain(pen, height) {
-  for (let i = 0; i < height / 1.6; i++) {
-    const r = (/** @type {number} */ k) => Math.abs(Math.sin(i * k) * 9973) % 1;
-    pen.fillStyle =
-      r(3.1) < 0.6 ? "rgb(0 0 0 / 0.13)" : "rgb(255 240 210 / 0.08)";
-    pen.fillRect(
-      r(1.7) * WIDE - 200,
-      r(2.3) * height,
-      150 + r(5.9) * 500,
-      1 + r(4.7) * 3,
-    );
-  }
+function gild(pen, height) {
   for (let y = 0; y < height; y += ROW) {
-    pen.fillStyle = "rgb(0 0 0 / 0.3)";
-    for (const at of [0.34, 0.67]) pen.fillRect(0, y + ROW * at, WIDE, 2.5); // planks
     pen.strokeStyle = "rgb(222 176 92 / 0.85)";
     pen.lineWidth = 4;
     pen.strokeRect(12, y + 11, WIDE - 24, ROW - 22);
@@ -63,7 +50,7 @@ export function signsFor(module) {
     // dark enough for white writing, whatever the hue
     pen.fillStyle = `hsl(${module.hue * 360} 48% 30%)`;
     pen.fillRect(0, 0, WIDE, canvas.height);
-    grain(pen, canvas.height);
+    gild(pen, canvas.height);
     pen.fillStyle = "#fff4dc";
     pen.textAlign = "center";
     pen.textBaseline = "middle";

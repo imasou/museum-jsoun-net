@@ -14,8 +14,7 @@ import {
   woodMat,
 } from "./materials.js";
 import { bush, GREENS, Leaves } from "./foliage.js";
-import { ROCK } from "./skins.js";
-import { ball, cyl, mesh, ring, tongue, turn } from "./solids.js";
+import { ball, cyl, mesh, puff, ring, tongue, turn, turned } from "./solids.js";
 
 /** `main` and `pale` are the module's colour
  * @typedef {{ main: THREE.MeshBasicMaterial, pale: THREE.MeshBasicMaterial }} Paints */
@@ -26,10 +25,10 @@ const dice = (seed) => () =>
   Math.abs(Math.sin((seed += 12.9898) * 43.7585)) % 1;
 
 const cream = paint(0xf3e6c8),
-  brass = paint(0xc99a3a),
-  clay = paint(0xb5653f, ROCK);
+  brass = paint(0xb08a42),
+  clay = paint(0x9a5a40);
 const SPINES = [
-  0x8c3b34, 0x3f5f7a, 0x55703f, 0xb58a3c, 0x6b4a72, 0xd8c49a, 0x4a3a30,
+  0x7d3a34, 0x3c566c, 0x4d6240, 0x9c7a3c, 0x5c4663, 0xc4b491, 0x453830,
 ].map((c) => paint(c));
 const GLASS = [0x5fb58a, 0xc65a7a, 0x6a7fd0, 0xe0a63e, 0x9a63c0].map((c) =>
   paint(c),
@@ -86,32 +85,32 @@ export function sofa(/** @type {Paints} */ p, /** @type {number} */ n) {
   const w = n * 0.75;
   /** @type {Parts} */
   const parts = [
-    box(w + 0.1, 0.3, 0.75, woodMat, 0, 0.2, 0),
-    turn(box(w, 0.75, 0.18, p.main, 0, 0.78, -0.3), -0.12),
-    cyl(0.1, w, p.main, 0, 1.15, -0.35, 0.1, 10).rotateZ(Math.PI / 2),
+    box(w + 0.3, 0.16, 0.74, woodMat, 0, 0.22, 0),
+    turn(puff(w + 0.34, 0.8, 0.28, p.main, 0, 0.78, -0.3), -0.12),
+    turn(
+      puff(0.42, 0.42, 0.16, cream, -w / 2 + 0.27, 0.72, -0.06),
+      -0.3,
+      0,
+      0.2,
+    ),
   ];
-  for (const s of [-1, 1])
-    parts.push(
-      box(0.2, 0.42, 0.75, p.main, s * (w / 2 + 0.08), 0.5, 0),
-      cyl(0.12, 0.75, p.main, s * (w / 2 + 0.08), 0.72, 0, 0.12, 10).rotateX(
-        Math.PI / 2,
-      ),
-    );
+  for (const s of [-1, 1]) {
+    parts.push(puff(0.26, 0.56, 0.84, p.main, s * (w / 2 + 0.1), 0.52, 0.01));
+    for (const z of [-0.28, 0.28])
+      parts.push(turned(0.045, 0.16, timberMat, s * (w / 2 + 0.05), 0, z));
+  }
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) / 2) * 0.75;
-    parts.push(box(0.71, 0.18, 0.62, p.pale, x, 0.44, 0.06));
+    parts.push(puff(0.76, 0.24, 0.72, p.pale, x, 0.42, 0.07));
   }
-  parts.push(
-    turn(box(0.36, 0.36, 0.12, cream, -w / 2 + 0.25, 0.7, -0.12), -0.3, 0, 0.2),
-  );
   return parts;
 }
 
 /** a small round table with candles */
 export const sideTable = () => [
   cyl(0.32, 0.05, woodMat, 0, 0.6, 0),
-  cyl(0.05, 0.58, timberMat, 0, 0.3, 0, 0.05, 8),
-  cyl(0.2, 0.04, timberMat, 0, 0.02, 0),
+  turned(0.07, 0.56, timberMat, 0, 0.03, 0, 12),
+  cyl(0.2, 0.04, timberMat, 0, 0.02, 0, 0.23),
   ...candle(-0.08, 0.62, 0.05),
   ...candle(0.1, 0.62, -0.04, 0.14),
   box(0.2, 0.04, 0.26, SPINES[0], 0.08, 0.645, 0.15),
@@ -210,7 +209,10 @@ export const potionShelf = () => [
 /** a long table for brewing: bottles, a book and candles */
 export const workbench = () => [
   box(2.8, 0.09, 0.7, woodMat, 0, 0.9, 0),
-  ...[-1.25, 1.25].map((x) => box(0.12, 0.86, 0.6, timberMat, x, 0.43, 0)),
+  ...[-1.25, 1.25].flatMap((x) =>
+    [-0.25, 0.25].map((z) => turned(0.07, 0.86, timberMat, x, 0, z)),
+  ),
+  box(2.6, 0.12, 0.56, timberMat, 0, 0.82, 0),
   box(2.4, 0.06, 0.5, timberMat, 0, 0.3, 0),
   ...[0, 1, 2, 3].flatMap((i) =>
     bottle(-1.2 + i * 0.24, 0.945, -0.15 + (i % 2) * 0.2, i + 1),
@@ -223,17 +225,20 @@ export const workbench = () => [
   ...[-0.8, 0.1, 0.8].flatMap((x, i) => bottle(x, 0.33, 0, i * 3)),
 ];
 
-/** barrels and a crate */
+const BARREL = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(
+  (y) => new THREE.Vector2(0.385 - 0.4 * (y - 0.4) ** 2, y),
+);
+/** two barrels */
 export const barrels = () => [
   ...[
     [-0.32, 0],
     [0.4, 0.05],
   ].flatMap(([x, z]) => [
-    cyl(0.32, 0.4, woodMat, x, 0.6, z, 0.38, 14),
-    cyl(0.38, 0.4, woodMat, x, 0.2, z, 0.32, 14),
-    cyl(0.375, 0.05, ironMat, x, 0.55, z, 0.38, 14),
-    cyl(0.36, 0.05, ironMat, x, 0.18, z, 0.35, 14),
-    cyl(0.29, 0.02, timberMat, x, 0.805, z, 0.29, 14),
+    mesh(new THREE.LatheGeometry(BARREL, 20), woodMat, x, 0, z),
+    ...[0.12, 0.27, 0.53, 0.68].map((y) =>
+      cyl(0.395 - 0.35 * (y - 0.4) ** 2, 0.045, ironMat, x, y, z),
+    ),
+    cyl(0.3, 0.02, timberMat, x, 0.77, z),
   ]),
 ];
 
@@ -399,6 +404,9 @@ export const tapestry = (/** @type {Paints} */ p) => [
 /** a bench with a cushion */
 export const bench = (/** @type {Paints} */ p) => [
   box(1.7, 0.07, 0.42, woodMat, 0, 0.38, 0),
-  box(1.6, 0.06, 0.38, p.main, 0, 0.44, 0),
-  ...[-0.7, 0.7].map((x) => box(0.09, 0.35, 0.38, timberMat, x, 0.18, 0)),
+  puff(1.62, 0.12, 0.42, p.main, 0, 0.44, 0),
+  ...[-0.72, 0.72].flatMap((x) =>
+    [-0.14, 0.14].map((z) => turned(0.045, 0.35, timberMat, x, 0, z)),
+  ),
+  box(1.4, 0.05, 0.06, timberMat, 0, 0.12, 0),
 ];

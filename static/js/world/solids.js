@@ -111,3 +111,50 @@ export const tongue = (
   }
   return mesh(geo, m, x, y, z);
 };
+/** a post turned on a lathe, `h` high from its foot at y */
+export const turned = (
+  /** @type {number} */ r,
+  /** @type {number} */ h,
+  /** @type {M} */ m,
+  x = 0,
+  y = 0,
+  z = 0,
+  seg = 8,
+) => {
+  const outline = [
+    [0.8, 0],
+    [1, 0.06],
+    [0.55, 0.13],
+    [0.75, 0.3],
+    [1, 0.55],
+    [0.8, 0.74],
+    [0.5, 0.8],
+    [1, 0.87],
+    [1, 1],
+  ].map(([a, b]) => new THREE.Vector2(a * r, b * h));
+  return mesh(new THREE.LatheGeometry(outline, seg), m, x, y, z);
+};
+/** a stuffed cushion */
+export const puff = (
+  /** @type {number} */ w,
+  /** @type {number} */ h,
+  /** @type {number} */ d,
+  /** @type {M} */ m,
+  x = 0,
+  y = 0,
+  z = 0,
+) => {
+  const geo = new THREE.SphereGeometry(1, 20, 10),
+    at = geo.attributes.position;
+  const full = (/** @type {number} */ v, /** @type {number} */ k) =>
+    Math.sign(v) * Math.abs(v) ** k;
+  for (let i = 0; i < at.count; i++)
+    at.setXYZ(
+      i,
+      (full(at.getX(i), 0.35) * w) / 2,
+      (full(at.getY(i), 0.6) * h) / 2,
+      (full(at.getZ(i), 0.35) * d) / 2,
+    );
+  geo.computeVertexNormals();
+  return mesh(geo, m, x, y, z);
+};

@@ -28,7 +28,8 @@ export const skyMat = new THREE.ShaderMaterial({
     void main() {
       vec3 dir = normalize(vP - cameraPosition);
       if (dir.y < 0.0) discard;
-      vec3 col = mix(vec3(1.0), vec3(0.008, 0.012, 0.04), night);   // pure white by day, deep blue-black by night
+      vec3 day = mix(vec3(0.05, 0.2, 0.6), vec3(0.42, 0.63, 0.88), exp(-max(dir.y, 0.0) * 4.0));   // deep blue overhead, pale at the horizon
+      vec3 col = mix(day, vec3(0.008, 0.012, 0.04), night);   // deep blue-black by night
       col = mix(col, vec3(1.0, 0.45, 0.22), dusk * exp(-dir.y * 3.5) * 0.8);   // orange along the horizon at sunrise and sunset
       vec3 cell = floor(dir * 220.0);
       float star = step(0.997, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
@@ -41,7 +42,7 @@ export const skyMat = new THREE.ShaderMaterial({
       float cover = 0.0;
       if (steps > 0.5 && dir.y > 0.04) {
         float t0 = (35.0 - cameraPosition.y) / dir.y, dt = (60.0 / dir.y) / steps;   // clouds sit at fixed world heights, so walking about moves you under them
-        float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // evenly spread, so the edges of the clouds are smooth, not speckled
         float T = 1.0, lit = 0.0;
         for (int i = 0; i < 12; i++) {
           if (float(i) >= steps || T < 0.02) break;
@@ -65,7 +66,7 @@ export const skyMat = new THREE.ShaderMaterial({
       float az = atan(dot(dir, sy), dot(dir, sx));
       float st = pow(0.5 + 0.5 * sin(az * 9.0 + 0.7 + time * 0.02), 2.0) * (0.55 + 0.45 * sin(az * 29.0 + 2.0 - time * 0.03)) * (0.45 + 0.55 * sin(az * 5.0 + 1.0 + time * 0.01));
       float shine = 1.0 * exp(-ang * 4.0) + 0.9 * exp(-ang * 0.7);   // strong near the sun, still reaching far across the sky
-      col = mix(col, vec3(1.0, 0.8, 0.5), clamp(max(st, 0.0) * shine * 1.7 * smoothstep(0.0, 0.3, dir.y), 0.0, 0.92) * (1.0 - 0.65 * cover) * smoothstep(0.04, 0.075, ang) * (1.0 - moon) * bodyUp);   // none over the disc itself
+      col = mix(col, vec3(1.0, 0.8, 0.5), clamp(max(st, 0.0) * shine * 0.6 * smoothstep(0.0, 0.3, dir.y), 0.0, 0.92) * (1.0 - 0.65 * cover) * smoothstep(0.04, 0.075, ang) * (1.0 - moon) * bodyUp);   // none over the disc itself
       gl_FragColor = vec4(col, 1.0);
     }`,
   side: THREE.BackSide,
@@ -125,7 +126,7 @@ export const oceanMat = new THREE.ShaderMaterial({
       col *= mix(0.6, 1.0, sunny);                         // cloud shadows drift over the water
       col *= mix(vec3(1.0), vec3(0.08, 0.11, 0.22), night);
       col += mix(vec3(1.0, 0.96, 0.88), vec3(0.3, 0.4, 0.65), moon) * bodyUp * pow(max(dot(reflect(-V, n), sunDir), 0.0), 220.0) * 0.5 * sunny;   // sun glint
-      col = mix(col, mix(vec3(1.0), vec3(0.008, 0.012, 0.04), night), smoothstep(150.0, 800.0, dist) * 0.65);   // haze toward the horizon
+      col = mix(col, mix(vec3(0.42, 0.63, 0.88), vec3(0.008, 0.012, 0.04), night), smoothstep(150.0, 800.0, dist) * 0.65);   // haze toward the horizon
       gl_FragColor = vec4(col, 1.0);
     }`,
 });

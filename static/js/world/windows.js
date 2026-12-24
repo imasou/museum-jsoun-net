@@ -3,9 +3,9 @@
 // of four arrangements, never the one below it, so a tower does not repeat
 // itself like a block of flats.
 import * as THREE from "three";
-import { box, ironMat, paleStoneMat, timberMat } from "./materials.js";
+import { box, ironMat, paleStoneMat, timberMat, woodMat } from "./materials.js";
 import { GREENS, Leaves, clump, flower } from "./foliage.js";
-import { cyl, mesh } from "./solids.js";
+import { cone, cyl, mesh, turn } from "./solids.js";
 
 /**
  * An opening in a wall: its middle along the wall, width, sill and height in
@@ -59,18 +59,28 @@ function outline({ w, h, look }, inset) {
     path = new THREE.Path();
   if (look === "round") return path.absarc(0, h / 2, r, 0, Math.PI * 2, true);
   const foot = look === "door" ? 0 : inset;
+  path.moveTo(r, foot);
   if (look === "wide") {
     // a low arch
     const spring = h - 0.7;
-    path.moveTo(-r, foot).lineTo(r, foot).lineTo(r, spring);
+    path.lineTo(r, spring);
     path.quadraticCurveTo(r * 0.75, h - inset, 0, h - inset);
-    return path.quadraticCurveTo(-r * 0.75, h - inset, -r, spring);
+    path.quadraticCurveTo(-r * 0.75, h - inset, -r, spring);
+    return path.lineTo(-r, foot);
   }
-  path
-    .moveTo(-r, foot)
-    .lineTo(r, foot)
-    .lineTo(r, h - w / 2);
-  return path.absarc(0, h - w / 2, r, 0, Math.PI, false);
+  path.lineTo(r, h - w / 2).absarc(0, h - w / 2, r, 0, Math.PI, false);
+  return path.lineTo(-r, foot);
+}
+
+/** a plain frame round an opening, standing out on both sides of the wall @param {Opening} o */
+function frame(o) {
+  const shape = new THREE.Shape(outline(o, -0.16).getPoints(6));
+  shape.holes.push(outline(o, 0.08));
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    ...{ depth: 0.76, curveSegments: 6 },
+    ...{ bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 },
+  });
+  return mesh(geo, paleStoneMat, 0, 0, -0.38);
 }
 
 /** the stone round an opening, filling the corners its box leaves @param {Opening} o */
@@ -129,21 +139,73 @@ function bars({ w, h, look }) {
   return parts;
 }
 
+/** one shutter: boards, two rails and a slanting brace, hinges and a heart @returns {THREE.Mesh[]} */
+function shutter(
+  /** @type {number} */ x,
+  /** @type {number} */ wide,
+  /** @type {number} */ tall,
+  /** @type {THREE.Material} */ color,
+) {
+  const n = 4;
+  const brace = box(
+    Math.hypot(wide, tall * 0.56) - 0.12,
+    0.08,
+    0.04,
+    timberMat,
+    x,
+    tall / 2,
+    0.47,
+  );
+  brace.rotation.z = Math.sign(x) * Math.atan2(tall * 0.56, wide);
+  return [
+    ...Array.from({ length: n }, (_, i) =>
+      box(
+        wide / n - 0.012,
+        tall - (i % 2) * 0.03,
+        0.06,
+        color,
+        x + ((i + 0.5) / n - 0.5) * wide,
+        tall / 2,
+        0.42,
+      ),
+    ),
+    brace,
+    ...[0.2, 0.8].flatMap((t) => [
+      box(wide, 0.11, 0.05, timberMat, x, tall * t, 0.47),
+      box(
+        wide * 0.6,
+        0.04,
+        0.03,
+        ironMat,
+        x - Math.sign(x) * wide * 0.2,
+        tall * t,
+        0.51,
+      ),
+    ]),
+  ];
+}
+
 /** what hangs outside: shutters, and a box of flowers @param {Opening} o @param {THREE.Material} main @param {boolean} flowers */
 function outside({ w, h, look }, main, flowers) {
   const parts = [];
   if (look === "arch" && w > 1.2)
-    for (const side of [-1, 1]) {
-      const x = side * (w / 2 + w / 4);
-      const tall = h - w * 0.2;
+    for (const side of [-1, 1])
       parts.push(
-        box(w / 2 - 0.08, tall, 0.06, main, x, tall / 2, 0.36),
-        box(w / 2 - 0.08, 0.1, 0.03, timberMat, x, tall * 0.2, 0.4),
-        box(w / 2 - 0.08, 0.1, 0.03, timberMat, x, tall * 0.8, 0.4),
+        ...shutter(
+          side * (w / 2 + 0.32 + w / 4),
+          w / 2 - 0.08,
+          h - w * 0.2,
+          main,
+        ),
       );
-    }
   if (flowers && look !== "round") {
-    parts.push(box(w * 0.92, 0.24, 0.32, timberMat, 0, -0.16, 0.52));
+    parts.push(
+      box(w * 0.92, 0.24, 0.32, timberMat, 0, -0.16, 0.52),
+      box(w * 0.96, 0.05, 0.38, woodMat, 0, -0.05, 0.52),
+      ...[-1, 1].map((s) =>
+        turn(box(0.07, 0.34, 0.07, ironMat, s * w * 0.36, -0.34, 0.46), 0.7),
+      ),
+    );
     const n = Math.round(w * 3.2),
       roll = () => Math.abs(Math.sin((seed += 12.9898) * 43.7585)) % 1;
     const green = new Leaves();
@@ -170,16 +232,44 @@ function outside({ w, h, look }, main, flowers) {
 }
 let seed = 1;
 
+/** a curtain in folds, tied back towards the wall */
+function drape(
+  /** @type {number} */ x,
+  /** @type {number} */ h,
+  /** @type {THREE.Material} */ cloth,
+  /** @type {number} */ side,
+) {
+  const geo = new THREE.CylinderGeometry(1, 1, h + 0.2, 30, 7),
+    p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getZ(i), p.getX(i)),
+      r = Math.hypot(p.getX(i), p.getZ(i)),
+      t = p.getY(i) / (h + 0.2) + 0.5;
+    const tied = 1 - 0.55 * Math.exp(-(((t - 0.38) * 5) ** 2)),
+      fold = 1 + 0.16 * Math.sin(a * 7);
+    p.setX(i, r * fold * 0.27 * tied * Math.cos(a) + side * 0.1 * (1 - tied));
+    p.setZ(i, r * fold * 0.09 * Math.sin(a));
+  }
+  geo.computeVertexNormals();
+  return mesh(geo, cloth, x, h / 2, -0.43);
+}
+
 /** curtains inside a big window @param {Opening} o @param {THREE.Material} cloth */
 function curtains({ w, h, look }, cloth) {
   if (look === "door" || look === "round" || w < 2) return [];
   const parts = [cyl(0.03, w + 1.2, timberMat, 0, h + 0.12, -0.42, 0.03, 8)];
   parts[0].rotation.z = Math.PI / 2;
+  for (const s of [-1, 1])
+    parts.push(
+      turn(
+        cone(0.06, 0.16, timberMat, s * (w / 2 + 0.66), h + 0.12, -0.42, 8),
+        0,
+        0,
+        -s * (Math.PI / 2),
+      ),
+    );
   for (const side of [-1, 1])
-    for (let k = 0; k < 3; k++) {
-      const x = side * (w / 2 + 0.38 - k * 0.15);
-      parts.push(cyl(0.09, h + 0.2, cloth, x, h / 2, -0.42, 0.1, 8));
-    }
+    parts.push(drape(side * (w / 2 + 0.2), h, cloth, side));
   return parts;
 }
 
@@ -191,9 +281,10 @@ function curtains({ w, h, look }, cloth) {
  * @param {boolean} flowers
  */
 export function windowParts(o, { main, cloth }, flowers) {
-  if (o.look === "door") return [surround(o)];
+  if (o.look === "door") return [surround(o), frame(o), keystone(o)];
   return [
     surround(o),
+    frame(o),
     box(o.w + 0.36, 0.14, 0.96, paleStoneMat, 0, -0.04, 0),
     ...[-1, 1].map((s) =>
       box(0.16, 0.24, 0.22, paleStoneMat, s * (o.w / 2 - 0.05), -0.2, 0.4),

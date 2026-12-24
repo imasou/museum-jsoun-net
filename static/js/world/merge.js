@@ -3,7 +3,6 @@
 // shadows), so whatever never moves is baked into one mesh per material.
 import * as THREE from "three";
 import { FLOOR_HEIGHT } from "../core/config.js";
-import { BRUSH, skinOn } from "./skins.js";
 
 /** darker where walls and furniture meet the floor or the ceiling
  * @param {number} y @param {number} up how far the surface faces up
@@ -56,15 +55,12 @@ export function merge(meshes, material, light = null, indoors = true) {
     normal = new Float32Array(vertices * 3),
     color = light ? new Float32Array(vertices * 3) : null,
     lamp = new Float32Array(light ? vertices : 0),
-    skin = new Float32Array(light ? vertices * 3 : 0),
     index = new Uint32Array(corners);
   let v = 0,
     c = 0;
   for (const mesh of meshes) {
     const g = mesh.geometry;
     mesh.updateWorldMatrix(true, false);
-    const own = light ? g.attributes.position.array.slice() : [],
-      ownNormal = light ? g.attributes.normal.array.slice() : [];
     g.applyMatrix4(mesh.matrixWorld); // each solid has a geometry of its own
     const n = g.attributes.position.count;
     position.set(g.attributes.position.array, v * 3);
@@ -74,11 +70,8 @@ export function merge(meshes, material, light = null, indoors = true) {
       if (g.attributes.color) color.set(g.attributes.color.array, v * 3);
       else for (let i = 0; i < n; i++) m.color.toArray(color, (v + i) * 3);
     }
-    if (light && color) {
-      const { userData } = /** @type {THREE.Material} */ (mesh.material);
-      skinOn(g, own, ownNormal, userData.skin ?? BRUSH, skin, v);
+    if (light && color)
       lightUp(light, position, normal, v, v + n, lamp, color, indoors);
-    }
     const count = g.index?.count ?? n;
     for (let i = 0; i < count; i++)
       index[c + i] = v + (g.index ? g.index.getX(i) : i);
@@ -90,10 +83,7 @@ export function merge(meshes, material, light = null, indoors = true) {
   geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
   geo.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
   if (color) geo.setAttribute("color", new THREE.BufferAttribute(color, 3));
-  if (light) {
-    geo.setAttribute("lamp", new THREE.BufferAttribute(lamp, 1));
-    geo.setAttribute("skin", new THREE.BufferAttribute(skin, 3));
-  }
+  if (light) geo.setAttribute("lamp", new THREE.BufferAttribute(lamp, 1));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   const out = new THREE.Mesh(geo, material);
   out.castShadow = out.receiveShadow = true;

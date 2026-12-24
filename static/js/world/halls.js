@@ -31,8 +31,7 @@ import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
 import { beam, limitBeams, settleBeams, shaftMat } from "./shafts.js";
 import * as THREE from "three";
-import { PLANKS, SHINGLE } from "./skins.js";
-import { mesh } from "./solids.js";
+import { cone, mesh, turned } from "./solids.js";
 import { makeObj } from "./items.js";
 import { merge } from "./merge.js";
 import { shareCloud } from "./clouds.js";
@@ -180,12 +179,17 @@ scene.add(platform);
 export const HALL_INNER = HALL_HALF - WALL_THICKNESS / 2; // distance from a hall's centre to its inner wall faces
 // a small table for the thing to rest on
 function makeTable() {
-  const table = new THREE.Group();
+  const table = new THREE.Group(),
+    tall = TABLE_HEIGHT - 0.05;
   table.add(box(0.95, 0.05, 0.95, woodMat, 0, TABLE_HEIGHT - 0.025, 0));
-  const legHeight = TABLE_HEIGHT - 0.05;
-  for (const x of [-0.4, 0.4])
-    for (const z of [-0.4, 0.4])
-      table.add(box(0.07, legHeight, 0.07, woodMat, x, legHeight / 2, z));
+  for (const s of [-1, 1]) {
+    table.add(
+      box(0.76, 0.1, 0.03, timberMat, 0, tall - 0.05, s * 0.39),
+      box(0.03, 0.1, 0.76, timberMat, s * 0.39, tall - 0.05, 0),
+    );
+    for (const z of [-0.39, 0.39])
+      table.add(turned(0.05, tall, woodMat, s * 0.39, 0, z, 6));
+  }
   return table;
 }
 
@@ -390,8 +394,22 @@ function flight(x0, x1, zStart, tops, run, y0 = 0, dir = -1) {
   m.rotation.y = (-dir * Math.PI) / 2;
   m.position.set(dir < 0 ? x0 : x1, y0, 0);
   still.push(m);
+  panelStairs(x0, x1, zStart, tops, run, y0, dir);
   tops.forEach((t, k) => {
     const [a, b] = [zStart + dir * k * run, zStart + dir * (k + 1) * run];
+    // a board on each step, its nose over the one below
+    const mid = (a + b) / 2 - dir * 0.03;
+    still.push(
+      box(
+        x1 - x0 + 0.04,
+        0.05,
+        run + 0.06,
+        woodMat,
+        (x0 + x1) / 2,
+        y0 + t - 0.015,
+        mid,
+      ),
+    );
     solid(x0, Math.min(a, b), x1, Math.max(a, b), y0, y0 + t);
   });
 }
@@ -410,6 +428,28 @@ function stairBand(/** @type {number} */ w) {
   const wall = HALL_INNER - 0.05,
     x1 = w % 2 === 0 ? wall : wall - STAIR_WIDTH - SPINE;
   return { x0: x1 - STAIR_WIDTH, x1, dir: w % 2 === 0 ? -1 : 1 };
+}
+
+/** a sloping board, a skirting and posts on the sides of a flight @type {(x0: number, x1: number, zStart: number, tops: number[], run: number, y0: number, dir: number) => void} */
+function panelStairs(x0, x1, zStart, tops, run, y0, dir) {
+  const long = tops.length * run,
+    high = tops[tops.length - 1],
+    slope = Math.atan2(high, long);
+  for (const x of [x0, x1]) {
+    const board = box(0.05, 0.24, Math.hypot(long, high) - 0.5, timberMat);
+    board.position.set(x, y0 + high / 2 - 0.22, zStart + (dir * long) / 2);
+    board.rotation.x = -dir * slope;
+    still.push(board);
+    still.push(
+      box(0.05, 0.16, long, timberMat, x, y0 + 0.09, zStart + (dir * long) / 2),
+    );
+    for (let d = 1.4; d < long; d += 1.1) {
+      const tall = (d / long) * high - 0.3;
+      still.push(
+        box(0.05, tall, 0.12, timberMat, x, y0 + tall / 2, zStart + dir * d),
+      );
+    }
+  }
 }
 
 /** each side of a floor: the wall it is in, which way is out, and how to turn its windows */
@@ -496,10 +536,34 @@ function ceiling(hx, w) {
   block(h1, hz0, x1, hz1, y0, y1, floorMat);
   // rails along the hole, clear of the top step, and across its far end
   const [r0, r1] = band.dir < 0 ? [hz0 + 0.6, hz1] : [hz0, hz1 - 0.6];
-  block(h0 - SPINE, r0, h0, r1, y1, y1 + 1, timberMat);
-  if (band.dir > 0) block(h1, r0, h1 + SPINE, r1, y1, y1 + 1, timberMat);
+  railing(h0 - SPINE, r0, h0, r1, y1);
+  if (band.dir > 0) railing(h1, r0, h1 + SPINE, r1, y1);
   const end = band.dir < 0 ? hz1 - 0.1 : hz0;
-  block(h0, end, h1, end + 0.1, y1, y1 + 1, timberMat);
+  railing(h0, end, h1, end + 0.1, y1);
+}
+
+/** a handrail on turned posts, a metre high @type {(x0: number, z0: number, x1: number, z1: number, y: number) => void} */
+function railing(x0, z0, x1, z1, y) {
+  solid(x0, z0, x1, z1, y, y + 1);
+  const [w, d] = [x1 - x0, z1 - z0],
+    [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  still.push(
+    box(w + 0.05, 0.08, d + 0.05, woodMat, cx, y + 0.96, cz),
+    box(w, 0.07, d, timberMat, cx, y + 0.1, cz),
+  );
+  const long = Math.max(w, d),
+    n = Math.round(long / 0.24);
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n - 0.5) * (long - 0.1),
+      [x, z] = w > d ? [cx + t, cz] : [cx, cz + t];
+    if (i && i < n)
+      still.push(turned(0.035, 0.82, timberMat, x, y + 0.12, z, 6));
+    else
+      still.push(
+        box(0.13, 1.06, 0.13, timberMat, x, y + 0.53, z),
+        cone(0.09, 0.14, woodMat, x, y + 1.13, z, 4),
+      );
+  }
 }
 
 /**
@@ -561,7 +625,7 @@ function build(/** @type {number} */ b) {
     ...GROUND_LAMPS,
   ]);
   for (let w = 0; w < n; w++) {
-    floorWalls(b, w, { main: paint(main.color, PLANKS), cloth: pale });
+    floorWalls(b, w, { main, cloth: pale });
     ceiling(hx, w);
     stairs(hx, w);
     furnish(b, w, hx);
@@ -569,8 +633,7 @@ function build(/** @type {number} */ b) {
   const span = 2 * HALL_HALF + WALL_THICKNESS;
   still.push(box(span, 0.02, span, floorMat, hx, 0, 0)); // the ground floor, 1 cm proud of the lawn (visual only)
   dressUp({
-    ...{ hx, floors: n, tile: paint(tile, SHINGLE), roll: dice(b + 7) },
-    darkTile: paint(tile.clone().multiplyScalar(0.72), SHINGLE),
+    ...{ hx, floors: n, tile: paint(tile), roll: dice(b + 7) },
     put: (...parts) => still.push(...parts),
     solid: (o) => solid(o.x0, o.z0, o.x1, o.z1, o.y0, o.y1),
     pillar: (cx, cz, r, y0, y1) => {
