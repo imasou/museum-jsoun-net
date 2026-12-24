@@ -7,7 +7,7 @@ import { PLANETS, planAt, surface, turnBack } from "../core/planets.js";
 import { castles, covered, isCircle, props } from "../world/bumps.js";
 import { fromPath } from "../world/paths.js";
 
-export const HALF = 50, // metres of the plan it covers, either way
+export const HALF = 58, // metres of the plan it covers, either way
   PX = 6; // pixels a metre
 const W = 2 * HALF * PX;
 
@@ -51,6 +51,19 @@ function clearPaths(/** @type {Uint8Array} */ mask, /** @type {number} */ i) {
       if (fromPath(i, x, z) < ragged - 0.1) mask[k] = 0;
     }
 }
+const SHADE = 18; // metres: how far the willow's crown reaches
+/** little grass grows in the shade of the willow, in tufts */
+function thinUnderWillow(/** @type {Uint8Array} */ mask) {
+  const out = Math.ceil(SHADE * PX);
+  let a = 7;
+  for (let v = -out; v < out; v++)
+    for (let u = -out; u < out; u++) {
+      a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+      const shade = 1 - Math.hypot(u, v) / out;
+      if (a / 2 ** 32 < Math.min(0.86, shade * 2.2))
+        mask[(v + W / 2) * W + u + W / 2] = 0;
+    }
+}
 /** @type {Map<number, THREE.DataTexture>} */
 const masks = new Map();
 export const lawnMask = (/** @type {number} */ i) => masks.get(i);
@@ -59,6 +72,7 @@ export function makeMask(/** @type {number} */ i) {
   const p = PLANETS[i],
     mask = new Uint8Array(W * W).fill(255);
   clearPaths(mask, i);
+  if (!i) thinUnderWillow(mask);
   const floor = p.y + p.h + 0.1;
   const walls = castles[i].filter((o) => o.y0 < floor && o.y1 > floor);
   for (const o of [...covered[i], ...walls])

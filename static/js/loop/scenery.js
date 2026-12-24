@@ -3,7 +3,6 @@
 import { REDUCED_MOTION } from "../core/config.js";
 import { state } from "../core/state.js";
 import { player, stance } from "../player/physics.js";
-import { floatBeacons } from "../world/castle.js";
 import { U_CLOUD } from "../world/clouds.js";
 import { lightLamps } from "../world/lamps.js";
 import { followLight } from "../world/light.js";
@@ -16,6 +15,5 @@ export function updateScenery(dt) {
   // millisecond.
   U_CLOUD.cloudTime.value = REDUCED_MOTION ? 0 : currentTime() % 8192;
   lightLamps(dt, state.flight !== null && state.flight.time > 2.5);
-  floatBeacons();
   return followLight(player, stance);
 }

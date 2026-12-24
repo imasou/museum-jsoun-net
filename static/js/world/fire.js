@@ -11,7 +11,7 @@ const FLAME = 0,
   SPARK = 2,
   GLOW = 3,
   BEAM = 4,
-  MOTE = 5; // the last two are cool light: the launchers
+  MOTE = 5; // the last two are magic light: the launchers
 
 export const fireMat = new THREE.ShaderMaterial({
   uniforms: {
@@ -67,8 +67,8 @@ export const fireMat = new THREE.ShaderMaterial({
       float tongue = texture(noise, vec3(u * 0.2 + seed * 3.0, y * 0.045 - t * 0.2, seed * 5.0)).r;
       float lick = texture(noise, vec3(u * 0.55 + seed, y * 0.11 - t * 0.55, seed * 2.0)).r;
       float body = 1.0 - pow(abs(u), 1.5);
-      float heat = body * (0.16 + 1.15 * tongue * tongue + 0.36 * tongue) - y * (0.55 + 0.75 * lick);
-      float a = smoothstep(0.0, 0.07, heat) * smoothstep(0.0, 0.06, y + 0.02);
+      float heat = body * (1.0 - 0.45 * y * y) * (0.16 + 1.15 * tongue * tongue + 0.36 * tongue) - y * (0.55 + 0.75 * lick);
+      float a = smoothstep(0.0, 0.07, heat) * smoothstep(0.0, 0.06, y + 0.02) * smoothstep(1.0, 0.82, y);
       return vec4(heatColour(heat * 2.3) * a * 1.2, a * 0.75);
     }
     void main() {
@@ -88,10 +88,10 @@ export const fireMat = new THREE.ShaderMaterial({
       } else if (vKind.x < 4.5) {
         float n = texture(noise, vec3(vAt.x * 0.1 + seed, vAt.y * 0.35 - cloudTime * 0.16, seed)).r;
         float a = pow(max(1.0 - abs(vAt.x), 0.0), 1.6) * pow(1.0 - vAt.y, 1.5) * (0.35 + 0.9 * n) * smoothstep(0.0, 0.03, vAt.y);
-        gl_FragColor = vec4(mix(vec3(0.3, 0.55, 1.0), vec3(0.45, 1.0, 0.95), vAt.y) * a * 0.75, 0.0);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.5, 0.16), vec3(1.0, 0.8, 0.42), vAt.y) * a * 0.75, 0.0);
       } else {
         float a = smoothstep(1.0, 0.1, d) * (1.0 - life) * smoothstep(0.0, 0.1, life);
-        gl_FragColor = vec4(vec3(0.5, 0.95, 1.0) * a * 1.4, a * 0.2);
+        gl_FragColor = vec4(vec3(1.0, 0.82, 0.45) * a * 1.4, a * 0.2);
       }
       gl_FragColor *= vLit;
       if (gl_FragColor.a + gl_FragColor.r + gl_FragColor.b < 0.004) discard;

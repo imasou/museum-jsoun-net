@@ -1,5 +1,5 @@
 // @ts-check
-// Launchers: a carved stone with a shaft of light over it. Step on one and it
+// Launchers: a carved stone with a shaft of warm light over it. Step on one and it
 // throws you to another planet, or up a tower of a castle. It gives you a speed
 // and nothing else: from there on you fall freely (core/orbit.js).
 import * as THREE from "three";
@@ -10,8 +10,8 @@ import { above, nearest, turnBack } from "../core/planets.js";
 import { player, stance, wrap } from "../player/physics.js";
 import { beside, castles, props } from "./bumps.js";
 import { beamOfLight } from "./fire.js";
-import { glowPaint, paleStoneMat, stoneMat } from "./materials.js";
-import { lathe, round, set } from "./ornament.js";
+import { glowPaint, ironMat, paleStoneMat, stoneMat } from "./materials.js";
+import { finial, lathe, round } from "./ornament.js";
 import { cyl, mesh, ring, turn } from "./solids.js";
 
 /** @typedef {import("../core/planets.js").Vec} Vec */
@@ -26,8 +26,8 @@ export const PAD_R = 1.05;
 
 /** what a launcher looks like, `s` times the usual size @returns {THREE.Mesh[]} */
 export function padParts(s = 1, high = 9) {
-  const light = glowPaint(0x7fe9ff),
-    soft = glowPaint(0x2f7fb0);
+  const light = glowPaint(0xffdc8c),
+    soft = glowPaint(0x8c5a24);
   return [
     lathe(
       [
@@ -53,14 +53,11 @@ export function padParts(s = 1, high = 9) {
       const ray = mesh(new THREE.ShapeGeometry(shape), light, 0, 0.118, 0);
       return [turn(ray, -Math.PI / 2, 0, 0)];
     }),
-    ...round(5, () => {
-      const shard = mesh(new THREE.OctahedronGeometry(0.15 * s), light);
-      shard.scale.y = 2.2;
-      return [
-        ...set([shard], 0, 0.55, 1.62 * s),
-        cyl(0.07 * s, 0.3, paleStoneMat, 0, 0.2, 1.62 * s, 0.13 * s, 8),
-      ];
-    }),
+    turn(ring(0.62 * s, 0.025, light, 0, 0.12, 0), Math.PI / 2),
+    ...round(5, () => [
+      cyl(0.09 * s, 0.34, paleStoneMat, 0, 0.2, 1.62 * s, 0.14 * s, 8),
+      finial(0.3 * s, ironMat, 0, 0.37, 1.62 * s),
+    ]),
     ...beamOfLight(1.0 * s, high),
   ];
 }

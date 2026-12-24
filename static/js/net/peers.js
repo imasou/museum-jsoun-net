@@ -1,7 +1,12 @@
 // @ts-check
 // Other people: a plain figure with a name over it, matte white, with two black eyes.
 import * as THREE from "three";
-import { BODY_RADIUS, BODY_HEIGHT, EYE_HEIGHT } from "../core/config.js";
+import {
+  BODY_RADIUS,
+  BODY_HEIGHT,
+  EYE_HEIGHT,
+  SITTING,
+} from "../core/config.js";
 import { frameAt, turnBy } from "../core/planets.js";
 import { tread } from "../grass/trail.js";
 import { drawDevice } from "../ui/devices.js";
@@ -21,6 +26,9 @@ import { newTrack, record, shownPose } from "./smoothing.js";
  * @property {{ x: number, y: number, z: number }} target their feet, as drawn
  * @property {number} zoom
  * @property {number} shownZoom eased copy
+ * @property {number} sit how high their seat is, or the last one was
+ * @property {boolean} [seated]
+ * @property {number} low eased from 0, standing, to 1, sitting
  * @property {boolean} grounded
  * @property {number | null} [ping]
  * @property {number} [hurt] seconds of red flash left
@@ -61,7 +69,9 @@ function label(name, device) {
   pen.font = "600 56px 'JetBrains Mono', ui-monospace, monospace";
   pen.textAlign = "left";
   pen.textBaseline = "middle";
-  pen.fillStyle = getComputedStyle(document.body).color || "#1d1d1b";
+  pen.fillStyle = "#f3efe4"; // pale, with a dark glow: it is always night
+  pen.shadowColor = "#10131f";
+  pen.shadowBlur = 10;
   const icon = 48;
   const gap = 14;
   const width = Math.min(pen.measureText(name).width, 512 - icon - gap);
@@ -111,7 +121,7 @@ function makeFigure(name, device) {
  */
 export function addPeer(
   scene,
-  { id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping, t },
+  { id, name, device, x, y, z, yaw, pitch, zoom, sit, grounded, ping, t },
 ) {
   let peer = peers.get(id);
   if (!peer) {
@@ -131,6 +141,7 @@ export function addPeer(
       target: { x, y, z },
       zoom: zoom ?? 1,
       shownZoom: zoom ?? 1,
+      ...{ sit: 0, low: 0 },
       grounded: grounded !== false,
     };
     peers.set(id, peer);
@@ -146,6 +157,8 @@ export function addPeer(
   }
   record(peer.track, { x, y, z, yaw, pitch: pitch ?? 0 }, t);
   peer.zoom = zoom ?? 1;
+  if (sit) peer.sit = sit;
+  peer.seated = Boolean(sit);
 }
 
 /**
@@ -179,11 +192,22 @@ export const peerIds = () => [...peers.values()].map((p) => p.id);
  * @param {number} k
  */
 function placeFigure(peer, k) {
+  // sitting makes them shorter, and lifts them onto the seat
+  peer.low += ((peer.seated ? 1 : 0) - peer.low) * k * 0.6;
+  const tall = 1 - (1 - SITTING) * peer.low;
+  peer.figure.scale.y = tall;
+  peer.eyeGroup.scale.y = 1 / tall;
+  peer.label.scale.y = 0.4 / tall;
+  peer.label.position.y = CAPSULE_CENTER_Y + 0.1 / tall;
   const pose = shownPose(peer.track);
   if (pose) {
     peer.target = { x: pose.x, y: pose.y, z: pose.z };
     const { q } = frameAt(pose.x, pose.y, pose.z),
-      [x, y, z] = turnBy(q, [0, CAPSULE_CENTER_Y, 0]);
+      [x, y, z] = turnBy(q, [
+        0,
+        CAPSULE_CENTER_Y * tall + peer.sit * peer.low,
+        0,
+      ]);
     peer.figure.position.set(pose.x + x, pose.y + y, pose.z + z);
     peer.figure.quaternion
       .setFromAxisAngle(UP, pose.yaw) // body only yaws

@@ -14,7 +14,7 @@ import {
   TUFT,
   TWIG,
 } from "./leaves-map.js";
-import { glowPaint, leafMat, paint } from "./materials.js";
+import { leafMat, paint } from "./materials.js";
 import { cyl, mesh } from "./solids.js";
 import { Gather } from "./tiles.js";
 
@@ -22,22 +22,22 @@ const TAU = Math.PI * 2;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** @typedef {[THREE.ColorRepresentation, THREE.ColorRepresentation]} Shades dark and bright */
 export const GREENS = /** @type {Shades[]} */ ([
-  [0x1d5a5e, 0x86d8bc],
-  [0x2b4a7c, 0x93bdf0],
-  [0x4c3a80, 0xbfa2f0],
+  [0x48683a, 0xa9c46a],
+  [0x4b7039, 0x9cbd62],
+  [0x5a6f38, 0xbcc474],
 ]);
-export const FIR = /** @type {Shades} */ ([0x1c4a60, 0x74ccc0]);
+export const FIR = /** @type {Shades} */ ([0x2a5f48, 0x8cc47c]);
 const PETALS = /** @type {Shades[]} */ ([
-  [0x7a3a9c, 0xe0a0f0],
-  [0x2f7fb0, 0xa8ecff],
-  [0xb9b4e0, 0xf6f2ff],
-  [0x4a44b0, 0xa8a4ff],
+  [0x96304f, 0xd9849c],
+  [0xc08426, 0xecca6a],
+  [0xc9bfd6, 0xf6f2e6],
+  [0x5c4590, 0xa98fd0],
 ]);
-export const bark = paint(0x5d5168, "bark"),
-  rock = paint(0x77748e, "cliff"),
+export const bark = paint(0x6b5a4a, "bark"),
+  rock = paint(0xa3957c, "cliff"),
   sawn = paint(0xc09a68, "wood"),
-  stalk = paint(0x2f7a70),
-  pollen = paint(0xffe9a8);
+  stalk = paint(0x4f7a35),
+  pollen = paint(0xf0b83c);
 
 /** sprays of leaves: each a flat picture of a twig (leaves-map.js) */
 export class Sprays extends Gather {
@@ -302,7 +302,7 @@ export function firTree(roll) {
   }
   const core = mesh(
     new THREE.ConeGeometry(0.5, high - 2.4, 9),
-    paint(0x15323f),
+    paint(0x1d3b2e),
     0,
     high / 2 + 1.3,
     0,
@@ -590,6 +590,6 @@ export function toadstool(
   parts[2].rotation.z = -lean;
   return parts;
 }
-const CAP = glowPaint(0x58c8d8),
-  GILL = paint(0x9ad8e0),
+const CAP = paint(0x9c5f3c, "bark"),
+  GILL = paint(0xc9ab84),
   PALE = paint(0xdccfb4, "plaster");

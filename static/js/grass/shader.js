@@ -84,7 +84,7 @@ export const VERTEX_BODY = `#include <begin_vertex>
             + (wd * (lean + flutter) * H + pushed * H0 * 0.7) * bend
             + up * (t * H - (lean + flat_ * 0.6) * bend * H * 0.3 - 0.02);
           float dry = smoothstep(0.62, 1.0, roll.w * 0.55 + patchy * 0.5);
-          vColor = mix(vColor, vec3(0.2, 0.19, 0.5) * (0.35 + t), dry * 0.75) * (0.78 + 0.44 * r);   // no two blades quite alike
+          vColor = mix(vColor, vec3(0.42, 0.46, 0.14) * (0.35 + t), dry * 0.55) * (0.78 + 0.44 * r);   // no two blades quite alike
           vColor = mix(vColor, vec3(${GROUND_LIN}), smoothstep(14.0, 60.0, dist) * 0.6);   // far blades melt into the lawn colour
           vColor *= 1.0 + 0.5 * (gust - 0.35) * t;   // blades brighten as a gust bends them: the wind shows as light rolling over the lawn
         }`;

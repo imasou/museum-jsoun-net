@@ -494,7 +494,8 @@ body.night #compass,
 body.night #hint,
 body.night #cross,
 body.night #corner,
-body.night > :is(#open-editor, #open-rooms, #open-study, #open-travel) {
+body.night
+  > :is(#open-editor, #open-rooms, #open-study, #open-travel, #open-move) {
   text-shadow: 0 0 0.35em #10131f;
   --fg: #ebe9e4;
   --muted: #b4b3ae;
@@ -504,7 +505,8 @@ body.night #hint,
 body.night header {
   color: var(--muted);
 }
-body.night > :is(#open-editor, #open-rooms, #open-study, #open-travel),
+body.night
+  > :is(#open-editor, #open-rooms, #open-study, #open-travel, #open-move),
 body.night #corner,
 body.night header a,
 body.night header button,
@@ -621,11 +623,20 @@ header,
 #open-editor,
 #open-rooms,
 #open-study,
-#open-travel {
+#open-travel,
+#open-move {
   transition: opacity 0.6s;
 }
 body.quiet
-  :is(header, #corner, #open-editor, #open-rooms, #open-study, #open-travel) {
+  :is(
+    header,
+    #corner,
+    #open-editor,
+    #open-rooms,
+    #open-study,
+    #open-travel,
+    #open-move
+  ) {
   opacity: 0;
 }
 body.quiet :is(#touchbar, #pad) {
@@ -912,6 +923,16 @@ button:disabled {
   z-index: 3;
   left: 19rem;
   bottom: 1rem;
+}
+#open-move {
+  position: fixed;
+  z-index: 3;
+  left: 25.5rem;
+  bottom: 1rem;
+}
+#open-move.held {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
 }
 /* straight to a week: a row of numbers for each module */
 #travel {

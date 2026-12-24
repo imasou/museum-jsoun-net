@@ -16,7 +16,7 @@ import { scene } from "../core/renderer.js";
 import { makeMask } from "../grass/mask.js";
 import { boxSolid, roundSolid } from "./bumps.js";
 import { gateLamps } from "./castle.js";
-import { crystals } from "./crystal.js";
+import { furnishCourt } from "./courtyard.js";
 import { dice } from "./decor.js";
 import { blaze, smoke } from "./fire.js";
 import {
@@ -58,15 +58,17 @@ import {
   CASTLE_POSTS,
   COURT,
   HOME_POSTS,
+  HOMEWARD,
   LANDING,
   PADS,
   PAD_SPOTS,
   RING,
+  WALL,
   fromPath,
   pathsOf,
 } from "./paths.js";
 import { anywhere, footing, outside, place, polar } from "./place.js";
-import { water } from "./pool.js";
+import { water, waterfall } from "./pool.js";
 import { signsFor } from "./signs.js";
 import { cyl, mesh, turn } from "./solids.js";
 import { plantWillow } from "./willow.js";
@@ -78,7 +80,7 @@ const between = (/** @type {number} */ a, /** @type {number} */ b) =>
   a + (b - a) * roll();
 const pick = (/** @type {any[]} */ list) =>
   list[Math.floor(roll() * list.length)];
-const STONES = [0x7b8296, 0x727a8e, 0x868da0, 0x6a7186].map(
+const STONES = [0xa0968a, 0x948b80, 0xaca294, 0x8a8278].map(
   (c) => new THREE.Color(c),
 );
 
@@ -143,7 +145,8 @@ function layPaths(/** @type {Planet} */ p) {
       const x =
           (i + (Math.abs(Math.floor(j)) % 2) / 2 + between(-0.12, 0.12)) * SIZE,
         z = (Math.floor(j) * 0.87 + between(-0.12, 0.12)) * SIZE;
-      if (p.i && z < 11.8) continue; // the doorstep
+      // not through the halls
+      if (p.i && Math.abs(x) < 29 && z > -8 && z < 12.2) continue;
       if (fromPath(p.i, x, z) < -0.22) cobble(p, x, z, to);
     }
   const { index, ...corners } = to,
@@ -223,10 +226,10 @@ const seat = (
   /** @type {number} */ facing,
 ) =>
   place(p, bench(), {
-    ...{ x, z, round: facing, size: 1.2, seat: { x: 0, z: 0.08 } },
+    ...{ x, z, round: facing, size: 1.42, seat: { x: 0, z: 0.1, y: 0.65 } },
     solids: [
-      boxSolid(-1.1, -0.28, 1.1, 0.3, -1, 0.55),
-      boxSolid(-1.1, -0.52, 1.1, -0.28, -1, 1.15),
+      boxSolid(-1.38, -0.33, 1.38, 0.36, -1, 0.65),
+      boxSolid(-1.38, -0.61, 1.38, -0.33, -1, 1.36),
     ],
   });
 const campfire = () => [
@@ -243,13 +246,17 @@ const campfire = () => [
   ...smoke(0.32, 6, 0, 1.0, 0, 14),
 ];
 const POOL = 2.7,
-  RIM = 0.4;
-/** an open basin you can step into, a crystal on a pillar in the middle */
+  RIM = 0.4,
+  BOWL = 0.95,
+  BOWL_AT = 1.34;
+/** an open basin you can step into, sunk well into the ground, with a bowl on a
+ * pillar in the middle that the water runs over */
 const basin = () => [
   lathe(
     [
-      [POOL + 0.32, -0.3],
-      [POOL + 0.3, 0.1],
+      [POOL + 0.75, -1.2],
+      [POOL + 0.72, 0.06],
+      [POOL + 0.32, 0.1],
       [POOL + 0.2, 0.16],
       [POOL + 0.18, RIM - 0.12],
       [POOL + 0.3, RIM - 0.06],
@@ -261,8 +268,26 @@ const basin = () => [
     ...[paleStoneMat, 0, 0, 0, 48],
   ),
   cyl(POOL, 0.06, rockMat, 0, -0.02, 0, POOL, 40),
-  ...column(0.2, 0.95, paleStoneMat, 0, -0.02, 0, { twist: 1 }),
-  ...set(crystals(0.9, new THREE.Color(0x7ff0ff), roll), 0, 0.94, 0),
+  lathe(
+    [
+      [0.5, -0.02],
+      [0.46, 0.16],
+      [0.3, 0.24],
+      [0.17, 0.5],
+      [0.24, 0.72],
+      [0.17, 0.92],
+      [0.4, 1.06],
+      [0.86, 1.2],
+      [BOWL, BOWL_AT + 0.02],
+      [BOWL - 0.07, BOWL_AT + 0.02],
+      [0.7, BOWL_AT - 0.09],
+      [0.16, BOWL_AT - 0.1],
+      [0.13, BOWL_AT + 0.2],
+      [0.2, BOWL_AT + 0.27],
+      [0, BOWL_AT + 0.34],
+    ],
+    ...[paleStoneMat, 0, 0, 0, 32],
+  ),
 ];
 /** a clump of flowers taller than the grass */
 const flowers = () => {
@@ -335,9 +360,8 @@ const towards = (
   /** @type {number} */ tz,
 ) => Math.atan2(tx - x, tz - z);
 
-function furnishHome() {
-  for (const spot of HOME_POSTS) post(HOME, spot);
-  // the pool to the west, the fire to the east
+/** the fountain, and the benches round it */
+function furnishFountain() {
   place(HOME, basin(), {
     ...{ x: -ASIDE, z: COURT, reach: 4, sunk: 0 },
     solids: [
@@ -351,11 +375,36 @@ function furnishHome() {
       }),
     ],
   });
-  water(HOME, { x: -ASIDE, z: COURT, r: POOL - 0.1, high: RIM - 0.1 });
+  water(HOME, {
+    x: -ASIDE,
+    z: COURT,
+    r: POOL - 0.1,
+    high: RIM - 0.1,
+    foot: 1.12,
+  });
+  water(HOME, {
+    x: -ASIDE,
+    z: COURT,
+    r: BOWL - 0.03,
+    high: BOWL_AT,
+    foot: 0.2,
+  });
+  waterfall(HOME, {
+    x: -ASIDE,
+    z: COURT,
+    r: BOWL,
+    from: BOWL_AT,
+    to: RIM - 0.1,
+  });
   for (const a of [0.75, TAU / 4, TAU / 2 - 0.75]) {
     const [x, z] = [-ASIDE - 4.75 * Math.sin(a), COURT + 4.75 * Math.cos(a)];
     seat(HOME, x, z, towards(x, z, -ASIDE, COURT));
   }
+}
+function furnishHome() {
+  for (const spot of HOME_POSTS) post(HOME, spot);
+  // the fountain to the west, the fire to the east
+  furnishFountain();
   place(HOME, campfire(), {
     ...{ x: ASIDE, z: COURT },
     solids: [roundSolid(0, 0, 0.95, -1, 0.5)],
@@ -364,7 +413,12 @@ function furnishHome() {
   for (const a of [0.7, TAU / 4, TAU / 2 - 0.7]) {
     const [x, z] = [ASIDE + 2.7 * Math.sin(a), COURT + 2.7 * Math.cos(a)];
     place(HOME, set(log(0.27, 2.2), 0, 0.27, 0), {
-      ...{ x, z, round: towards(x, z, ASIDE, COURT), seat: { x: 0, z: 0.05 } },
+      ...{
+        x,
+        z,
+        round: towards(x, z, ASIDE, COURT),
+        seat: { x: 0, z: 0, y: 0.53 },
+      },
       solids: [boxSolid(-1.1, -0.27, 1.1, 0.27, -1, 0.53)],
     });
   }
@@ -378,7 +432,7 @@ function furnishHome() {
       sign = polar(a, PADS + 2.9);
     launcher(
       ...[HOME, at[0], at[1], PLANETS[b + 1]],
-      { x: 0, z: LANDING - 6, yaw: 0 },
+      { x: 0, z: LANDING, yaw: 0 },
       module.name,
     );
     notice(HOME, sign[0], sign[1], towards(...sign, 0, 0), module);
@@ -391,13 +445,18 @@ function fireLight() {
 }
 function furnishCastle(/** @type {Planet} */ p) {
   for (const spot of CASTLE_POSTS) post(p, spot);
-  for (const s of [-1, 1]) seat(p, s * 2.75, 18, (-s * Math.PI) / 2);
+  furnishCourt(p, MODULES[p.i - 1].hue ?? 0, {
+    seat,
+    grown: (kind) => copy(kinds[kind]),
+  });
   launcher(
-    ...[p, 0, LANDING, HOME],
+    ...[p, HOMEWARD.x, HOMEWARD.z, HOME],
     { x: 0, z: 30, yaw: 0 },
     "the great willow",
   );
-  notice(p, 0, LANDING + 2.9, Math.PI, { name: "the great willow", hue: 0.5 });
+  notice(p, HOMEWARD.x + 2.6, HOMEWARD.z, -Math.PI / 2, {
+    ...{ name: "the great willow", hue: 0.5 },
+  });
   const top = p.y + p.h;
   for (const { x, y, z, power } of gateLamps())
     outside[p.i].lamps.push({ x: x + p.x, y: y + top, z: z + p.z, power });
@@ -414,9 +473,6 @@ const kinds = {
   bloom: Array.from({ length: 6 }, flowers),
   cap: Array.from({ length: 4 }, mushrooms),
   rock: Array.from({ length: 6 }, () => [boulder(1, roll)]),
-  shine: [0x7fe8ff, 0xb49cff, 0x86ffd6].flatMap((c) =>
-    [0, 1].map(() => crystals(1, new THREE.Color(c), roll)),
-  ),
 };
 /** one of these again */
 const copy = (/** @type {THREE.Object3D[][]} */ list) =>
@@ -428,8 +484,7 @@ function clearing(p) {
   /** @type {[number[], number][]} */ const taken = [];
   return (x, z, r) => {
     if (fromPath(p.i, x, z) < r + 0.4) return false;
-    if (p.i && Math.abs(x) < 31 + r && z > -35 - r && z < 12 + r) return false;
-    if (p.i && Math.abs(x) < 9 && z > 0 && z < 44 && r > 1) return false;
+    if (p.i && Math.hypot(x, z) < WALL + 3.5 + r) return false;
     if (!p.i && Math.hypot(x, z) < (r > 1 ? 31 : 4)) return false;
     if (!p.i && Math.abs(x) < 20 + r && z > 20 && z < 52 && r > 1) return false;
     const d = dirAt(p, x, z).map((v) => v * p.r);
@@ -459,7 +514,7 @@ function scatter(
     left--;
   }
 }
-/** woods, boulders, crystals and flowers all the way round */
+/** woods, boulders and flowers all the way round */
 function plant(/** @type {Planet} */ p) {
   const free = clearing(p),
     round = () => roll() * TAU,
@@ -478,13 +533,6 @@ function plant(/** @type {Planet} */ p) {
     place(p, copy(kinds.rock), {
       ...{ x, z, round: round(), size: r },
       solids: [roundSolid(0, 0, r * 0.8, -1, r * 0.85)],
-    });
-  });
-  scatter(p, free, n(26), 1.6, (x, z) => {
-    const size = between(0.9, 2.6);
-    place(p, copy(kinds.shine), {
-      ...{ x, z, round: round(), size },
-      solids: [roundSolid(0, 0, size * 0.3, -1, size)],
     });
   });
   scatter(p, free, n(80), 0.7, (x, z) =>

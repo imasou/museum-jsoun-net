@@ -18,8 +18,8 @@ const N = CELLS + 1,
   CLIFF = 1;
 
 const grass = new THREE.Color(GROUND),
-  dry = new THREE.Color(0x5a5f9c),
-  stone = new THREE.Color(0x716e88),
+  dry = new THREE.Color(0xa9ba68),
+  stone = new THREE.Color(0x978d7e),
   tint = new THREE.Color();
 
 /** the ground of one side of the cube, with a border one cell wide so that the
@@ -115,7 +115,7 @@ function laySide(p, face, map) {
       const blue = noise(x * 0.04 + 90, y * 0.04, z * 0.04);
       tint
         .copy(grass)
-        .lerp(dry, THREE.MathUtils.smoothstep(blue, 0.45, 0.8) * 0.8)
+        .lerp(dry, THREE.MathUtils.smoothstep(blue, 0.45, 0.8) * 0.55)
         .lerp(stone, 1 - grows);
       if (path < 0.6) tint.multiplyScalar(0.72);
       tint.toArray(color, v * 3);

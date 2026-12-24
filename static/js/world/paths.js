@@ -24,7 +24,13 @@ export const PAD_SPOTS = MODULES.map((_, b) => ({
 }));
 /** on a castle's planet */
 export const GATE = 10.3,
-  LANDING = 33;
+  LANDING = 27, // where you come down
+  HOMEWARD = { x: 4.4, z: 33 }, // the launcher back, beside the main path
+  WALL = 45, // how far the middle of the outer wall is
+  WALK = 40.3, // and the path inside it
+  CROSS = 24, // the street across the front court, and what is at its ends
+  WELL = { x: 23 },
+  YARD = { x: 21.5, z: -22.5 }; // the gardens behind the wings
 
 /** @type {Stretch[]} */
 export const HOME_PATHS = [
@@ -47,21 +53,34 @@ export const HOME_PATHS = [
 ];
 /** @type {Stretch[]} */
 export const CASTLE_PATHS = [
-  { x0: 0, z0: GATE, x1: 0, z1: LANDING, r: 1.7 },
+  { x0: 0, z0: GATE, x1: 0, z1: 72, r: 1.8 }, // through the gate and down the bank
   { x0: 0, z0: LANDING, x1: 0, z1: LANDING, r: 2.6 },
+  { x0: HOMEWARD.x, z0: HOMEWARD.z, x1: HOMEWARD.x, z1: HOMEWARD.z, r: 2.4 },
+  { x0: -WELL.x, z0: CROSS, x1: WELL.x, z1: CROSS, r: 1.2 },
+  { x0: -WELL.x, z0: CROSS, x1: -WELL.x, z1: CROSS, r: 3.6 }, // the well
+  { x0: WELL.x, z0: CROSS, x1: WELL.x, z1: CROSS, r: 5.2 }, // the market
+  // from the corners of the cross street to the walk along the wall
+  ...[-1, 1].map((s) => ({
+    ...{ x0: s * WELL.x, z0: CROSS, x1: s * 32.6, z1: CROSS, r: 1.1 },
+  })),
+  // and to the gardens behind the wings
+  ...[-1, 1].flatMap((s) => [
+    { x0: s * 28.5, z0: -28.5, x1: s * YARD.x, z1: YARD.z, r: 1.1 },
+    { x0: s * YARD.x, z0: YARD.z, x1: s * YARD.x, z1: YARD.z, r: 4 },
+  ]),
 ];
 /** the paths of planet i */
 export const pathsOf = (/** @type {number} */ i) =>
   i ? CASTLE_PATHS : HOME_PATHS;
 
 /** how far (x, z) is from the edge of the nearest path, less than 0 on it; the
- * one round the willow is a plain ring */
+ * ones round the willow and inside a castle's wall are plain rings */
 export function fromPath(
   /** @type {number} */ i,
   /** @type {number} */ x,
   /** @type {number} */ z,
 ) {
-  let least = i ? Infinity : Math.abs(Math.hypot(x, z) - RING) - 1.1;
+  let least = Math.abs(Math.hypot(x, z) - (i ? WALK : RING)) - 1.1;
   for (const o of pathsOf(i)) {
     const dx = o.x1 - o.x0,
       dz = o.z1 - o.z0,
@@ -95,6 +114,16 @@ export const HOME_POSTS = [
   ),
 ];
 /** @type {Spot[]} */
-export const CASTLE_POSTS = [15, 21, 27].flatMap((z) =>
-  [-2.4, 2.4].map((x) => /** @type {Spot} */ ([x, z])),
-);
+export const CASTLE_POSTS = [
+  ...[14, 20.8, 27.4, 38].flatMap((z) =>
+    [-2.6, 2.6].map((x) => /** @type {Spot} */ ([x, z])),
+  ),
+  // along the wall, on the inside of the walk
+  ...[35, 62, 90, 118, 145, 166]
+    .flatMap((a) => [a, -a])
+    .map((a) => polar((a * Math.PI) / 180, WALK - 1.7)),
+  ...[-1, 1].flatMap((s) => [
+    /** @type {Spot} */ ([s * 11.5, CROSS + 1.8]),
+    /** @type {Spot} */ ([s * (YARD.x + 3.2), YARD.z + 3.2]),
+  ]),
+];

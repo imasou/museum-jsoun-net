@@ -1,11 +1,11 @@
 // @ts-check
 // The travel panel (m): straight to any week of any module, or back to the willow.
 import { MODULES } from "../../data.js";
-import { START, select } from "../core/config.js";
+import { IS_TOUCH, START, select } from "../core/config.js";
 import { state } from "../core/state.js";
 import { lockIn, unlock } from "../player/mouse.js";
 import { floorIndex, readyRoom, rooms } from "../world/halls.js";
-import { jump } from "./teleport.js";
+import { armMove, jump } from "./teleport.js";
 
 const panel = select("#travel"),
   list = select("#travel-list");
@@ -60,6 +60,10 @@ function hide() {
   if (state.wantLock) lockIn();
 }
 select("#open-travel").onclick = show;
+select("#open-move").onclick = () => {
+  armMove();
+  if (!IS_TOUCH) lockIn();
+};
 select("#travel-close").onclick = hide;
 addEventListener("keydown", (e) => {
   const at = /** @type {Element | null} */ (e.target);

@@ -1,6 +1,7 @@
 // @ts-check
 // Tiled roofs: rows of rounded shingles, each hanging over the row below.
 import * as THREE from "three";
+import { paint } from "./materials.js";
 import { cyl } from "./solids.js";
 import { Tiles, shades } from "./tiles.js";
 
@@ -12,6 +13,14 @@ import { Tiles, shades } from "./tiles.js";
 export const share = (/** @type {number} */ t) =>
   0.93 * (1 - t) + 0.07 * (1 - t) ** 6;
 
+/** the slates of a module: blue grey with a little of its colour in it */
+export const roofTile = (/** @type {number} */ hue) =>
+  paint(
+    new THREE.Color()
+      .setHSL(hue, 0.36, 0.31, THREE.SRGBColorSpace)
+      .lerp(new THREE.Color(0x3f4560), 0.3),
+    "stone",
+  );
 /** one row of shingles @type {(tiles: Tiles, roof: Roof, i: number, at: (q: number, r: number, y: number) => THREE.Vector3, tones: THREE.Color[], roll: () => number) => void} */
 function shingles(tiles, { y, r, h, rows, sides }, i, at, tones, roll) {
   const [w0, w1] = [r * share(i / rows), r * share((i + 1) / rows)],

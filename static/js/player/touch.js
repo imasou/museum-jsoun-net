@@ -135,6 +135,7 @@ if (IS_TOUCH) {
     menuButton = select("#open-menu");
   menu.append(
     select("#open-travel"),
+    select("#open-move"),
     select("#open-study"),
     select("#open-editor"),
     select("#open-rooms"),
@@ -153,6 +154,7 @@ if (IS_TOUCH) {
   select("#open-rooms").textContent = "rooms";
   select("#open-study").textContent = "study";
   select("#open-travel").textContent = "travel";
+  select("#open-move").textContent = "move";
   addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement)

@@ -2,52 +2,46 @@
 // The planets: where they are, how their ground lies and which way is up. Plain
 // numbers only, because the server (server/worker.js) needs the same answers.
 //
-// Every planet is a ball with its top cut flat for a castle, and every top looks
-// the same way (+y). So a castle is an ordinary building with upright walls, and
-// "up" only starts to lean where the ground curves away round it.
+// Every planet is a ball. A castle stands on a level terrace that rises a little
+// out of it, with a bank all round, and every terrace looks the same way (+y). So a
+// castle is an ordinary building with upright walls, and "up" only starts to lean
+// where the ground curves away round it.
 
 /** @typedef {[number, number, number]} Vec */
 /** @typedef {[number, number, number, number]} Quat */
 /**
- * x, y, z: the middle. r: radius. cut: how far the flat top reaches, h: how far
- * the top is above the middle. flat: up to here the ground is exactly level.
- * soft: how rounded the rim is. hills: how high they are.
+ * x, y, z: the middle. r: radius. cut: how far the level top reaches, h: how far
+ * the top is above the middle. flat: up to here "up" is exactly +y. bank: how wide
+ * the bank is from the edge of the top down to the ball. hills: how high they are,
+ * calm: how far from the top they begin.
  * @typedef {{ i: number, x: number, y: number, z: number, r: number, cut: number, h: number,
- *   flat: number, soft: number, hills: number }} Planet */
+ *   flat: number, bank: number, hills: number, calm: number }} Planet */
 
 const MOST = 8; // modules (MAX_MODULES in modules.js)
 /** @returns {Planet} */
 function planet(
   /** @type {number} */ i,
   /** @type {Vec} */ [x, top, z],
-  /** @type {number} */ r,
-  /** @type {number} */ cut,
-  /** @type {number} */ flat,
-  /** @type {number} */ soft,
-  /** @type {number} */ hills,
+  /** @type {{ r: number, cut: number, flat: number, bank: number, hills: number, calm: number, h?: number }} */ o,
 ) {
-  const h = Math.sqrt(r * r - cut * cut);
-  return { i, x, y: top - h, z, r, cut, h, flat, soft, hills };
+  const h = o.h ?? Math.sqrt(o.r * o.r - o.cut * o.cut);
+  return { ...o, i, x, y: top - h, z, h };
 }
 // which way each module's planet lies from the first one: degrees from north
 const TURNS = [-30, 30, 78, -78, 126, -126, 174, -174],
   TOPS = [6, 24, 44, 18, 30, 52, 12, 80],
-  AWAY = 218;
+  AWAY = 232;
 /** the planet you start on, then one for each module */
 export const PLANETS = [
-  planet(0, [0, 0, 0], 84, 16, 10, 2, 1.7),
+  planet(0, [0, 0, 0], {
+    ...{ r: 84, cut: 16, flat: 10, bank: 2, hills: 1.7, calm: 52 },
+  }),
   ...Array.from({ length: MOST }, (_, b) => {
     const a = (TURNS[b] * Math.PI) / 180,
       far = AWAY * (b === 7 ? 1.7 : 1);
-    return planet(
-      b + 1,
-      [far * Math.sin(a), TOPS[b], -far * Math.cos(a)],
-      74,
-      42,
-      36,
-      3,
-      1.5,
-    );
+    return planet(b + 1, [far * Math.sin(a), TOPS[b], -far * Math.cos(a)], {
+      ...{ r: 80, h: 71, cut: 51, flat: 50, bank: 20, hills: 1.5, calm: 70 },
+    });
   }),
 ];
 export const HOME = PLANETS[0];
@@ -102,16 +96,23 @@ export function groundR(
   /** @type {number} */ y,
   /** @type {number} */ z,
 ) {
+  const edge = Math.hypot(p.h, p.cut);
   const top = y > 0.2 ? p.h / y : 1e6;
-  if (top < p.r - p.soft) return top;
-  const k = p.r / 15;
-  const rough =
-    noise(x * k + 40, y * k + 40, z * k + 40) -
-    0.5 +
-    0.3 * (noise(x * k * 3 + 9, y * k * 3 + 9, z * k * 3 + 9) - 0.5);
-  const r = p.r + 2 * p.hills * rough * ease(top - p.r, 0.5, 9);
-  const near = Math.max(p.soft - Math.abs(top - r), 0) / p.soft;
-  return Math.min(top, r) - near * near * p.soft * 0.25;
+  if (top < edge) return top;
+  // how far down from the edge of the top, along the ground
+  const down = (Math.acos(y) - Math.atan(p.cut / p.h)) * p.r,
+    k = p.r / 15;
+  const wild = ease(down, p.calm - p.cut, p.calm - p.cut + 16);
+  const rough = wild
+    ? noise(x * k + 40, y * k + 40, z * k + 40) -
+      0.5 +
+      0.3 * (noise(x * k * 3 + 9, y * k * 3 + 9, z * k * 3 + 9) - 0.5)
+    : 0;
+  return (
+    p.r +
+    (edge - p.r) * (1 - ease(down, 0, p.bank)) +
+    2 * p.hills * rough * wild
+  );
 }
 
 /**

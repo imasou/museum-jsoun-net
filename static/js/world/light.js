@@ -6,9 +6,9 @@ import * as THREE from "three";
 import { PLANETS } from "../core/planets.js";
 import { scene } from "../core/renderer.js";
 
-export const hemi = new THREE.HemisphereLight(0x9db2ea, 0x4c5c8a, 2.0);
+export const hemi = new THREE.HemisphereLight(0xb9c3ec, 0x6a6c62, 1.9);
 scene.add(hemi);
-export const sun = new THREE.DirectionalLight(0xc9d4ff, 2.0);
+export const sun = new THREE.DirectionalLight(0xdde0ff, 2.2);
 const HALF = 52, // half the width of the shadow map, in metres
   FAR = 130; // how far back the light stands
 Object.assign(sun.shadow.camera, {

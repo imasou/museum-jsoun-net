@@ -1,10 +1,10 @@
 // @ts-check
 // The outside of a castle: pale stone with buttresses, round towers with tall
-// slate spires, parapets, a gate, and the light that floats over it.
+// slate spires, parapets, a gate, and a banner over it.
 import * as THREE from "three";
 import { FLOOR_HEIGHT, HALL_HALF, WALL_THICKNESS } from "../core/config.js";
 import { scene } from "../core/renderer.js";
-import { U_CLOUD } from "./clouds.js";
+import { U_CLOUD, WIND } from "./clouds.js";
 import {
   arch,
   column,
@@ -16,8 +16,6 @@ import {
   scroll,
   set,
 } from "./ornament.js";
-import { shard } from "./crystal.js";
-import { dice } from "./decor.js";
 import { flameMat } from "./lamps.js";
 import {
   box,
@@ -27,10 +25,9 @@ import {
   paint,
   paleStoneMat,
   stoneMat,
+  timberMat,
 } from "./materials.js";
 import { flatWalls, roundWall } from "./masonry.js";
-import { bake } from "./merge.js";
-import { DARK } from "./lamps.js";
 import { share, tiledRoof } from "./roof.js";
 import { cone, cyl, ring, turn } from "./solids.js";
 import { Tiles, boards, shades } from "./tiles.js";
@@ -50,7 +47,7 @@ import { Tiles, boards, shades } from "./tiles.js";
 const FACE = HALL_HALF + WALL_THICKNESS / 2, // from the middle to the outer wall faces
   TURRET_R = 1.35;
 const TURRET_AT = 10.6;
-const DECK = shades(new THREE.Color(0x8d8794), [1, 0.96, 1.03]);
+const DECK = shades(new THREE.Color(0x9c9282), [1, 0.96, 1.03]);
 
 /** a steep roof you cannot stand on: slices that you slide off */
 function slopes(
@@ -77,7 +74,7 @@ function slopes(
 }
 
 /** a round tower with a spire, light in its slits */
-function tower(
+export function tower(
   /** @type {Wing | Hub} */ part,
   /** @type {number} */ x,
   /** @type {number} */ z,
@@ -457,7 +454,7 @@ function observatory({ floors, put, pillar }) {
   );
   const heart = new THREE.Mesh(
     new THREE.IcosahedronGeometry(0.42, 1),
-    glowPaint(0x9fe6ff),
+    glowPaint(0xffd489),
   );
   heart.position.set(0, y + 2.7, 0);
   put(heart);
@@ -467,7 +464,7 @@ function observatory({ floors, put, pillar }) {
 
 /** the hall between the wings @param {Hub} part */
 export function dressHub(part) {
-  const { floors, half, ways, at, put } = part,
+  const { floors, half, ways, at, put, pillar } = part,
     y = floors * FLOOR_HEIGHT,
     side = half + WALL_THICKNESS / 2;
   buttresses(
@@ -507,6 +504,13 @@ export function dressHub(part) {
     });
   });
   entrance(part);
+  // the mast of the banner
+  put(
+    cyl(0.09, MAST, timberMat, 0, y + MAST / 2, 4, 0.14, 10),
+    cyl(0.5, 0.5, paleStoneMat, 0, y + 0.25, 4, 0.6, 10),
+    finial(0.8, ironMat, 0, y + MAST, 4),
+  );
+  pillar(0, 4, 0.5, y, y + 3);
   for (const s of [-1, 1])
     put(
       ...column(0.2, 2.6, paleStoneMat, s * 5.6, y, 8.6, { twist: 1 }),
@@ -514,51 +518,46 @@ export function dressHub(part) {
     );
 }
 
-/** @type {{ stone: THREE.Object3D, y: number, k: number }[]} */
-const floating = [];
-/** the light of a castle: a crystal in the module's colour, floating over the
- * hall in a ring of stones, to find it by from the other planets */
-export function beacon(
-  /** @type {number} */ b,
+const FLAG = { long: 5.2, high: 1.9 },
+  MAST = 11;
+/** the banner of a castle in its module's colour, to know it by from afar. It
+ * streams from a mast on the hall, in waves that run out to its two tails. */
+export function banner(
   /** @type {number} */ hue,
   /** @type {number} */ x,
   /** @type {number} */ y,
   /** @type {number} */ z,
 ) {
-  const color = new THREE.Color().setHSL(hue, 0.75, 0.55),
-    roll = dice(b + 5),
-    halves = [0, Math.PI].map((a) => {
-      const half = shard(3.4, 1.35, color, roll);
-      half.rotation.x = a;
-      return half;
-    });
-  const stones = Array.from({ length: 9 }, (_, i) => {
-    const a = (i / 9) * Math.PI * 2;
-    const m = box(
-      ...[1.1, 0.5, 0.6],
-      paleStoneMat,
-      3.2 * Math.sin(a),
-      0,
-      3.2 * Math.cos(a),
-    );
-    m.rotation.set(0.1 * Math.sin(i * 5), a, 0.12 * Math.cos(i * 3));
-    return m;
+  const geo = new THREE.PlaneGeometry(FLAG.long, FLAG.high, 20, 4),
+    at = geo.attributes.position,
+    cloth = new THREE.Color().setHSL(hue, 0.5, 0.4);
+  for (let i = 0; i < at.count; i++) {
+    const [u, v] = [at.getX(i) / FLAG.long + 0.5, at.getY(i) / FLAG.high];
+    // it narrows, and is cut into two tails
+    const tail = Math.max(0, u - 0.72) * (1 - 2 * Math.abs(v));
+    at.setXYZ(i, (u - tail) * FLAG.long, v * FLAG.high * (1 - 0.35 * u), 0);
+  }
+  const mat = new THREE.MeshLambertMaterial({
+    ...{ color: cloth, emissive: cloth, emissiveIntensity: 0.35 },
+    side: THREE.DoubleSide,
   });
-  const heart = new THREE.Group(),
-    belt = new THREE.Group();
-  heart.add(...bake(halves, DARK));
-  belt.add(...bake(stones, () => 0.9));
-  for (const [k, stone] of [heart, belt].entries()) {
-    stone.position.set(x, y + 9.5, z);
-    scene.add(stone);
-    floating.push({ stone, y: y + 9.5, k: b + k * 2 });
-  }
-}
-/** the crystals and their stones turn and bob a little */
-export function floatBeacons() {
-  const t = U_CLOUD.cloudTime.value;
-  for (const { stone, y, k } of floating) {
-    stone.position.y = y + 0.35 * Math.sin(t * 0.6 + k);
-    stone.rotation.y = t * (k % 4 > 1 ? -0.12 : 0.2);
-  }
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.cloudTime = U_CLOUD.cloudTime;
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float cloudTime;",
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        float out_ = position.x / ${FLAG.long.toFixed(1)}, ph = position.x * 1.9 - cloudTime * 5.0;
+        transformed.z += out_ * (0.42 * sin(ph) + 0.16 * sin(ph * 1.7 + position.y * 1.5));
+        transformed.y -= out_ * out_ * (0.5 + 0.2 * sin(cloudTime * 0.9));`,
+      );
+  };
+  const flag = new THREE.Mesh(geo, mat);
+  flag.position.set(x, y + MAST - 1.2, z);
+  flag.rotation.y = Math.atan2(-WIND.z, WIND.x);
+  scene.add(flag);
 }

@@ -12,8 +12,8 @@ import { PLANETS } from "../core/planets.js";
  *   on: boolean, cx?: number, cz?: number, r?: number, slip?: boolean, seat?: number }} Solid
  */
 /** @typedef {{ at: import("../core/planets.js").Vec, q: import("../core/planets.js").Quat, reach: number, solids: Solid[], seat?: Seat }} Prop */
-/** where you sit on a thing, as if it stood upright at 0; you look to +z
- * @typedef {{ x: number, z: number }} Seat */
+/** where you sit on a thing, as if it stood upright at 0, and how high the seat
+ * is; you look to +z @typedef {{ x: number, z: number, y: number }} Seat */
 
 /** for each planet, its castle @type {Solid[][]} */
 export const castles = PLANETS.map(() => []);

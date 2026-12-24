@@ -16,7 +16,6 @@ import {
   blockMat,
   box,
   floorMat,
-  paint,
   stoneMat,
   timberMat,
   wallMat,
@@ -31,13 +30,14 @@ import * as THREE from "three";
 import { cone, turned } from "./solids.js";
 import { makeObj } from "./items.js";
 import { bake, merge } from "./merge.js";
-import { beacon, dressHub, dressWing, gateLamps } from "./castle.js";
+import { banner, dressHub, dressWing, gateLamps } from "./castle.js";
 import { boxSolid, castles, covered, roundSolid } from "./bumps.js";
 import { buildingLight } from "./lamps.js";
 import { openings, windowParts } from "./windows.js";
 import { signsFor } from "./signs.js";
 import { decorate, decorateHub, dice, lampsOn, paintsFor } from "./decor.js";
 import { lifts } from "./lifts.js";
+import { roofTile } from "./roof.js";
 
 /** @typedef {import("./bumps.js").Solid} Solid */
 /**
@@ -772,9 +772,13 @@ function hub(b, look) {
     made.push(look.sign(0, 9, 0, 5.15, HALL_HALF + WALL_THICKNESS / 2 + 0.1));
   finish(spot, light);
   covered[b + 1].push(
-    boxSolid(top.x - HUB, top.z - span, top.x + HUB, top.z + span + 1.7, -1, 1),
+    // a little wider, to take in the doorsteps to the wings
+    boxSolid(
+      ...[top.x - HUB - 1.2, top.z - span - 1, top.x + HUB + 1.2],
+      ...[top.z + span + 1.7, -1, 1],
+    ),
   );
-  beacon(b, look.hue, spot.x, spot.y + over, spot.z);
+  banner(look.hue, spot.x, spot.y + over, spot.z + 4);
 }
 
 /** a whole castle */
@@ -782,12 +786,9 @@ export function build(/** @type {number} */ b) {
   const module = MODULES[b],
     hue = module?.hue ?? 0,
     { main, pale } = paintsFor(hue);
-  const slate = new THREE.Color()
-    .setHSL(hue, 0.3, 0.3, THREE.SRGBColorSpace)
-    .lerp(new THREE.Color(0x3a4468), 0.45);
   const look = {
     ...{ hue, paints: { main, cloth: pale } },
-    ...{ tile: paint(slate, "stone"), sign: module ? signsFor(module) : null },
+    ...{ tile: roofTile(hue), sign: module ? signsFor(module) : null },
   };
   hub(b, look);
   WINGS.forEach((_, k) => wing(b, k, look));

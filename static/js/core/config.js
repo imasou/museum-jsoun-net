@@ -22,6 +22,8 @@ export const NARROW_SCREEN = matchMedia(
   "(max-width: 48rem) and (min-height: 30rem)",
 );
 export const IS_TOUCH = matchMedia("(pointer: coarse)").matches; // phones and tablets
+/** how tall you are sitting, as a share of standing */
+export const SITTING = 0.52;
 // body: R collision radius, GR ground-probe radius (keep it < R), HB head height. The camera is wide (up to 150 deg), so its near plane reaches ~0.4 m above the eye (EYE)
 export const BODY_RADIUS = 0.4,
   GROUND_RADIUS = 0.25,

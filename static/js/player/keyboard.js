@@ -8,6 +8,7 @@ import { close, nav, rate, reveal } from "../ui/card.js";
 import { player, put, trail } from "./physics.js";
 import { target } from "../ui/aim.js";
 import { carrying, letGo, pickUp } from "../ui/carry.js";
+import { armMove } from "../ui/teleport.js";
 import { dropStick } from "./touch.js";
 
 /** @type {Record<string, boolean>} */
@@ -35,6 +36,7 @@ addEventListener("keydown", (e) => {
   } else if (k === "g") grab();
   else if (e.code === "AltLeft")
     unlock(); // left Alt frees the cursor
+  else if (k === "v" && !e.repeat) armMove();
   else if (k === "u") unstuck();
   else if (k === "n") nav(1);
   else if (k === "p") nav(-1);

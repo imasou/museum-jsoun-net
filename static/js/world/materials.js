@@ -6,7 +6,7 @@ import { leafMap } from "./leaves-map.js";
 
 // matte, like a clean unfinished model: plaster-white surfaces, depth comes from shadow and occlusion
 export const GLOW = 0.12; // the same everywhere: a shadow is the same grey on a wall, a floor or a table
-export const GROUND = 0x3d7f78; // the teal of the grass; it glows its own green (not white), so shade keeps the hue
+export const GROUND = 0x6fa556; // meadow green; it glows its own green (not white), so shade keeps the hue
 export const pageMat = std(0xffffff, 1, GLOW);
 // Buildings, furniture and items are baked into big meshes that share this one:
 // each corner has its own colour and share of the lamplight.
@@ -48,13 +48,13 @@ export const glowPaint = (color) => {
   m.userData.glows = true;
   return m;
 };
-export const wallMat = paint(0xaeb1c2, "stone"),
-  stoneMat = paint(0x868a9e, "stone"),
-  rockMat = paint(0x6f748a, "stone"),
-  paleStoneMat = paint(0xc9cddb, "stone"),
-  timberMat = paint(0x4b3a3f, "wood"),
-  floorMat = paint(0x92796a, "wood"),
-  blockMat = paint(0x7a5d50, "wood"), // stairs, rails and blocks: lighter wood
+export const wallMat = paint(0xd9ccb2, "stone"),
+  stoneMat = paint(0xa89c88, "stone"),
+  rockMat = paint(0x8f877b, "stone"),
+  paleStoneMat = paint(0xd3c8b2, "stone"),
+  timberMat = paint(0x553c29, "wood"),
+  floorMat = paint(0xa2815a, "wood"),
+  blockMat = paint(0x87633f, "wood"), // stairs, rails and blocks: lighter wood
   woodMat = paint(0x85603c, "wood"),
   ironMat = paint(0x3d3a3c);
 

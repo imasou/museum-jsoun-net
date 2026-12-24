@@ -1,6 +1,11 @@
 // @ts-check
 // Places the camera: where you stand, blended towards the item being read.
-import { EYE_HEIGHT, FOCUS_ZOOM, NARROW_SCREEN } from "../core/config.js";
+import {
+  EYE_HEIGHT,
+  SITTING,
+  FOCUS_ZOOM,
+  NARROW_SCREEN,
+} from "../core/config.js";
 import * as THREE from "three";
 import { turnBy } from "../core/planets.js";
 import { camera } from "../core/renderer.js";
@@ -88,4 +93,5 @@ export function placeCamera(reading, dt) {
   body.quaternion.copy(up);
 }
 /** how much lower your eyes are on a seat */
-const sunk = () => (state.sitting ? 0.62 : 0);
+const sunk = () =>
+  state.sitting ? EYE_HEIGHT * (1 - SITTING) - state.sitting.high : 0;

@@ -221,6 +221,7 @@ export class Palace {
       yaw: 0,
       pitch: 0,
       zoom: 1,
+      sit: 0,
       grounded: true,
       ping: null,
       sent: 0,
@@ -250,8 +251,10 @@ export class Palace {
 
   // what other players are allowed to know about someone
   /** @param {Player} player @returns {Visible} */
-  visible({ id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping }) {
-    return { id, name, device, x, y, z, yaw, pitch, zoom, grounded, ping };
+  visible(player) {
+    const { id, name, device, x, y, z, yaw, pitch, zoom, sit } = player;
+    const { grounded, ping } = player;
+    return { id, name, device, x, y, z, yaw, pitch, zoom, sit, grounded, ping };
   }
 
   /**
@@ -311,6 +314,7 @@ export class Palace {
     player.grounded = message.grounded !== false;
     player.pitch = number(pitch, 0);
     player.zoom = number(zoom, 1);
+    player.sit = Math.max(0, Math.min(1, number(message.sit, 0)));
     // Position is the client's; the server decides who pushes whom (collide).
     const own = { x, y, z, yaw, pitch: player.pitch, zoom: player.zoom };
     const reply = { type: "reconciled", ...own, seq: number(seq, 0) };

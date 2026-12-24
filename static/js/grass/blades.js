@@ -67,8 +67,8 @@ const outline = (/** @type {number} */ verts) =>
 const FACES = [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5];
 /** all the blades of one patch @param {GrassRing} ring @param {number} k */
 function patch({ verts, n: [, most] }, k) {
-  const base = new THREE.Color(0x103c48),
-    tip = new THREE.Color(0x4fae9c),
+  const base = new THREE.Color(0x35702d),
+    tip = new THREE.Color(0x9cc766),
     shape = outline(verts),
     roll = seeded(0x9e3779b9 + k * 7919);
   const total = most * verts,

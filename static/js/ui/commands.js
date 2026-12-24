@@ -8,7 +8,7 @@ import { roomOf } from "../player/physics.js";
 import { loci } from "../world/halls.js";
 import { chatLines, record } from "../net/chatlog.js";
 import { open } from "./card.js";
-import { jump } from "./teleport.js";
+import { jump, nextTo } from "./teleport.js";
 
 const box = select("#cmd");
 const log = select("#cmd-log");
@@ -54,9 +54,18 @@ function find(words) {
  * @param {any} words
  */
 function tp(words) {
+  const want = words.toLowerCase();
+  const called = (/** @type {(name: string) => boolean} */ fits) =>
+    peerList().find((p) => fits(p.name.toLowerCase()));
+  const person =
+    want && (called((n) => n === want) ?? called((n) => n.startsWith(want)));
+  if (person) {
+    jump(nextTo(person.target));
+    return say(`going to ${person.name}`);
+  }
   const { room, item } = find(words);
   const target = item ?? loci.find((l) => l.roomIndex === room);
-  if (!words || !target) return say("usage: tp <floor or item>");
+  if (!words || !target) return say("usage: tp <player, floor or item>");
   open(target, true);
   say(`going to ${target.title}`);
 }

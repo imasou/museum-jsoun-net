@@ -1,7 +1,7 @@
 // @ts-check
-// Click where you want to be: a ring marks the place you are looking at, and a
-// click takes you there. The mouse wheel lifts the mark through the floors of a
-// castle, up or down. Looking at a seat, a click sits you on it.
+// Move where you want to be: the move button (v) puts a ring on the place you are
+// looking at, and a click takes you there. The mouse wheel lifts the ring through
+// the floors of a castle, up or down. A click on a seat always sits you on it.
 import * as THREE from "three";
 import {
   BODY_HEIGHT,
@@ -9,6 +9,7 @@ import {
   EYE_HEIGHT,
   GROUND_RADIUS,
   STEP_HEIGHT,
+  select,
 } from "../core/config.js";
 import {
   PLANETS,
@@ -20,7 +21,7 @@ import {
 } from "../core/planets.js";
 import { camera, scene } from "../core/renderer.js";
 import { state } from "../core/state.js";
-import { player, put, stance } from "../player/physics.js";
+import { free, player, put, stance, support } from "../player/physics.js";
 import { beside, castles, props } from "../world/bumps.js";
 import { card, fade } from "./elements.js";
 
@@ -93,7 +94,7 @@ function groundOn(
   const d = from.map((v, k) => v - [p.x, p.y, p.z][k]),
     mid = -(d[0] * way[0] + d[1] * way[1] + d[2] * way[2]),
     off2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - mid * mid,
-    wide = p.r + p.hills;
+    wide = Math.max(p.r + p.hills, Math.hypot(p.h, p.cut) + 0.1);
   if (off2 > wide * wide) return null;
   const half = Math.sqrt(wide * wide - off2);
   let t = Math.max(0, mid - half);
@@ -109,11 +110,15 @@ function groundOn(
   return null;
 }
 /** what a look from `from` along `way` meets first */
-function lookAlong(/** @type {Vec} */ from, /** @type {Vec} */ way) {
+function lookAlong(
+  /** @type {Vec} */ from,
+  /** @type {Vec} */ way,
+  reach = REACH,
+) {
   /** @type {Hit | null} */ let best = null;
   for (const p of PLANETS) {
     if (p.i && !castles[p.i].length) continue; // no such module
-    /** @type {number} */ const most = best?.t ?? REACH;
+    /** @type {number} */ const most = best?.t ?? reach;
     const t = groundOn(p, from, way, most);
     if (t !== null) best = { t, p, kind: "ground" };
     best = solidOn(p, from, way, best?.t ?? most) ?? best;
@@ -138,7 +143,8 @@ function storeys(p, x, z) {
         ),
     );
 }
-/** @typedef {{ at: Vec, out: Vec }} Seat a place to sit, and the way you look there */
+/** @typedef {{ at: Vec, out: Vec, high: number }} Seat a place to sit, the way you
+ * look there, and how high it is */
 /** @typedef {{ x: number, y: number, z: number, seat?: Seat, through?: boolean }} Spot */
 const along = (/** @type {number} */ v, /** @type {number} */ most) =>
   Math.max(-most, Math.min(most, v));
@@ -150,6 +156,7 @@ function seatIn(/** @type {Hit} */ { prop, solid: o, at }) {
     return {
       at: [prop.at[0] + d[0], prop.at[1] + d[1], prop.at[2] + d[2]],
       out: turnBy(prop.q, [0, 0, 1]),
+      high: prop.seat.y,
     };
   }
   if (o?.seat === undefined || !at) return null;
@@ -162,18 +169,22 @@ function seatIn(/** @type {Hit} */ { prop, solid: o, at }) {
       ? [cx, o.y0, cz + along(at[2] - cz, most)]
       : [cx + along(at[0] - cx, most), o.y0, cz],
     out,
+    high: Math.max(0.35, Math.min(0.75, o.y1 - o.y0)),
   };
 }
 /** the place you would stand after looking there @returns {Spot | null} */
 function standAt(/** @type {Vec} */ from, /** @type {Vec} */ way) {
-  const hit = lookAlong(from, way);
+  const hit = lookAlong(from, way, armed ? REACH : SIT);
   if (!hit) return null;
   const { p, kind } = hit,
     seat = hit.t < SIT ? seatIn(hit) : null;
   if (seat) return { x: 0, y: 0, z: 0, seat };
+  if (!armed) return null;
   // beside a wall, not in it
   const t = kind === "side" ? Math.max(0, hit.t - BODY_RADIUS - 0.12) : hit.t;
   const [x, y, z] = from.map((v, k) => v + way[k] * t);
+  // on top of something that is not part of the castle
+  if (kind === "top" && hit.prop) return { x, y, z };
   const high = y - p.y - p.h;
   if (y > p.y && Math.hypot(x - p.x, z - p.z) < p.flat && high > -1) {
     const list = storeys(p, x, z);
@@ -209,7 +220,7 @@ const glow = (/** @type {THREE.BufferGeometry} */ geo, opacity = 0.9) => {
   const m = new THREE.Mesh(
     geo,
     new THREE.MeshBasicMaterial({
-      ...{ color: 0x8ff2ff, transparent: true, opacity },
+      ...{ color: 0xffdf96, transparent: true, opacity },
       ...{ depthWrite: false, side: THREE.DoubleSide },
     }),
   );
@@ -231,6 +242,15 @@ mark.visible = false;
 scene.add(mark);
 let lifted = 0; // floors above (or below) the one you look at
 /** @type {Spot | null} */ let spot = null;
+let armed = false; // the move button is on
+const button = select("#open-move");
+/** turn the move button on or off */
+export function armMove(on = !armed) {
+  armed = on;
+  lifted = 0;
+  button.classList.toggle("held", on);
+  button.setAttribute("aria-pressed", String(on));
+}
 const sight = new THREE.Vector3();
 
 /** follow the crosshair @param {boolean} on whether a click would go somewhere */
@@ -256,15 +276,34 @@ export function aimMark(on) {
   mark.scale.setScalar(Math.max(1, far / 14));
   for (const m of parts) m.material.depthTest = !spot.through;
 }
-/** a click: go to the mark, or sit down @returns {boolean} whether there was one */
+/** a click: go to the mark, which turns the button off, or sit down @returns {boolean} whether there was one */
 export function goToMark() {
   if (!spot) return false;
   const to = spot;
   if (to.seat) return sit(to.seat);
+  armMove(false);
   jump(to);
   return true;
 }
-/** be somewhere else, with a blink @param {{ x: number, y: number, z: number, yaw?: number }} to */
+/** a free place beside someone, looking at them @param {{ x: number, y: number, z: number }} them */
+export function nextTo({ x, y, z }) {
+  const { q } = frameAt(x, y, z),
+    was = { ...player };
+  let best = { x, y, z, yaw: player.yaw, pitch: 0 };
+  for (let i = 0; i < 8; i++) {
+    const yaw = (i * Math.PI) / 4,
+      d = turnBy(q, [Math.sin(yaw) * 1.4, 0.05, Math.cos(yaw) * 1.4]);
+    const at = { x: x + d[0], y: y + d[1], z: z + d[2], yaw, pitch: 0 };
+    put({ ...player, ...at });
+    const { gap } = support();
+    if (!free() || gap < -STEP_HEIGHT || gap > 1.2) continue;
+    best = at;
+    break;
+  }
+  put(was);
+  return best;
+}
+/** be somewhere else, with a blink @param {{ x: number, y: number, z: number, yaw?: number, pitch?: number }} to */
 export function jump(to) {
   fade.classList.add("on");
   setTimeout(() => {
@@ -276,25 +315,27 @@ export function jump(to) {
     fade.classList.remove("on");
   }, 150);
 }
-function sit(/** @type {Seat} */ { at: [x, y, z], out }) {
+function sit(/** @type {Seat} */ { at: [x, y, z], out, high }) {
   const before = { x: player.x, y: player.y, z: player.z };
   put({ ...player, x, y, z });
   const ahead = turnBack(stance.q, out);
   player.yaw = Math.atan2(-ahead[0], -ahead[2]);
   player.pitch = 0;
-  state.sitting = { before };
+  state.sitting = { before, high };
+  armMove(false);
   return true;
 }
 addEventListener(
   "wheel",
   (e) => {
-    if (!document.pointerLockElement || card.classList.contains("on")) return;
+    if (!armed || !document.pointerLockElement || card.classList.contains("on"))
+      return;
     lifted += e.deltaY < 0 ? 1 : -1;
   },
   { passive: true },
 );
 
-/** a tap on a touch screen: go where the finger points */
+/** a tap on a touch screen: go where the finger points, or sit there */
 export function tapGo(/** @type {THREE.Ray} */ ray) {
   spot = standAt(
     /** @type {Vec} */ (ray.origin.toArray()),

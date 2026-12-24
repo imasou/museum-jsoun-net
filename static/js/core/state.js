@@ -15,8 +15,8 @@ export const state = {
   /** @type {{ t: number, time: number, step: number, n: number, at: Vec, was: Vec, v: Vec,
    *   to: Vec, q: number[], yaw: number, turn: number } | null} */
   flight: null,
-  /** the seat you are on, and where you stood before */
-  /** @type {{ before: { x: number, y: number, z: number } } | null} */
+  /** the seat you are on, how high it is, and where you stood before */
+  /** @type {{ before: { x: number, y: number, z: number }, high: number } | null} */
   sitting: null,
   /** the open item: a locus with its view point */
   /** @type {any} */

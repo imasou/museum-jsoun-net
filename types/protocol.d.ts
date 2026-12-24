@@ -15,6 +15,8 @@ export interface Visible {
   yaw: number;
   pitch: number;
   zoom: number;
+  /** how high the seat they are on is; 0 while standing */
+  sit: number;
   grounded: boolean;
   ping: number | null;
 }
@@ -31,6 +33,7 @@ export type ClientMessage =
       yaw: number;
       pitch: number;
       zoom: number;
+      sit?: number;
       grounded?: boolean;
       seq?: number;
       /** the sender's clock (ms) when this position was true: others space their updates by it */

@@ -5,11 +5,11 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 
 **Features**
 
-- One planet with a castle per module and one floor per week; launchers send you between the planets from the willow you start under; the palace shipped with the site is in `static/content.js` (maths, fluid mechanics and strength of materials)
+- One planet with a castle per module and one floor per week; launchers send you between the planets from the willow you start under; the palace shipped with the site is in `static/content.js` (mathematics 2, fluid mechanics and strength of materials)
 - Each item stands on its table as a cue object (a mug, a ladder, a bell curve, …) and its card shows maths typeset with KaTeX
 - First-person walking and jumping, with a card for each item and a set route through them
-- Gravity towards each planet: walk all the way round it
-- Click to go to a spot, through floors and ceilings too, and to sit on the seats
+- Newtonian gravity towards the planets: walk all the way round one, and fly between them in free fall
+- Press `v` and click to go to a spot, through floors and ceilings too; click a seat to sit on it
 - A starry sky with nebulae
 - Touch controls on phones, played in landscape
 - Graphics that step down by themselves when frames are slow
@@ -86,7 +86,7 @@ npx -p typescript@5.7.2 tsc -p .         # the same check CI runs
 
 ## Adding to the palace
 
-A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a castle on a planet of its own, and each week is one floor of it, week 1 on the ground floor. `static/js/core/planets.js` holds the planets as plain numbers, shared with the server: every planet is a ball with a flat top that faces the same way, so castles are ordinary upright buildings and "up" only leans where the ground curves away. Positions on a planet are planned as metres from its top (`surface`). `paths.js` is the plan of the paths, lamps, seats and launchers, and `garden.js`, `land.js`, `willow.js`, `pool.js` and `castle.js` build them.
+A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a castle on a planet of its own, and each week is one floor of it, week 1 on the ground floor. `static/js/core/planets.js` holds the planets as plain numbers, shared with the server: every planet is a ball with a flat top that faces the same way, so castles are ordinary upright buildings and "up" only leans where the ground curves away. Positions on a planet are planned as metres from its top (`surface`). `paths.js` is the plan of the paths, lamps, seats and launchers, and `garden.js`, `land.js`, `willow.js`, `pool.js`, `castle.js` and `courtyard.js` build them. Every planet pulls by Newton's law of gravitation with the same density (`static/js/core/orbit.js`); a launcher solves for the slowest launch that lands on its target and clears everything on the way.
 
 The stairs stand back to back along the east wall, and the corner towers hold launchers that send you up or down (`lifts.js`, `launch.js`). A board over the door names the module, and one on each floor's north wall names the week, in the module's colour (the slider on the edit page). Rooms take turns as a library, a sitting room and a potion kitchen (`decor.js`, `furniture.js`). The world looks natural and the objects of the notes look like toys. Fire, smoke and sparks are pictures that turn to face you (`fire.js`). Lamplight is worked out once for each corner of every mesh (`lamps.js`), so it costs little to draw.
 
@@ -115,7 +115,8 @@ The `title` can hold LaTeX too. A new cue object is a builder in `static/js/worl
 | `,` `.`                 | strafe                                                                                                                               |
 | page up, page down, end | look up, down, centre                                                                                                                |
 | space                   | jump                                                                                                                                 |
-| left click              | open the item you face, go to the spot you face, or sit down                                                                         |
+| left click              | open the item you face, or sit down                                                                                                  |
+| `v`, then click         | go to the spot you face; the mouse wheel moves it up or down a floor                                                                 |
 | right click             | hit a player you are looking at (Minecraft 1.7 knockback; 3.2 m reach to a rounded body, half a second before they can be hit again) |
 | `x`                     | close                                                                                                                                |
 | wheel                   | move the spot up or down a floor                                                                                                     |
@@ -152,7 +153,7 @@ Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
 | `key <password>`                      | save edit key for this browser                      |
 | `name <username>`                     | set your display name                               |
 | `who`                                 | list online players                                 |
-| `tp <floor or item>`                  | teleport to a floor (module · week) or item         |
+| `tp <player, floor or item>`          | teleport to a player, floor (module · week) or item |
 | `home`                                | return to start position                            |
 | `add <title> \| <shape> \| <#colour>` | add item to the floor you are on                    |
 | `newmodule <name>`                    | add a module (a new planet)                         |

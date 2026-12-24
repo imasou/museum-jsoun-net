@@ -33,7 +33,6 @@ canvas.addEventListener("click", (e) => {
     return;
   }
   const item = target();
-  // a click on nothing in particular goes where you look
   if (item || carrying()) use(item, false);
   else goToMark();
 });
