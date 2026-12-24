@@ -15,10 +15,13 @@ export const bakedMat = std(0xffffff, 0.85, GLOW, 0xffffff, "solid");
 bakedMat.vertexColors = true;
 /** sprays of leaves @type {any} */
 export const leafMat = std(0xffffff, 0.9, GLOW, 0xffffff, "leaf");
-Object.assign(leafMat, {
-  ...{ vertexColors: true, map: leafMap, alphaTest: 0.4 },
-  ...{ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide },
-});
+/** the same, on plants indoors: there is no wind there @type {any} */
+export const potMat = std(0xffffff, 0.9, GLOW, 0xffffff, "pot");
+for (const m of [leafMat, potMat])
+  Object.assign(m, {
+    ...{ vertexColors: true, map: leafMap, alphaTest: 0.4 },
+    ...{ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide },
+  });
 /** the strands of the great willow @type {any} */
 export const willowMat = std(0xffffff, 0.9, GLOW, 0xffffff, "willow");
 Object.assign(willowMat, {

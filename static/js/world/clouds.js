@@ -144,6 +144,7 @@ const BAKED = {
   std: [],
   solid: [addLamplight, addGrain],
   leaf: [addLamplight, addWind, addLeafLight],
+  pot: [addLamplight, addLeafLight], // indoors, out of the wind
   willow: [addLamplight, addSwing, addLeafLight],
 };
 /** `kind`: a baked mesh (world/merge.js) of solids or of leaves has more to it */
@@ -152,7 +153,7 @@ export const std = (
   /** @type {number} */ rough,
   glow = 0,
   emissive = 0xffffff,
-  /** @type {"std" | "solid" | "leaf" | "willow"} */ kind = "std",
+  /** @type {"std" | "solid" | "leaf" | "pot" | "willow"} */ kind = "std",
 ) => {
   const m = new THREE.MeshStandardMaterial({
     color: c,

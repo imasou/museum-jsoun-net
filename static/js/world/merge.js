@@ -6,7 +6,7 @@ import { FLOOR_HEIGHT } from "../core/config.js";
 import { grainOn } from "./grain.js";
 import { fireMat, mergeFire } from "./fire.js";
 import { DARK, flameMat } from "./lamps.js";
-import { bakedMat, glowMat, leafMat } from "./materials.js";
+import { bakedMat, glowMat, leafMat, potMat } from "./materials.js";
 
 /** darker where walls and furniture meet the floor or the ceiling
  * @param {number} y @param {number} up how far the surface faces up
@@ -117,7 +117,7 @@ function geometry(index, lists) {
  * @param {boolean | null} [indoors] whether there are ceilings to be darker under; null for the ground itself, which has no corners to darken
  */
 export function merge(meshes, material, light = null, indoors = true) {
-  const leafy = material === leafMat;
+  const leafy = material === leafMat || material === potMat;
   let vertices = 0,
     corners = 0;
   for (const { geometry: g } of meshes) {
@@ -196,7 +196,8 @@ export function bake(
     );
   const baked = [];
   if (solids.length) baked.push(merge(solids, bakedMat, light, indoors));
-  if (leaves.length) baked.push(merge(leaves, leafMat, light, indoors));
+  if (leaves.length)
+    baked.push(merge(leaves, indoors ? potMat : leafMat, light, indoors));
   if (flames.length) baked.push(merge(flames, flameMat));
   if (shining.length) baked.push(merge(shining, glowMat, DARK, null));
   if (fires.length) baked.push(mergeFire(fires));
