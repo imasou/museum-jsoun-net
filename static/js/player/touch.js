@@ -7,7 +7,8 @@ import { state } from "../core/state.js";
 import { keys, look } from "./keyboard.js";
 import { pick, target, toSource } from "../ui/aim.js";
 import { camera } from "../core/renderer.js";
-import { use } from "../ui/carry.js";
+import { carrying, use } from "../ui/carry.js";
+import { tapGo } from "../ui/teleport.js";
 import { setZoom } from "../core/state.js";
 import { pressHit, releaseHit } from "./combat.js";
 import { openChat } from "../ui/commands.js";
@@ -86,7 +87,8 @@ canvas.addEventListener("pointerup", (e) => {
     camera,
   );
   const item = pick(ray);
-  if (item) use(item, true);
+  if (item || carrying()) use(item, true);
+  else tapGo(ray.ray);
 });
 
 export const jumpBtn = select("#jump"),
@@ -132,6 +134,7 @@ if (IS_TOUCH) {
   const menu = select("#menu"),
     menuButton = select("#open-menu");
   menu.append(
+    select("#open-travel"),
     select("#open-study"),
     select("#open-editor"),
     select("#open-rooms"),
@@ -149,6 +152,7 @@ if (IS_TOUCH) {
   select("#open-editor").textContent = "edit"; // no keys to name on a phone
   select("#open-rooms").textContent = "rooms";
   select("#open-study").textContent = "study";
+  select("#open-travel").textContent = "travel";
   addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement)

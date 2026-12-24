@@ -3,6 +3,7 @@
 // beams, a lit fireplace and chandeliers. What the room is for takes turns
 // (a library, a sitting room, a potion kitchen), and the cloth is in the
 // module's colour.
+import { FLOOR_HEIGHT, HALL_HEIGHT } from "../core/config.js";
 import { halo } from "./fire.js";
 import { rosette, scroll, set } from "./ornament.js";
 import * as THREE from "three";
@@ -17,11 +18,11 @@ import { Tiles, boards, shades } from "./tiles.js";
 /** @typedef {import("./furniture.js").Paints} Paints */
 /**
  * Where a floor is: `rings` are the middles of its table rings, `half` the
- * distance to the walls and `east` where the stairs begin.
- * @typedef {{ hue: number, b: number, w: number, hx: number, base: number, height: number,
- *   rings: number[][], half: number, east: number }} Floor
+ * distance to the walls.
+ * @typedef {{ hue: number, b: number, w: number, base: number, height: number,
+ *   rings: number[][], half: number }} Floor
  */
-/** @typedef {(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number) => void} Block */
+/** @typedef {(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number) => import("./bumps.js").Solid} Block */
 
 const { PI } = Math,
   TAU = PI * 2,
@@ -43,17 +44,17 @@ export function dice(seed) {
   };
 }
 
-/** where this floor's lamps are, before anything is built @param {Pick<Floor, "hx" | "base" | "rings" | "half">} floor */
-export const lampsOn = ({ hx, base, rings, half }) => [
+/** where this floor's lamps are, before anything is built @param {Pick<Floor, "base" | "rings" | "half">} floor */
+export const lampsOn = ({ base, rings, half }) => [
   ...rings.map(([x, z]) => ({
-    x: hx + x,
+    x: x,
     y: base + LAMP_AT + 0.2,
     z,
     power: 2.4,
   })),
-  { x: hx - half + 1.1, y: base + 0.8, z: 0, power: 2 },
+  { x: -half + 1.1, y: base + 0.8, z: 0, power: 2 },
   ...[-4.25, 4.25].map((x) => ({
-    x: hx + x,
+    x: x,
     y: base + 2.9,
     z: -half + 0.5,
     power: 0.8,
@@ -77,6 +78,23 @@ export class Flat {
         this.position.push(points[k][0], y, points[k][1]);
         this.color.push(c.r, c.g, c.b);
       }
+  }
+  /** an edge `deep` high under the outline of a flat shape @param {Point[]} points @param {number} y @param {number} deep @param {THREE.Color} c */
+  skirt(points, y, deep, c) {
+    points.forEach(([x, z], i) => {
+      const [u, v] = points[(i + 1) % points.length];
+      for (const [px, py, pz] of [
+        [x, y, z],
+        [x, y - deep, z],
+        [u, y, v],
+        [u, y, v],
+        [x, y - deep, z],
+        [u, y - deep, v],
+      ]) {
+        this.position.push(px, py, pz);
+        this.color.push(c.r, c.g, c.b);
+      }
+    });
   }
   mesh() {
     const geo = new THREE.BufferGeometry();
@@ -105,7 +123,6 @@ function layRug(
     const a = ((k + 0.5) / sides) * TAU;
     return /** @type {Point} */ ([cx + r * Math.sin(a), cz + r * Math.cos(a)]);
   };
-  const [main, pale, deep, gold] = colors;
   /** a ring from r in to s */
   const band = (
     /** @type {number} */ r,
@@ -115,10 +132,23 @@ function layRug(
     for (let k = 0; k < sides; k++)
       flat.add([at(r, k), at(r, k + 1), at(s, k + 1), at(s, k)], y, c);
   };
+  const [main, pale, deep, gold] = colors;
   band(2.4, 2.3, gold);
   band(2.3, 1.98, deep);
   band(1.98, 1.92, pale);
   band(1.92, 0.01, main);
+  flat.skirt(
+    Array.from({ length: sides }, (_, k) => at(2.4, k)),
+    y,
+    0.05,
+    deep,
+  );
+  weave(flat, { cx, cz, y, sides }, colors);
+}
+/** the pattern on a rug
+ * @param {Flat} flat @param {{ cx: number, cz: number, y: number, sides: number }} rug
+ * @param {THREE.Color[]} colors */
+function weave(flat, { cx, cz, y, sides }, [, pale, deep, gold]) {
   /** a ring of diamonds, or of long petals, on what is already there */
   const row = (
     /** @type {number} */ n,
@@ -126,6 +156,7 @@ function layRug(
     /** @type {number} */ to,
     /** @type {number} */ wide,
     /** @type {THREE.Color} */ c,
+    layer = 0.008,
   ) => {
     // the middle of a side is nearer than a corner
     const step = TAU / sides;
@@ -143,7 +174,7 @@ function layRug(
       };
       flat.add(
         [spot(from, 0), spot(mid, wide), spot(to, 0), spot(mid, -wide)],
-        y + 0.003,
+        y + layer,
         c,
       );
     }
@@ -151,25 +182,17 @@ function layRug(
   row(32, 2.02, 2.26, 0.055, pale);
   row(16, 1.45, 1.86, 0.07, deep);
   row(8, 0.18, 1.3, 0.2, pale);
-  row(8, 0.3, 1.1, 0.12, deep);
-  row(8, 0.02, 0.5, 0.5, gold);
+  row(8, 0.3, 1.1, 0.12, deep, 0.014);
+  row(8, 0.02, 0.5, 0.5, gold, 0.02);
 }
 
 /** @param {Floor} floor */
-function layFloor({ hue, w, b, hx, base, height, rings, half, east }) {
+function layFloor({ hue, w, b, base, height, rings, half }) {
   const planks = new Tiles(),
     rugs = new Flat(),
-    hole = 4; // the stairs and their hole reach this far north and south
-  const x0 = hx - half,
-    x1 = hx + half;
-  for (const area of [
-    { x0, z0: -half, x1: hx + east, z1: half },
-    { x0: hx + east, z0: -half, x1, z1: -hole },
-    { x0: hx + east, z0: hole, x1, z1: half },
-  ]) {
-    boards(planks, area, base + 0.01, FLOOR);
-    boards(planks, area, base + height - 0.005, CEILING, -1, 0.5, 2.1);
-  }
+    area = { x0: -half, z0: -half, x1: half, z1: half };
+  boards(planks, area, base + 0.01, FLOOR);
+  boards(planks, area, base + height - 0.005, CEILING, -1, 0.5, 2.1);
   const field = hsl(hue, 0.42, 0.34),
     colors = [
       field,
@@ -178,7 +201,7 @@ function layFloor({ hue, w, b, hx, base, height, rings, half, east }) {
       new THREE.Color(0xb08a42),
     ];
   for (const [x, z] of rings)
-    layRug(rugs, hx + x, z, base + 0.03, (w + b) % 2 ? 8 : 40, colors);
+    layRug(rugs, x, z, base + 0.055, (w + b) % 2 ? 8 : 40, colors);
   return [planks.mesh(paint(0xffffff, "wood"), 2), rugs.mesh()];
 }
 
@@ -195,36 +218,38 @@ class Room {
   place(parts, x = 0, y = 0, z = 0, round = 0) {
     const g = new THREE.Group();
     g.add(...parts);
-    g.position.set(this.floor.hx + x, this.floor.base + y, z);
+    g.position.set(x, this.floor.base + y, z);
     g.rotation.y = round;
     g.updateMatrixWorld(true);
     g.traverse((o) => {
       if (o instanceof THREE.Mesh) this.things.push(o);
     });
   }
-  /** you cannot walk through this box round (x, z) */
+  /** you cannot walk through this box round (x, z); `seat` if you can sit on it: which way you look then */
   stop(
     /** @type {number} */ x,
     /** @type {number} */ z,
     /** @type {number} */ w,
     /** @type {number} */ d,
     /** @type {number} */ h,
+    /** @type {number | undefined} */ seat = undefined,
   ) {
-    const { hx, base } = this.floor;
-    this.solid(
-      hx + x - w / 2,
+    const { base } = this.floor;
+    const o = this.solid(
+      x - w / 2,
       z - d / 2,
-      hx + x + w / 2,
+      x + w / 2,
       z + d / 2,
       base,
       base + h,
     );
+    o.seat = seat;
   }
 }
 
 /** wood panels low on the walls, beams, and a string of lights @param {Room} room */
 function panel(room) {
-  const { half, east, w } = room.floor,
+  const { half } = room.floor,
     h = 0.92;
   /** one stretch of panelling, facing the room @type {(x: number, z: number, long: number, round: number) => void} */
   const stretch = (x, z, long, round) => {
@@ -248,26 +273,17 @@ function panel(room) {
   stretch(0, -wall, 2 * half, 0);
   stretch(-wall, 0, 2 * half, PI / 2);
   stretch(wall, 0, 2 * half, -PI / 2);
-  if (w > 0) stretch(0, wall, 2 * half, PI);
-  else
-    for (const s of [-1, 1])
-      stretch((s * (half + 1.7)) / 2, wall, half - 1.7, PI);
+  for (const s of [-1, 1])
+    stretch((s * (half + 1.7)) / 2, wall, half - 1.7, PI);
   for (const z of [-7.6, -2.6, 2.6, 7.6]) {
-    const x1 = Math.abs(z) > 4 ? half : east,
-      long = x1 + half;
-    room.place(
-      [box(long, 0.32, 0.3, timberMat, 0, 0, 0)],
-      x1 - long / 2,
-      4.84,
-      z,
-    );
+    room.place([box(2 * half, 0.32, 0.3, timberMat)], 0, 4.84, z);
   }
   room.place([box(0.3, 0.26, 2 * half, timberMat)], -1, 4.87, 0);
   // carved brackets where the beams meet the walls, a flower where they cross
   for (const z of [-7.6, -2.6, 2.6, 7.6]) {
     const bracket = () => scroll(0.62, 1, timberMat, 0.045);
     room.place(bracket(), -half, 4.18, z);
-    if (Math.abs(z) > 4) room.place(bracket(), half, 4.18, z, PI);
+    room.place(bracket(), half, 4.18, z, PI);
     const boss = rosette(0.2, timberMat);
     for (const o of boss) o.updateMatrix();
     const g = new THREE.Group();
@@ -303,7 +319,7 @@ const USES = [
   (room, p) => {
     const { half } = room.floor;
     room.place(furniture.sofa(p, 3), 0, 0, -half + 0.6);
-    room.stop(0, -half + 0.55, 2.6, 1, 0.9);
+    room.stop(0, -half + 0.55, 2.6, 1, 0.9, 0);
     for (const x of [-1.8, 1.8]) {
       room.place(furniture.sideTable(), x, 0, -half + 0.5);
       room.stop(x, -half + 0.5, 0.6, 0.6, 0.7);
@@ -316,7 +332,7 @@ const USES = [
         z,
         PI / 2 + (z > 0 ? 0.35 : -0.35),
       );
-      room.stop(-half + 0.75, z, 1, 1.1, 0.9);
+      room.stop(-half + 0.75, z, 1, 1.1, 0.9, PI / 2);
     }
     room.place(furniture.chest(), -half + 0.7, 0, half - 0.9, PI / 2);
     room.place(furniture.plant(1), -half + 0.7, 0, -half + 0.7);
@@ -347,8 +363,8 @@ function settleIn(room, p) {
     room.place(furniture.chandelier(height - LAMP_AT), x, LAMP_AT, z);
   for (const x of [-3.05, 3.05]) {
     room.place(furniture.tapestry(p), x, 1.35, half - 0.03, PI);
-    room.place(furniture.bench(p), x, 0, half - 0.3, PI);
-    room.stop(x, half - 0.25, 1.7, 0.5, 0.44);
+    room.place(furniture.bench(p), x, 0, half - 0.32, PI);
+    room.stop(x, half - 0.3, 1.9, 0.6, 0.5, PI);
   }
   for (const x of [-4.25, 4.25])
     room.place(
@@ -389,4 +405,77 @@ export function decorate(floor, solid, light) {
   settleIn(room, paintsFor(floor.hue));
   room.things.push(...layFloor(floor));
   return bake(room.things, light);
+}
+
+/** the lights and a long carpet in the hall of stairs @returns {THREE.Mesh[]} */
+export function decorateHub(
+  /** @type {number} */ n,
+  /** @type {number} */ hue,
+  /** @type {Block} */ solid,
+) {
+  /** @type {THREE.Mesh[]} */ const parts = [];
+  for (let w = 0; w < n; w++) parts.push(...furnishHub(w, hue, solid));
+  const carpet = new Flat(),
+    edge = new THREE.Color(0xb08a42),
+    field = hsl(hue, 0.42, 0.34);
+  for (let w = 0; w < n; w++) {
+    const y = w * FLOOR_HEIGHT;
+    for (const [x, z] of [
+      [1.6, 3.4],
+      [1.6, -5],
+    ]) {
+      const g = new THREE.Group();
+      g.add(...furniture.chandelier(HALL_HEIGHT - LAMP_AT));
+      g.position.set(x, y + LAMP_AT, z);
+      g.updateMatrixWorld(true);
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh) parts.push(o);
+      });
+    }
+    // from the gate to the north door, clear of the stairs
+    const strip = (
+      /** @type {number} */ r,
+      /** @type {number} */ up,
+      /** @type {THREE.Color} */ c,
+    ) => {
+      /** @type {Point[]} */ const ring = [
+        [-r, 9.4 + r / 8],
+        [r, 9.4 + r / 8],
+        [r, -9.2 - r / 8],
+        [-r, -9.2 - r / 8],
+      ];
+      carpet.add(ring, y + up, c);
+      if (up < 0.03) carpet.skirt(ring, y + up, 0.024, c);
+    };
+    strip(1.1, 0.025, edge);
+    strip(0.96, 0.034, field);
+  }
+  return [...parts, carpet.mesh()];
+}
+/** seats under hangings along the east wall, and green in the corners
+ * @param {number} w @param {number} hue @param {Block} solid */
+function furnishHub(w, hue, solid) {
+  const floor = {
+    ...{ hue, b: 0, w, base: w * FLOOR_HEIGHT, height: HALL_HEIGHT },
+    ...{ half: 9.7, rings: [] },
+  };
+  const room = new Room(floor, solid),
+    p = paintsFor(hue),
+    wall = 6.7;
+  for (const z of [-4.2, -0.6]) {
+    room.place(furniture.tapestry(p), wall - 0.03, 1.35, z, -PI / 2);
+    room.place(furniture.bench(p), wall - 0.32, 0, z, -PI / 2);
+    room.stop(wall - 0.3, z, 0.6, 1.9, 0.5, -PI / 2);
+  }
+  for (const [x, z, kind] of [
+    [wall - 0.65, 9, 1],
+    [-wall + 0.65, 9, 2],
+    [wall - 0.65, -9, 2],
+  ]) {
+    room.place(furniture.plant(kind), x, 0, z);
+    room.stop(x, z, 0.8, 0.8, 1);
+  }
+  room.place(furniture.globe(p), -wall + 0.8, 0, 6.6);
+  room.stop(-wall + 0.8, 6.6, 0.9, 0.9, 1);
+  return room.things;
 }

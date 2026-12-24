@@ -3,7 +3,7 @@
 // corner of everything there. Real lights would each cost time on every pixel;
 // this costs next to nothing, and every floor can be lit at once.
 import * as THREE from "three";
-import { FLOOR_HEIGHT, U_LAMP } from "../core/config.js";
+import { FLOOR_HEIGHT, U_LAMP, U_WAKE } from "../core/config.js";
 
 /** @typedef {{ x: number, y: number, z: number, power: number }} Lamp */
 /** the light at a point of a surface facing (nx, ny, nz); `near` gives the same
@@ -87,20 +87,20 @@ export function buildingLight(hx, half, floors, outside) {
   return all;
 }
 
-const CANDLE = new THREE.Color(1.0, 0.56, 0.24),
-  BY_DAY = 0.3,
-  AT_NIGHT = 1.5;
+const CANDLE = new THREE.Color(1.0, 0.6, 0.3).multiplyScalar(1.7);
 /** flames and bulbs, which glow by themselves */
 export const flameMat = new THREE.MeshStandardMaterial({
   color: 0xffc878,
   emissive: 0xff8c28,
-  emissiveIntensity: 1,
+  emissiveIntensity: 1.6,
 });
-/** @param {number} night 0 by day, 1 at night */
-export function lightLamps(night) {
-  const on = THREE.MathUtils.smoothstep(night, 0.2, 0.8);
-  U_LAMP.value
-    .copy(CANDLE)
-    .multiplyScalar(THREE.MathUtils.lerp(BY_DAY, AT_NIGHT, on));
-  flameMat.emissiveIntensity = 0.7 + 0.9 * on;
+/** the lamps come alight as you land and go out as you leave
+ * @param {number} dt @param {boolean} away flying between planets */
+export function lightLamps(dt, away) {
+  U_WAKE.value = THREE.MathUtils.clamp(
+    U_WAKE.value + (away ? -dt / 0.8 : dt / 4.5),
+    0,
+    1,
+  );
+  U_LAMP.value.copy(CANDLE).multiplyScalar(U_WAKE.value);
 }

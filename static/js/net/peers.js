@@ -2,12 +2,12 @@
 // Other people: a plain figure with a name over it, matte white, with two black eyes.
 import * as THREE from "three";
 import { BODY_RADIUS, BODY_HEIGHT, EYE_HEIGHT } from "../core/config.js";
-import { writeTrail } from "../grass/trail.js";
+import { frameAt, turnBy } from "../core/planets.js";
+import { tread } from "../grass/trail.js";
 import { drawDevice } from "../ui/devices.js";
 import { newTrack, record, shownPose } from "./smoothing.js";
 
 /** @typedef {import("../../../types/protocol").Device} Device */
-/** @typedef {{ x: number, z: number }} Spot */
 /**
  * @typedef {object} Peer
  * @property {number} id
@@ -19,13 +19,14 @@ import { newTrack, record, shownPose } from "./smoothing.js";
  * @property {THREE.Sprite} label
  * @property {import("./smoothing.js").Track} track their recent updates
  * @property {{ x: number, y: number, z: number }} target their feet, as drawn
- * @property {Spot | null} last their last trail point
  * @property {number} zoom
  * @property {number} shownZoom eased copy
  * @property {boolean} grounded
  * @property {number | null} [ping]
  * @property {number} [hurt] seconds of red flash left
  */
+const UP = new THREE.Vector3(0, 1, 0),
+  leaning = new THREE.Quaternion();
 /** @type {Map<number, Peer>} */
 const peers = new Map();
 export const hasPeers = () => peers.size > 0;
@@ -128,7 +129,6 @@ export function addPeer(
       label: made.nameLabel,
       track: newTrack(),
       target: { x, y, z },
-      last: null,
       zoom: zoom ?? 1,
       shownZoom: zoom ?? 1,
       grounded: grounded !== false,
@@ -182,8 +182,12 @@ function placeFigure(peer, k) {
   const pose = shownPose(peer.track);
   if (pose) {
     peer.target = { x: pose.x, y: pose.y, z: pose.z };
-    peer.figure.position.set(pose.x, pose.y + CAPSULE_CENTER_Y, pose.z);
-    peer.figure.rotation.y = pose.yaw; // body only yaws
+    const { q } = frameAt(pose.x, pose.y, pose.z),
+      [x, y, z] = turnBy(q, [0, CAPSULE_CENTER_Y, 0]);
+    peer.figure.position.set(pose.x + x, pose.y + y, pose.z + z);
+    peer.figure.quaternion
+      .setFromAxisAngle(UP, pose.yaw) // body only yaws
+      .premultiply(leaning.fromArray(q));
     peer.eyeGroup.rotation.x = pose.pitch; // eyes only pitch
   }
   peer.shownZoom += (peer.zoom - peer.shownZoom) * k;
@@ -237,17 +241,9 @@ export function movePeers(dt) {
   squintEyes();
 }
 
-// the grass trail of every peer: the same flattened path, on their own footsteps
-export function updatePeerTrails(/** @type {number} */ dt) {
-  for (const peer of peers.values()) {
-    const on = peer.grounded !== false; // only the ground takes a footprint
-    const b = { x: peer.target.x, z: peer.target.z };
-    const a =
-      peer.last && Math.hypot(peer.last.x - b.x, peer.last.z - b.z) < 5
-        ? peer.last
-        : b;
-    writeTrail(dt, on, a, b);
-    peer.last = b;
-  }
+// the grass bends under every peer's feet too
+export function updatePeerTrails() {
+  for (const { grounded, target } of peers.values())
+    if (grounded !== false) tread(target);
 }
 export const peerList = () => [...peers.values()];

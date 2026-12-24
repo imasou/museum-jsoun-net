@@ -5,7 +5,9 @@
 import * as THREE from "three";
 import { BODY_HEIGHT, BODY_RADIUS } from "../core/config.js";
 import { scene } from "../core/renderer.js";
-import { player } from "./physics.js";
+import { turnBy } from "../core/planets.js";
+import { state } from "../core/state.js";
+import { player, stance } from "./physics.js";
 
 const HEIGHT = BODY_HEIGHT / 3;
 const RADIUS = BODY_RADIUS * 0.7; // a bit thinner than the body
@@ -24,5 +26,8 @@ feet.frustumCulled = false;
 scene.add(feet);
 
 export function moveFeet() {
-  feet.position.set(player.x, player.y + HEIGHT / 2, player.z);
+  const [x, y, z] = turnBy(stance.q, [0, HEIGHT / 2, 0]);
+  feet.position.set(player.x + x, player.y + y, player.z + z);
+  feet.quaternion.fromArray(stance.q);
+  feet.visible = !state.sitting;
 }

@@ -6,16 +6,22 @@ import { leafMap } from "./leaves-map.js";
 
 // matte, like a clean unfinished model: plaster-white surfaces, depth comes from shadow and occlusion
 export const GLOW = 0.12; // the same everywhere: a shadow is the same grey on a wall, a floor or a table
-export const GROUND = 0x64843f; // meadow green; it glows its own green (not white), so shade keeps the hue
+export const GROUND = 0x3d7f78; // the teal of the grass; it glows its own green (not white), so shade keeps the hue
 export const pageMat = std(0xffffff, 1, GLOW);
 // Buildings, furniture and items are baked into big meshes that share this one:
 // each corner has its own colour and share of the lamplight.
-/** @type {any} its WebGPU twin gets an emissiveNode (gpu/nodes.js) */
+/** @type {any} */
 export const bakedMat = std(0xffffff, 0.85, GLOW, 0xffffff, "solid");
 bakedMat.vertexColors = true;
 /** sprays of leaves @type {any} */
 export const leafMat = std(0xffffff, 0.9, GLOW, 0xffffff, "leaf");
 Object.assign(leafMat, {
+  ...{ vertexColors: true, map: leafMap, alphaTest: 0.4 },
+  ...{ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide },
+});
+/** the strands of the great willow @type {any} */
+export const willowMat = std(0xffffff, 0.9, GLOW, 0xffffff, "willow");
+Object.assign(willowMat, {
   ...{ vertexColors: true, map: leafMap, alphaTest: 0.4 },
   ...{ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide },
 });
@@ -34,13 +40,21 @@ export const cloth = (color) => {
   m.userData.stuffed = true;
   return m;
 };
-export const wallMat = paint(0xe2d3b4, "plaster"),
-  stoneMat = paint(0xaca08a, "stone"),
-  rockMat = paint(0x928b7e, "stone"),
-  paleStoneMat = paint(0xcdc2aa, "stone"),
-  timberMat = paint(0x59402c, "wood"),
-  floorMat = paint(0xa8865c, "wood"),
-  blockMat = paint(0x8a6544, "wood"), // stairs, rails and blocks: lighter wood
+/** what shines by itself: crystals, magic water, the discs of the launchers */
+export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+/** a colour to bake into something that shines @param {THREE.ColorRepresentation} color */
+export const glowPaint = (color) => {
+  const m = new THREE.MeshBasicMaterial({ color });
+  m.userData.glows = true;
+  return m;
+};
+export const wallMat = paint(0xaeb1c2, "stone"),
+  stoneMat = paint(0x868a9e, "stone"),
+  rockMat = paint(0x6f748a, "stone"),
+  paleStoneMat = paint(0xc9cddb, "stone"),
+  timberMat = paint(0x4b3a3f, "wood"),
+  floorMat = paint(0x92796a, "wood"),
+  blockMat = paint(0x7a5d50, "wood"), // stairs, rails and blocks: lighter wood
   woodMat = paint(0x85603c, "wood"),
   ironMat = paint(0x3d3a3c);
 

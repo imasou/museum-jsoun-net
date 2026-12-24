@@ -1,8 +1,7 @@
 // @ts-check
 // The heading strip along the top of the screen.
 import { select } from "../core/config.js";
-import * as THREE from "three";
-import { camera } from "../core/renderer.js";
+import { player } from "../player/physics.js";
 
 // ---- compass: a strip of headings along the top; north is -z (toward the halls from the start), the the sun sets in the west ------------------------------
 const compassEl = select("#compass"),
@@ -32,14 +31,9 @@ const compassEl = select("#compass"),
   }
   compassTrack.innerHTML = html;
 }
-const compassDir = new THREE.Vector3();
 let lastBearing = -999;
 export function updateCompass() {
-  camera.getWorldDirection(compassDir);
-  const b =
-    ((((Math.atan2(compassDir.x, -compassDir.z) * 180) / Math.PI) % 360) +
-      360) %
-    360; // clockwise from north
+  const b = ((((-player.yaw * 180) / Math.PI) % 360) + 360) % 360; // clockwise from north
   if (Math.abs(b - lastBearing) < 0.1) return;
   lastBearing = b;
   compassTrack.style.transform = `translateX(${compassEl.clientWidth / 2 - (b + 360) * CPX}px)`;

@@ -2,13 +2,11 @@
 // Resolution, settings and automatic graphics scaling.
 import { settings } from "../core/config.js";
 import { state } from "../core/state.js";
-import { GPU, camera, renderer } from "../core/renderer.js";
+import { camera, renderer } from "../core/renderer.js";
 import { post, renderTarget } from "./panini.js";
 import { sun } from "../world/light.js";
-import { rays } from "../world/shafts.js";
-import { skyMat } from "../world/sky.js";
-import { U_CLOUD } from "../world/clouds.js";
-import { grass, grassRings } from "../grass/blades.js";
+import { paintSky } from "../world/sky.js";
+import { showGrass, thicken } from "../grass/blades.js";
 import { moteGeo, motes } from "../grass/motes.js";
 
 // automatic graphics: while frames are slow, give up one thing at a time (never saved; touching a setting starts again)
@@ -16,7 +14,7 @@ const STEPS = [
   { scale: 0.85 },
   { scale: 0.7, shadows: 1 },
   { clouds: 1, grass: 1 },
-  { scale: 0.6, rays: false },
+  { scale: 0.6 },
   { clouds: 0, grass: 0 },
   { scale: 0.5, shadows: 0 },
 ];
@@ -90,23 +88,17 @@ export function applySettings() {
   resetWatch(1500);
   sun.castShadow = drawn.shadows > 0;
   const size = drawn.shadows === 1 ? 2048 : 4096;
-  // with WebGPU the map keeps its first size: the lit materials stay bound to the
-  // first map, and a resized one leaves them reading a deleted texture
-  const fixed = GPU && sun.shadow.map;
-  if (sun.shadow.mapSize.x !== size && !fixed) {
+  if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
+    sun.shadow.needsUpdate = true;
     if (sun.shadow.map) {
       sun.shadow.map.dispose();
       sun.shadow.map = null;
     }
   }
-  rays.visible = drawn.rays;
-  skyMat.uniforms.steps.value = [0, 6, 12][drawn.clouds] ?? 12;
-  U_CLOUD.cloudSteps.value = [0, 3, 5][drawn.clouds] ?? 5;
-  grass.visible = drawn.grass > 0;
-  grassRings.forEach((r) => {
-    r.geo.instanceCount = r.n[Math.max(drawn.grass - 1, 0)] ?? r.n[1];
-  });
+  paintSky(drawn.clouds);
+  showGrass(drawn.grass > 0);
+  thicken(drawn.grass > 1 ? 1 : 0);
   motes.visible = drawn.grass > 0;
   moteGeo.setDrawRange(0, [0, 250, 600][drawn.grass] ?? 600);
   post.uniforms.expo.value = settings.bright;

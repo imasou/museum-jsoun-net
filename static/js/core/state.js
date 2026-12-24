@@ -9,6 +9,12 @@ import { ZOOM_STEP } from "./config.js";
 export const state = {
   /** @type {Tween | null} */
   tween: null,
+  /** a jump from one planet to another, or up a tower: t from 0 to 1 */
+  /** @type {{ t: number, time: number, from: number[], over: number[], to: number[], q: number[], yaw: number, turn: number } | null} */
+  flight: null,
+  /** the seat you are on, and where you stood before */
+  /** @type {{ before: { x: number, y: number, z: number } } | null} */
+  sitting: null,
   /** the open item: a locus with its view point */
   /** @type {any} */
   current: null,

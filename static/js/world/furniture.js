@@ -552,10 +552,10 @@ export const tapestry = (/** @type {Paints} */ p) => [
 
 /** a bench with a cushion */
 export const bench = (/** @type {Paints} */ p) => [
-  box(1.7, 0.07, 0.42, woodMat, 0, 0.38, 0),
-  puff(1.62, 0.12, 0.42, p.main, 0, 0.44, 0),
-  ...[-0.72, 0.72].flatMap((x) =>
-    [-0.14, 0.14].map((z) => turned(0.045, 0.35, timberMat, x, 0, z)),
+  box(1.9, 0.07, 0.5, woodMat, 0, 0.42, 0),
+  puff(1.82, 0.12, 0.5, p.main, 0, 0.48, 0),
+  ...[-0.8, 0.8].flatMap((x) =>
+    [-0.17, 0.17].map((z) => turned(0.05, 0.39, timberMat, x, 0, z)),
   ),
-  box(1.4, 0.05, 0.06, timberMat, 0, 0.12, 0),
+  box(1.56, 0.05, 0.06, timberMat, 0, 0.12, 0),
 ];

@@ -492,7 +492,10 @@ body.night :is(.panel, .window, #card) {
 body.night header,
 body.night #compass,
 body.night #hint,
-body.night #cross {
+body.night #cross,
+body.night #corner,
+body.night > :is(#open-editor, #open-rooms, #open-study, #open-travel) {
+  text-shadow: 0 0 0.35em #10131f;
   --fg: #ebe9e4;
   --muted: #b4b3ae;
 }
@@ -501,7 +504,7 @@ body.night #hint,
 body.night header {
   color: var(--muted);
 }
-body.night > :is(#open-editor, #open-rooms, #open-study),
+body.night > :is(#open-editor, #open-rooms, #open-study, #open-travel),
 body.night #corner,
 body.night header a,
 body.night header button,
@@ -617,10 +620,12 @@ header,
 #corner,
 #open-editor,
 #open-rooms,
-#open-study {
+#open-study,
+#open-travel {
   transition: opacity 0.6s;
 }
-body.quiet :is(header, #corner, #open-editor, #open-rooms, #open-study) {
+body.quiet
+  :is(header, #corner, #open-editor, #open-rooms, #open-study, #open-travel) {
   opacity: 0;
 }
 body.quiet :is(#touchbar, #pad) {
@@ -901,6 +906,33 @@ button:disabled {
   z-index: 3;
   left: 7rem;
   bottom: 1rem;
+}
+#open-travel {
+  position: fixed;
+  z-index: 3;
+  left: 19rem;
+  bottom: 1rem;
+}
+/* straight to a week: a row of numbers for each module */
+#travel {
+  width: min(26rem, 94vw);
+}
+#travel-list {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+}
+#travel-list p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.3rem 0 0;
+}
+#travel-list p button {
+  min-width: 2rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.3rem;
 }
 /* ---- the edit page ---- */
 body.writing {

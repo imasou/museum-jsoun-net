@@ -5,7 +5,7 @@ import { lockIn, locked, unlock } from "./mouse.js";
 import { card, settingsOpen } from "../ui/elements.js";
 import { MAX_PITCH, START, select, settings } from "../core/config.js";
 import { close, nav, rate, reveal } from "../ui/card.js";
-import { player, trail } from "./physics.js";
+import { player, put, trail } from "./physics.js";
 import { target } from "../ui/aim.js";
 import { carrying, letGo, pickUp } from "../ui/carry.js";
 import { dropStick } from "./touch.js";
@@ -74,14 +74,18 @@ function unstuck() {
   let i = trail.length - 1;
   while (
     i >= 0 &&
-    Math.hypot(trail[i].x - player.x, trail[i].z - player.z) < 3 &&
-    Math.abs(trail[i].y - player.y) < 2
+    Math.hypot(
+      trail[i].x - player.x,
+      trail[i].y - player.y,
+      trail[i].z - player.z,
+    ) < 3
   )
     i--;
   const to = i >= 0 ? trail[i] : START;
   trail.length = Math.max(0, i);
-  Object.assign(player, { x: to.x, y: to.y, z: to.z, vx: 0, vy: 0, vz: 0 });
-  state.tween = null;
+  const { yaw, pitch } = player;
+  put({ yaw, pitch, x: to.x, y: to.y, z: to.z });
+  Object.assign(state, { tween: null, flight: null, sitting: null });
   state.stepOff = 0;
 }
 select("#unstuck").onclick = unstuck;

@@ -1,6 +1,5 @@
 // @ts-check
-// The player's body: collision, ground and ceiling.
-import { SITES } from "../world/sites.js";
+// The player's body: which way is up for it, collision, ground and ceiling.
 import {
   BODY_HEIGHT,
   BODY_RADIUS,
@@ -11,23 +10,70 @@ import {
   STEP_HEIGHT,
 } from "../core/config.js";
 import * as THREE from "three";
-import { scene } from "../core/renderer.js";
 import {
-  HALL_INNER,
-  baseAt,
-  floorIndex,
-  isCircle,
-  solids,
-  storeys,
-} from "../world/halls.js";
+  above,
+  frameAt,
+  groundNormal,
+  turnBack,
+  turnBy,
+} from "../core/planets.js";
+import { scene } from "../core/renderer.js";
+import { beside, castles, isCircle, props } from "../world/bumps.js";
+import { rooms } from "../world/halls.js";
+
+/** @typedef {import("../core/planets.js").Vec} Vec */
+/** @typedef {import("../core/planets.js").Quat} Quat */
+/** @typedef {import("../world/bumps.js").Solid} Solid */
 
 // ---- player --------------------------------------------------------------------------
+/** x, y, z: your feet in the world. The angles and speeds are measured from the
+ * way up where you stand (`stance.q`), so on level ground they are the world's. */
 export const player = { ...START };
 /**
  * @type {any[]}
  */
 export const trail = []; // recent spots you stood on freely, for unstuck
 export let inspect = { x: 0, y: EYE_HEIGHT, z: 0, yaw: 0, pitch: 0 };
+
+/** how you stand: your planet, and the turn from upright to your way up */
+export const stance = {
+  ...frameAt(player.x, player.y, player.z),
+  at: /** @type {Vec} */ ([player.x, player.y, player.z]),
+};
+export const wrap = (/** @type {number} */ a) =>
+  ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+/** lean with the ground. What was straight ahead stays straight ahead, unless
+ * you were put somewhere else altogether. */
+export function lean() {
+  const { x, y, z } = player,
+    was = stance.q,
+    [a, b, c] = stance.at;
+  const moved = Math.hypot(x - a, y - b, z - c);
+  Object.assign(stance, frameAt(x, y, z), { at: [x, y, z] });
+  if (moved > 2 || moved === 0) return;
+  const ahead = turnBack(
+    stance.q,
+    turnBy(was, [-Math.sin(player.yaw), 0, -Math.cos(player.yaw)]),
+  );
+  const turned = wrap(Math.atan2(-ahead[0], -ahead[2]) - player.yaw);
+  if (Math.abs(turned) < 1e-7) return;
+  player.yaw += turned;
+  const [s, k] = [Math.sin(turned), Math.cos(turned)],
+    { vx, vz } = player;
+  player.vx = vx * k + vz * s;
+  player.vz = vz * k - vx * s;
+}
+/** move along your own axes */
+export function shift(
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ z,
+) {
+  const [a, b, c] = stance.level ? [x, y, z] : turnBy(stance.q, [x, y, z]);
+  player.x += a;
+  player.y += b;
+  player.z += c;
+}
 
 // an invisible capsule that only casts the player's shadow (matches peer capsule)
 const CAPSULE_LENGTH = BODY_HEIGHT - 2 * BODY_RADIUS; // 1.3
@@ -42,151 +88,150 @@ export const body = new THREE.Mesh(
 body.castShadow = true;
 scene.add(body);
 
-/**
- * @param {number} x
- * @param {number} z
- */
-function blocked(x, z) {
-  // would a capsule at (x, z) overlap anything that is in the way at its body height?
-  const lo = player.y + STEP_HEIGHT,
-    hi = player.y + BODY_HEIGHT - 0.01;
-  for (const o of solids) {
-    if (o.on === false || o.y1 <= lo || o.y0 >= hi) continue;
-    if (isCircle(o)) {
-      if (Math.hypot(x - o.cx, z - o.cz) < o.r + BODY_RADIUS) return true;
-      continue;
-    }
-    const dx = Math.max(o.x0 - x, 0, x - o.x1),
-      dz = Math.max(o.z0 - z, 0, z - o.z1);
-    if (dx * dx + dz * dz < BODY_RADIUS * BODY_RADIUS) return true;
+/** everything near you: solids, where you are among them, and the way back out
+ * @param {(list: Solid[], x: number, y: number, z: number, q: Quat) => void} visit */
+function near(visit) {
+  const { x, y, z } = player,
+    { p } = stance;
+  if (y > p.y && Math.hypot(x - p.x, z - p.z) < p.flat + 3)
+    visit(castles[p.i], x, y, z, UPRIGHT);
+  for (const o of props[p.i]) {
+    const d = /** @type {Vec} */ ([x - o.at[0], y - o.at[1], z - o.at[2]]);
+    if (Math.hypot(...d) > o.reach + 3) continue;
+    visit(o.solids, ...turnBack(o.q, d), o.q);
   }
-  return false;
 }
-export const free = (/** @type {number} */ x, /** @type {number} */ z) =>
-  !blocked(x, z);
-/**
- * @param {number} x
- * @param {number} z
- * @param {number} y
- */
-export function unembedAt(x, z, y) {
-  // push the point (x, z) out of anything at the body height of a body with feet y; returns how far you were pushed
-  let tx = 0,
-    tz = 0;
-  for (let n = 0; n < 4; n++) {
-    let moved = false;
-    const lo = y + STEP_HEIGHT,
-      hi = y + BODY_HEIGHT - 0.01;
-    for (const o of solids) {
-      if (o.on === false || o.y1 <= lo || o.y0 >= hi) continue;
-      let nx = 0,
-        nz = 0;
-      if (isCircle(o)) {
-        const dx = x - o.cx,
-          dz = z - o.cz,
-          d = Math.hypot(dx, dz),
-          m = o.r + BODY_RADIUS;
-        if (d >= m) continue;
-        if (d > 1e-4) {
-          nx = (dx / d) * (m - d);
-          nz = (dz / d) * (m - d);
-        } else nz = m;
-      } else {
-        const cx = Math.min(Math.max(x, o.x0), o.x1),
-          cz = Math.min(Math.max(z, o.z0), o.z1);
-        const dx = x - cx,
-          dz = z - cz,
-          d2 = dx * dx + dz * dz;
-        if (d2 >= BODY_RADIUS * BODY_RADIUS) continue;
-        if (d2 > 1e-8) {
-          const d = Math.sqrt(d2);
-          nx = (dx / d) * (BODY_RADIUS - d);
-          nz = (dz / d) * (BODY_RADIUS - d);
-        } else {
-          // the centre is inside the box: leave by the nearest face
-          const l = x - o.x0,
-            r = o.x1 - x,
-            t = z - o.z0,
-            b = o.z1 - z,
-            m = Math.min(l, r, t, b);
-          if (m === l) nx = -(l + BODY_RADIUS);
-          else if (m === r) nx = r + BODY_RADIUS;
-          else if (m === t) nz = -(t + BODY_RADIUS);
-          else nz = b + BODY_RADIUS;
-        }
-      }
-      x += nx;
-      z += nz;
-      tx += nx;
-      tz += nz;
-      moved = true;
-    }
-    if (!moved) break;
+const UPRIGHT = /** @type {Quat} */ ([0, 0, 0, 1]);
+
+/** would the body overlap anything that is in the way at its height? */
+export function free() {
+  let clear = true;
+  near((list, x, y, z) => {
+    clear &&= !list.some(
+      (o) =>
+        o.on &&
+        o.y1 > y + STEP_HEIGHT &&
+        o.y0 < y + BODY_HEIGHT - 0.01 &&
+        beside(o, x, z) < BODY_RADIUS,
+    );
+  });
+  return clear;
+}
+/** the way out of one solid, as a step in x and z @returns {[number, number] | null} */
+function wayOut(
+  /** @type {Solid} */ o,
+  /** @type {number} */ x,
+  /** @type {number} */ z,
+) {
+  if (isCircle(o)) {
+    const [dx, dz] = [x - o.cx, z - o.cz],
+      d = Math.hypot(dx, dz),
+      m = o.r + BODY_RADIUS;
+    if (d >= m) return null;
+    return d > 1e-4 ? [(dx / d) * (m - d), (dz / d) * (m - d)] : [0, m];
   }
-  return tx || tz ? [tx, tz] : null;
+  const dx = x - Math.min(Math.max(x, o.x0), o.x1),
+    dz = z - Math.min(Math.max(z, o.z0), o.z1),
+    d = Math.hypot(dx, dz);
+  if (d >= BODY_RADIUS) return null;
+  if (d > 1e-4)
+    return [(dx / d) * (BODY_RADIUS - d), (dz / d) * (BODY_RADIUS - d)];
+  // the centre is inside the box: leave by the nearest face
+  const [l, r, t, b] = [x - o.x0, o.x1 - x, z - o.z0, o.z1 - z],
+    m = Math.min(l, r, t, b);
+  if (m === l) return [-(l + BODY_RADIUS), 0];
+  if (m === r) return [r + BODY_RADIUS, 0];
+  return m === t ? [0, -(t + BODY_RADIUS)] : [0, b + BODY_RADIUS];
 }
+/** out of anything at the height of your body; how far you were pushed, along your own axes */
 export function unembed() {
-  const push = unembedAt(player.x, player.z, player.y);
-  if (push) {
-    player.x += push[0];
-    player.z += push[1];
-  }
-  return push;
-}
-/**
- * @param {number} y
- */
-export function ceilingAt(y) {
-  // the lowest underside above a head at feet height y that your circle is under
-  let c = Infinity;
-  for (const o of solids) {
-    if (o.on === false || o.y0 < y + BODY_HEIGHT - 0.05 || o.y0 >= c) continue;
-    const near = isCircle(o)
-      ? Math.hypot(player.x - o.cx, player.z - o.cz) < o.r + BODY_RADIUS
-      : (() => {
-          const dx = Math.max(o.x0 - player.x, 0, player.x - o.x1),
-            dz = Math.max(o.z0 - player.z, 0, player.z - o.z1);
-          return dx * dx + dz * dz < BODY_RADIUS * BODY_RADIUS;
-        })();
-    if (near) c = o.y0;
-  }
-  return c;
-}
-/**
- * @param {number} x
- * @param {number} z
- * @param {number} y
- */
-export function groundAt(x, z, y) {
-  // the highest thing you could stand on: anything whose top is within a step of your feet and under your feet's circle
-  let h = baseAt(x, z);
-  const reach = y + STEP_HEIGHT + 0.01;
-  for (const o of solids) {
-    if (o.on === false || o.y1 > reach || o.y1 <= h) continue;
-    let near;
-    if (isCircle(o))
-      near = Math.hypot(x - o.cx, z - o.cz) < o.r + GROUND_RADIUS;
-    else {
-      const dx = Math.max(o.x0 - x, 0, x - o.x1),
-        dz = Math.max(o.z0 - z, 0, z - o.z1);
-      near = dx * dx + dz * dz < GROUND_RADIUS * GROUND_RADIUS;
+  let [px, pz] = [0, 0];
+  near((list, x, y, z, q) => {
+    let [tx, tz] = [0, 0];
+    for (let n = 0; n < 4; n++) {
+      let moved = false;
+      for (const o of list) {
+        if (!o.on || o.y1 <= y + STEP_HEIGHT || o.y0 >= y + BODY_HEIGHT - 0.01)
+          continue;
+        const way = wayOut(o, x + tx, z + tz);
+        if (!way) continue;
+        tx += way[0];
+        tz += way[1];
+        moved = true;
+      }
+      if (!moved) break;
     }
-    if (near) h = o.y1;
-  }
-  return h;
+    if (!tx && !tz) return;
+    const out = turnBack(stance.q, turnBy(q, [tx, 0, tz]));
+    px += out[0];
+    pz += out[2];
+  });
+  if (!px && !pz) return null;
+  shift(px, 0, pz);
+  return [px, pz];
 }
-// the floor you are on (an index into ROOMS), or -1 outside; on the stairs it
-// is whichever floor your feet are nearer
-export const roomOf = () => {
-  for (const [b, site] of SITES.entries()) {
-    const inside =
-      Math.abs(player.x - site.x) < HALL_INNER - 0.3 &&
-      Math.abs(player.z - site.z) < HALL_INNER - 0.3;
-    if (!inside) continue;
-    const w = Math.round((player.y - site.y) / FLOOR_HEIGHT);
-    return w >= 0 && w < storeys(b) ? floorIndex(b, w) : -1;
+/** how far your feet are above the lowest underside over your head */
+export function headroom() {
+  let least = Infinity;
+  near((list, x, y, z) => {
+    for (const o of list)
+      if (
+        o.on &&
+        o.y0 >= y + BODY_HEIGHT - 0.05 &&
+        o.y0 - y < least &&
+        beside(o, x, z) < BODY_RADIUS
+      )
+        least = o.y0 - y;
+  });
+  return least - BODY_HEIGHT;
+}
+const STEEP = 0.72; // how far the ground must face up to hold you: about 44 degrees
+/**
+ * What is under your feet: how far down it is (less than 0 for a step up), and
+ * if it is too steep to stand on, which way you slide.
+ * @returns {{ gap: number, slide: [number, number] | null }} */
+export function support() {
+  const { x, y, z } = player,
+    { p, q } = stance;
+  /** @type {{ gap: number, slide: [number, number] | null }} */
+  const best = { gap: above(p, x, y, z), slide: null };
+  if (!stance.level) {
+    const facing = turnBack(q, groundNormal(p, [x, y, z]));
+    if (facing[1] < STEEP) best.slide = [facing[0], facing[2]];
   }
-  return -1;
+  near((list, u, v, w, way) => {
+    for (const o of list) {
+      const gap = v - o.y1;
+      if (!o.on || gap < -STEP_HEIGHT - 0.01 || gap >= best.gap) continue;
+      if (beside(o, u, w) >= GROUND_RADIUS) continue;
+      best.gap = gap;
+      best.slide = null;
+      if (!o.slip) continue;
+      const out = [u - (o.x0 + o.x1) / 2, w - (o.z0 + o.z1) / 2],
+        long = Math.hypot(...out) || 1;
+      const s = turnBack(q, turnBy(way, [out[0] / long, 0, out[1] / long]));
+      best.slide = [s[0], s[2]];
+    }
+  });
+  return best;
+}
+// the floor you are on (an index into ROOMS), or -1 outside
+export const roomOf = () => {
+  const { x, y, z } = player;
+  return rooms.findIndex(
+    (r) =>
+      r &&
+      x > r.x0 &&
+      x < r.x1 &&
+      z > r.z0 &&
+      z < r.z1 &&
+      y > r.y - 0.6 &&
+      y < r.y + FLOOR_HEIGHT - 0.6,
+  );
 };
-export const wrap = (/** @type {number} */ a) =>
-  ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+/** put the player somewhere, standing still @param {{ x: number, y: number, z: number, yaw?: number, pitch?: number }} to */
+export function put(to) {
+  Object.assign(player, { yaw: 0, pitch: 0 }, to, { vx: 0, vy: 0, vz: 0 });
+  stance.at = [1e9, 0, 0];
+  lean();
+}

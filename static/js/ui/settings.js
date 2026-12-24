@@ -40,8 +40,7 @@ const OPTS = [
     0.05,
   ],
   ["shadows", "shadows", "quality of the shadows", ["off", "low", "high"]],
-  ["rays", "light shafts", "beams of light through the windows"],
-  ["clouds", "clouds", "quality of the clouds", ["off", "low", "high"]],
+  ["clouds", "nebulae", "detail of the nebulae", ["off", "low", "high"]],
   [
     "grass",
     "grass and wind",

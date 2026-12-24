@@ -3,8 +3,7 @@
 // of four arrangements, never the one below it, so a tower does not repeat
 // itself like a block of flats.
 import * as THREE from "three";
-import { box, ironMat, paleStoneMat, timberMat, woodMat } from "./materials.js";
-import { GREENS, Sprays, clump, flower } from "./foliage.js";
+import { box, ironMat, paleStoneMat, timberMat } from "./materials.js";
 import { cone, cyl, mesh, turn } from "./solids.js";
 
 /**
@@ -45,12 +44,12 @@ const DOOR = /** @type {Opening} */ ({
 const ORDER = [0, 2, 1, 3, 0, 1, 2, 3, 1, 0, 3, 2];
 const SIDES = { south: 0, east: 3, north: 5, west: 8 };
 
-/** the openings of one side of floor w of building b @param {Side} side @param {number} b @param {number} w */
+/** the openings of one side of the room of week w in castle b; to the south is
+ * only its door @param {Side} side @param {number} b @param {number} w */
 export function openings(side, b, w) {
-  const list = side === "south" || side === "east" ? OPEN : ENDS;
-  const found = list[ORDER[(w + b * 5 + SIDES[side]) % ORDER.length]];
-  if (side !== "south" || w > 0) return found;
-  return [...found.filter((o) => Math.abs(o.c) > 2), DOOR];
+  if (side === "south") return [DOOR];
+  const list = side === "east" ? OPEN : ENDS;
+  return list[ORDER[(w * 5 + b * 5 + SIDES[side]) % ORDER.length]];
 }
 
 /**
@@ -94,7 +93,11 @@ function outline({ w, h, look }, inset) {
     path.quadraticCurveTo(-r * 0.75, h - inset, -r, spring);
     return path.lineTo(-r, foot);
   }
-  path.lineTo(r, h - w / 2).absarc(0, h - w / 2, r, 0, Math.PI, false);
+  // a pointed arch
+  const spring = h - w * 0.62;
+  path.lineTo(r, spring);
+  path.quadraticCurveTo(r, h - w * 0.2, 0, h - inset * 1.4);
+  path.quadraticCurveTo(-r, h - w * 0.2, -r, spring);
   return path.lineTo(-r, foot);
 }
 
@@ -165,99 +168,6 @@ function bars({ w, h, look }) {
   return parts;
 }
 
-/** one shutter: boards, two rails and a slanting brace, hinges and a heart @returns {THREE.Mesh[]} */
-function shutter(
-  /** @type {number} */ x,
-  /** @type {number} */ wide,
-  /** @type {number} */ tall,
-  /** @type {THREE.Material} */ color,
-) {
-  const n = 4;
-  const brace = box(
-    Math.hypot(wide, tall * 0.56) - 0.12,
-    0.08,
-    0.04,
-    timberMat,
-    x,
-    tall / 2,
-    0.47,
-  );
-  brace.rotation.z = Math.sign(x) * Math.atan2(tall * 0.56, wide);
-  return [
-    ...Array.from({ length: n }, (_, i) =>
-      box(
-        wide / n - 0.012,
-        tall - (i % 2) * 0.03,
-        0.06,
-        color,
-        x + ((i + 0.5) / n - 0.5) * wide,
-        tall / 2,
-        0.42,
-      ),
-    ),
-    brace,
-    ...[0.2, 0.8].flatMap((t) => [
-      box(wide, 0.11, 0.05, timberMat, x, tall * t, 0.47),
-      box(
-        wide * 0.6,
-        0.04,
-        0.03,
-        ironMat,
-        x - Math.sign(x) * wide * 0.2,
-        tall * t,
-        0.51,
-      ),
-    ]),
-  ];
-}
-
-/** what hangs outside: shutters, and a box of flowers @param {Opening} o @param {THREE.Material} main @param {boolean} flowers */
-function outside({ w, h, look }, main, flowers) {
-  const parts = [];
-  if (look === "arch" && w > 1.2)
-    for (const side of [-1, 1])
-      parts.push(
-        ...shutter(
-          side * (w / 2 + 0.32 + w / 4),
-          w / 2 - 0.08,
-          h - w * 0.2,
-          main,
-        ),
-      );
-  if (flowers && look !== "round") {
-    parts.push(
-      box(w * 0.92, 0.24, 0.32, timberMat, 0, -0.16, 0.52),
-      box(w * 0.96, 0.05, 0.38, woodMat, 0, -0.05, 0.52),
-      ...[-1, 1].map((s) =>
-        turn(box(0.07, 0.34, 0.07, ironMat, s * w * 0.36, -0.34, 0.46), 0.7),
-      ),
-    );
-    const n = Math.round(w * 3.2),
-      roll = () => Math.abs(Math.sin((seed += 12.9898) * 43.7585)) % 1;
-    const green = new Sprays();
-    for (let i = 0; i < n; i++) {
-      const x = ((i + 0.5) / n - 0.5) * w * 0.88;
-      const at = new THREE.Vector3(x, 0.02, 0.52);
-      clump(green, at, 0.17, GREENS[i % 3], roll, 0.2, 0.7);
-      if (i % 3 !== 1)
-        for (const part of flower(
-          roll,
-          x,
-          0.6,
-          0.2 + roll() * 0.12,
-          i,
-          0.085,
-        )) {
-          part.updateMatrix();
-          parts.push(part);
-        }
-    }
-    parts.push(green.sprays());
-  }
-  return parts;
-}
-let seed = 1;
-
 /** a curtain in folds, tied back towards the wall */
 function drape(
   /** @type {number} */ x,
@@ -304,9 +214,8 @@ function curtains({ w, h, look }, cloth) {
  * the middle of the wall and pointing outside.
  * @param {Opening} o
  * @param {{ main: THREE.Material, cloth: THREE.Material }} paints
- * @param {boolean} flowers
  */
-export function windowParts(o, { main, cloth }, flowers) {
+export function windowParts(o, { cloth }) {
   if (o.look === "door") return [surround(o), frame(o), keystone(o)];
   return [
     surround(o),
@@ -317,7 +226,6 @@ export function windowParts(o, { main, cloth }, flowers) {
     ),
     keystone(o),
     ...bars(o),
-    ...outside(o, main, flowers),
     ...curtains(o, cloth),
   ];
 }

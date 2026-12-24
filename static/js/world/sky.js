@@ -1,68 +1,112 @@
 // @ts-check
-// Sky, sea and distant land.
+// The sky: stars all round, a pale river of them, and nebulae: the clouds of the
+// old daytime sky, hung far apart and lit from inside. (That sky, with its sun,
+// moon and sea, is kept on the branch saved/day-night-sky.) The nebulae are too
+// far away to ever change, so they are painted once onto the inside of a cube
+// and cost nothing after that.
 import * as THREE from "three";
-import { SHORE_GLSL } from "./island.js";
-import { U_DAY } from "../core/config.js";
+import { IS_TOUCH } from "../core/config.js";
 import { CLOUD_GLSL, U_CLOUD } from "./clouds.js";
-import { scene } from "../core/renderer.js";
+import { renderer, scene } from "../core/renderer.js";
 
-// ---- outside: sky, ground haze and distant hills, so the windows look out on a horizon ----
 const outer =
-  "varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }";
-export const skyMat = new THREE.ShaderMaterial({
-  uniforms: {
-    ...U_DAY,
-    time: { value: 0 },
-    steps: { value: 12 },
-    cloudTime: U_CLOUD.cloudTime,
-    cloudSteps: U_CLOUD.cloudSteps,
-    sunDir: U_CLOUD.sunDir,
-  },
+  "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0); }";
+/** where each nebula is, how wide, and its two colours @type {{ way: number[], wide: number, edge: number, core: number }[]} */
+const NEBULAE = [
+  { way: [-0.75, 0.42, -0.62], wide: 0.42, edge: 0x5b2fb0, core: 0xd070c8 },
+  { way: [0.72, 0.55, -0.55], wide: 0.36, edge: 0x1f5fb8, core: 0x7ff0e0 },
+  { way: [0.12, 0.92, 0.3], wide: 0.4, edge: 0x3a2f9c, core: 0x9a8cff },
+  { way: [-0.4, 0.2, 0.88], wide: 0.38, edge: 0x0f6f8c, core: 0x8fe6ff },
+  { way: [0.9, 0.05, 0.45], wide: 0.34, edge: 0x7a2a74, core: 0xffb07a },
+  { way: [-0.95, -0.25, 0.2], wide: 0.4, edge: 0x24489c, core: 0xb7a0ff },
+  { way: [0.25, -0.6, -0.75], wide: 0.42, edge: 0x5a2a90, core: 0xc07ae0 },
+  { way: [0.1, -0.85, 0.5], wide: 0.45, edge: 0x155f86, core: 0x86f0d0 },
+];
+const vec = (/** @type {number[]} */ v) =>
+  `vec3(${v.map((x) => x.toFixed(4)).join(", ")})`;
+const paintMat = new THREE.ShaderMaterial({
+  uniforms: { steps: { value: 40 } },
   vertexShader: outer,
-  fragmentShader: `varying vec3 vP; uniform float time, steps, night, dusk, moon, bodyUp;
+  fragmentShader: `varying vec3 vDir; uniform float steps;
     ${CLOUD_GLSL}
-    void main() {
-      vec3 dir = normalize(vP - cameraPosition);
-      if (dir.y < 0.0) discard;
-      vec3 day = mix(vec3(0.05, 0.2, 0.6), vec3(0.42, 0.63, 0.88), exp(-max(dir.y, 0.0) * 4.0));   // deep blue overhead, pale at the horizon
-      vec3 col = mix(day, vec3(0.008, 0.012, 0.04), night);   // deep blue-black by night
-      col = mix(col, vec3(1.0, 0.45, 0.22), dusk * exp(-dir.y * 3.5) * 0.8);   // orange along the horizon at sunrise and sunset
-      vec3 cell = floor(dir * 220.0);
-      float star = step(0.997, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
-      col += vec3(star * night * night * 0.8 * smoothstep(0.02, 0.2, dir.y));
-      // the sun: a gold bloom with a white disc, drawn first so a cloud in front of it hides it
-      float ang = acos(clamp(dot(dir, sunDir), -1.0, 1.0));
-      vec3 halo = mix(vec3(1.0, 0.8, 0.5), vec3(0.25, 0.35, 0.6), moon);
-      col = mix(col, halo, exp(-ang * 9.0) * mix(0.9, 0.5, moon) * bodyUp);
-      col = mix(col, mix(vec3(1.0, 0.99, 0.94), vec3(0.72, 0.8, 0.95), moon), (1.0 - smoothstep(0.035, 0.05, ang)) * bodyUp);
-      float cover = 0.0;
-      if (steps > 0.5 && dir.y > 0.04) {
-        float t0 = (35.0 - cameraPosition.y) / dir.y, dt = (60.0 / dir.y) / steps;   // clouds sit at fixed world heights, so walking about moves you under them
-        float jit = 0.25 + 0.5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // evenly spread, so the edges of the clouds are smooth, not speckled
-        float T = 1.0, lit = 0.0;
-        for (int i = 0; i < 12; i++) {
-          if (float(i) >= steps || T < 0.02) break;
-          vec3 p = cameraPosition + dir * (t0 + (float(i) + jit) * dt);
-          float d = cl_dens(p);
-          if (d > 0.01) {
-            float shade = exp(-cl_dens(p + sunDir * 25.0) * 4.0);   // how much cloud sits between this puff and the sun
-            float a = 1.0 - exp(-d * dt * 0.09);
-            lit += T * a * (0.1 + 0.9 * shade) * (0.55 + 0.45 * clamp((p.y - 35.0) / 60.0, 0.0, 1.0));   // dim in the shade of the puff and near its flat underside
-            T *= 1.0 - a;
-          }
-        }
-        cover = 1.0 - T;
-        vec3 cloud = mix(vec3(0.6, 0.62, 0.72), vec3(1.0), clamp(lit / max(cover, 0.001), 0.0, 1.0));
-        cloud *= mix(vec3(1.0), vec3(0.05, 0.07, 0.13), night);
-        cloud = mix(cloud, vec3(1.0, 0.92, 0.78), exp(-ang * 3.5) * 0.45 * (1.0 - 0.6 * cover) * (1.0 - moon) * bodyUp);   // clouds near the sun glow gold at their edges
-        col = mix(col, cloud, cover * smoothstep(0.04, 0.2, dir.y));
+    // a puff of cloud round the point at \`way\`, marched through as the day's clouds were
+    void nebula(inout vec3 col, vec3 dir, vec3 way, float wide, vec3 edge, vec3 core, float seed) {
+      float along = dot(dir, way), off2 = 1.0 - along * along;
+      if (along < 0.0 || off2 > wide * wide) return;
+      float half_ = sqrt(wide * wide - off2), T = 1.0; vec3 glow = vec3(0.0);
+      for (int i = 0; i < 40; i++) {
+        if (float(i) >= steps) break;
+        vec3 p = dir * (along - half_ + 2.0 * half_ * (float(i) + 0.5) / steps), q = p - way;
+        float in_ = 1.0 - length(q) / wide;
+        vec3 w = p * 6.5 + seed;
+        w += 1.5 * vec3(cl_n3(w * 0.7), cl_n3(w * 0.7 + 7.0), cl_n3(w * 0.7 + 13.0));
+        float n = cl_fbm(w), d = clamp((n - 0.62 + 0.42 * in_) * 5.0, 0.0, 1.0) * smoothstep(0.0, 0.35, in_);
+        float a = 1.0 - exp(-d * half_ * 26.0 / steps);
+        vec3 c = mix(edge * 0.55, core, smoothstep(0.25, 0.8, in_ + 0.5 * (n - 0.5)));
+        c *= 0.35 + 1.3 * smoothstep(0.35, 0.75, cl_n3(w * 1.9 + 3.0));   // darker lanes of dust
+        glow += T * a * c; T *= 1.0 - a * 0.75;
       }
-      // long rays fanning out across the whole sky, shining through gaps and thinning behind thick cloud
-      vec3 sx = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir)), sy = cross(sunDir, sx);
-      float az = atan(dot(dir, sy), dot(dir, sx));
-      float st = pow(0.5 + 0.5 * sin(az * 9.0 + 0.7 + time * 0.02), 2.0) * (0.55 + 0.45 * sin(az * 29.0 + 2.0 - time * 0.03)) * (0.45 + 0.55 * sin(az * 5.0 + 1.0 + time * 0.01));
-      float shine = 1.0 * exp(-ang * 4.0) + 0.9 * exp(-ang * 0.7);   // strong near the sun, still reaching far across the sky
-      col = mix(col, vec3(1.0, 0.8, 0.5), clamp(max(st, 0.0) * shine * 0.6 * smoothstep(0.0, 0.3, dir.y), 0.0, 0.92) * (1.0 - 0.65 * cover) * smoothstep(0.04, 0.075, ang) * (1.0 - moon) * bodyUp);   // none over the disc itself
+      col = col * T + glow * 0.5;
+    }
+    void main() {
+      vec3 dir = normalize(vDir);
+      float river = exp(-pow(dot(dir, normalize(vec3(0.35, 0.6, 0.72))) * 3.4, 2.0));
+      vec3 col = mix(vec3(0.003, 0.006, 0.02), vec3(0.008, 0.012, 0.036), 0.5 + 0.5 * dir.y);
+      float haze = cl_fbm(dir * 3.0 + 5.0);
+      col += vec3(0.012, 0.012, 0.034) * haze + river * (0.4 + 0.9 * cl_fbm(dir * 7.0)) * vec3(0.04, 0.045, 0.085);
+      ${NEBULAE.map((n, i) => `nebula(col, dir, ${vec(new THREE.Vector3(...n.way).normalize().toArray())}, ${n.wide.toFixed(3)}, ${vec(new THREE.Color(n.edge).toArray())}, ${vec(new THREE.Color(n.core).toArray())}, ${(i * 3.7).toFixed(1)});`).join("\n      ")}
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+  side: THREE.BackSide,
+  depthWrite: false,
+});
+/** the nebulae, painted on the first frame and when their quality changes */
+const cubes = new Map();
+const U_SKY = {
+  nebulae: { value: /** @type {THREE.Texture | null} */ (null) },
+};
+/** @param {number} level 0 to 2 */
+export function paintSky(level) {
+  if (!cubes.has(level)) {
+    const size = [64, 384, 768][level] / (IS_TOUCH ? 1.5 : 1);
+    const target = new THREE.WebGLCubeRenderTarget(size, {
+      type: THREE.HalfFloatType,
+    });
+    const eye = new THREE.CubeCamera(1, 1000, target),
+      room = new THREE.Scene();
+    room.add(new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), paintMat));
+    paintMat.uniforms.steps.value = [12, 24, 40][level];
+    eye.update(renderer, room);
+    cubes.set(level, target.texture);
+  }
+  U_SKY.nebulae.value = cubes.get(level);
+}
+export const skyMat = new THREE.ShaderMaterial({
+  uniforms: { ...U_SKY, cloudTime: U_CLOUD.cloudTime },
+  vertexShader: outer,
+  fragmentShader: `varying vec3 vDir; uniform samplerCube nebulae; uniform float cloudTime;
+    float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    // one star at most in each cell of a grid on the sides of a cube
+    vec3 stars(vec3 dir, float many, float rare, float size) {
+      vec3 a = abs(dir); vec2 f; float side;
+      if (a.x > a.y && a.x > a.z) { f = dir.yz / a.x; side = dir.x > 0.0 ? 0.0 : 1.0; }
+      else if (a.y > a.z) { f = dir.xz / a.y; side = dir.y > 0.0 ? 2.0 : 3.0; }
+      else { f = dir.xy / a.z; side = dir.z > 0.0 ? 4.0 : 5.0; }
+      vec2 at = f * many, cell = floor(at); vec3 key = vec3(cell, side);
+      float h = hash(key);
+      if (h < rare) return vec3(0.0);
+      vec2 mid = 0.25 + 0.5 * vec2(hash(key + 1.0), hash(key + 2.0));
+      float d = length(at - cell - mid), px = max(fwidth(at.x), fwidth(at.y));
+      float bright = pow(hash(key + 3.0), 3.0) * 0.9 + 0.12, r = max(size, px * 0.8);
+      float twinkle = 0.75 + 0.25 * sin(cloudTime * (1.0 + 2.0 * hash(key + 4.0)) + h * 900.0);
+      vec3 tint = mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.86, 0.7), hash(key + 5.0));
+      return tint * bright * twinkle * smoothstep(r, 0.0, d) * min(1.0, size * size / (r * r) * 2.0);
+    }
+    void main() {
+      vec3 dir = normalize(vDir);
+      vec3 col = textureCube(nebulae, vec3(-dir.x, dir.yz)).rgb;
+      col += (stars(dir, 90.0, 0.86, 0.12) * 1.6 + stars(dir.yzx, 34.0, 0.93, 0.075) * 2.6) * (1.0 - 0.5 * clamp(dot(col, vec3(1.2)), 0.0, 1.0));
+      col += (hash(gl_FragCoord.xyy) - 0.5) / 400.0;   // breaks up the bands of a dark sky
       gl_FragColor = vec4(col, 1.0);
     }`,
   side: THREE.BackSide,
@@ -70,64 +114,9 @@ export const skyMat = new THREE.ShaderMaterial({
 });
 /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.Material>} */
 export const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(700, 32, 16),
+  new THREE.SphereGeometry(1400, 24, 12),
   skyMat,
 );
 sky.frustumCulled = false;
-sky.renderOrder = 10; // drawn after the walls, so the cloud shader only runs where sky shows
-export const oceanMat = new THREE.ShaderMaterial({
-  uniforms: {
-    ...U_DAY,
-    time: { value: 0 },
-    cloudTime: U_CLOUD.cloudTime,
-    cloudSteps: U_CLOUD.cloudSteps,
-    sunDir: U_CLOUD.sunDir,
-  },
-  vertexShader: outer,
-  fragmentShader: `varying vec3 vP; uniform float time, night, moon, bodyUp;
-    ${SHORE_GLSL}
-    ${CLOUD_GLSL}
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
-    float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }   // turning each octave breaks up any grid
-    float height(vec2 p) {
-      vec2 q = p + 8.0 * vec2(fbm(p * 0.02 + time * 0.01), fbm(p * 0.02 - time * 0.012 + 5.0));   // domain warp: the swell never tiles
-      return fbm(q * 0.09 + vec2(time * 0.05, time * 0.03)) * 1.6 + fbm(q * 0.45 - vec2(time * 0.08, 0.0)) * 0.35;
-    }
-    void main() {
-      vec3 V = cameraPosition - vP;
-      float dist = length(V.xz);
-      V = normalize(V);
-      float still = 1.0 - smoothstep(60.0, 500.0, dist);   // far water goes glassy, no shimmer
-      float e = 0.35, h0 = height(vP.xz);
-      vec3 n = normalize(vec3(-(height(vP.xz + vec2(e, 0.0)) - h0) / e * 0.35 * still, 1.0, -(height(vP.xz + vec2(0.0, e)) - h0) / e * 0.35 * still));
-      float dr = max(-inland(vP.xz), 0.0);                  // distance from the beach
-      float swell = fbm(vP.xz * 0.012 + 3.0);               // slow big patches, lighter and darker, so no two stretches look alike
-      vec3 col = mix(vec3(0.002, 0.014, 0.085), vec3(0.006, 0.07, 0.24), smoothstep(0.25, 0.7, swell));
-      col = mix(col, vec3(0.03, 0.3, 0.36), exp(-dr * 0.06) * 0.8);   // shallow, turquoise water by the beach, deep navy further out
-      float f = pow(1.0 - max(dot(n, V), 0.0), 5.0);
-      col = mix(col, vec3(0.62, 0.76, 0.98), clamp(f * 0.8, 0.0, 1.0));   // sky at grazing angles, blue-tinted so the water stays deep
-      col = mix(col, vec3(0.5, 0.6, 0.52), exp(-dr * 0.45) * 0.55);   // sand seen through the first metres
-      float wave = dr + 0.9 * noise(vP.xz * 0.35 + time * 0.12) + 0.5 * sin(time * 0.7 + noise(vP.xz * 0.12) * 6.0);
-      col = mix(col, vec3(1.0), (smoothstep(1.7, 0.5, wave) + 0.5 * smoothstep(0.5, 0.0, abs(wave - 3.6))) * (0.45 + 0.55 * noise(vP.xz * 2.2 + time * 0.3)));   // foam running up and back
-      float sunny = cloudT(vP);                             // 1 in sunlight, less under a cloud
-      col *= mix(0.6, 1.0, sunny);                         // cloud shadows drift over the water
-      col *= mix(vec3(1.0), vec3(0.08, 0.11, 0.22), night);
-      col += mix(vec3(1.0, 0.96, 0.88), vec3(0.3, 0.4, 0.65), moon) * bodyUp * pow(max(dot(reflect(-V, n), sunDir), 0.0), 220.0) * 0.5 * sunny;   // sun glint
-      col = mix(col, mix(vec3(0.42, 0.63, 0.88), vec3(0.008, 0.012, 0.04), night), smoothstep(150.0, 800.0, dist) * 0.65);   // haze toward the horizon
-      gl_FragColor = vec4(col, 1.0);
-    }`,
-});
-// A vertex right under the camera (the middle of a disc) can break the depth
-// there, and the sea then covers everything. A grid with an odd number of cells
-// has none, and still reaches 880 m.
-/** @type {THREE.Mesh<THREE.BufferGeometry, THREE.Material>} */
-export const land = new THREE.Mesh(
-  new THREE.PlaneGeometry(1760, 1760, 33, 33),
-  oceanMat,
-);
-land.rotation.x = -Math.PI / 2;
-land.frustumCulled = false;
-land.renderOrder = 9; // after the lawn, which hides most of it
-scene.add(sky, land);
+sky.renderOrder = 10; // drawn last, so the shader only runs where the sky shows
+scene.add(sky);

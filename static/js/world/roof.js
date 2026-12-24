@@ -8,9 +8,9 @@ import { Tiles, shades } from "./tiles.js";
  * tiles, how many flat sides, and how far it is turned
  * @typedef {{ x: number, y: number, z: number, r: number, h: number, rows: number, sides: number, turned: number }} Roof */
 
-/** how wide a roof is, `t` of the way up: steep at the top, spreading at the eaves */
-const share = (/** @type {number} */ t) =>
-  0.8 * (1 - t) ** 1.25 + 0.2 * (1 - t) ** 6;
+/** how wide a roof is, `t` of the way up: a straight spire, a little wider at the eaves */
+export const share = (/** @type {number} */ t) =>
+  0.93 * (1 - t) + 0.07 * (1 - t) ** 6;
 
 /** one row of shingles @type {(tiles: Tiles, roof: Roof, i: number, at: (q: number, r: number, y: number) => THREE.Vector3, tones: THREE.Color[], roll: () => number) => void} */
 function shingles(tiles, { y, r, h, rows, sides }, i, at, tones, roll) {
@@ -46,18 +46,14 @@ function shingles(tiles, { y, r, h, rows, sides }, i, at, tones, roll) {
   }
 }
 
-/** a roof like a witch's hat, a little bent if it is round
+/** a spire of slates
  * @param {Roof} roof @param {THREE.MeshBasicMaterial} tile @param {() => number} roll */
 export function tiledRoof(roof, tile, roll) {
   const { x, y, z, r, h, rows, sides, turned } = roof,
     tiles = new Tiles(),
     tones = shades(tile.color, [1, 0.93, 1.07, 0.97, 0.88]),
     parts = [];
-  const lean = sides > 4 ? 0.7 : 0,
-    [bx, bz] = [(roll() - 0.5) * lean, (roll() - 0.5) * lean];
   for (let i = 0; i < rows; i++) {
-    const bend = ((i + 0.5) / rows) ** 3,
-      [cx, cz] = [x + bx * bend, z + bz * bend];
     /** the place `q` of the way round @type {(q: number, r: number, y: number) => THREE.Vector3} */
     const at = (q, away, up) => {
       const k = Math.floor(q * sides),
@@ -65,16 +61,16 @@ export function tiledRoof(roof, tile, roll) {
       const [a, b] = [k, k + 1].map((c) => (c / sides) * Math.PI * 2 + turned);
       const u = Math.sin(a) * (1 - f) + Math.sin(b) * f,
         v = Math.cos(a) * (1 - f) + Math.cos(b) * f;
-      return new THREE.Vector3(cx + u * away, up, cz + v * away);
+      return new THREE.Vector3(x + u * away, up, z + v * away);
     };
     const [w0, w1] = [r * share(i / rows), r * share((i + 1) / rows)];
     const under = cyl(
       w1,
       h / rows + 0.02,
       tile,
-      cx,
+      x,
       y + (h * (i + 0.5)) / rows,
-      cz,
+      z,
       w0 + 0.02,
       sides,
     );

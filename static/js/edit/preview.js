@@ -2,11 +2,9 @@
 // A small turning view of one object, for the edit page.
 import * as THREE from "three";
 import { REDUCED_MOTION } from "../core/config.js";
-import { U_CLOUD } from "../world/clouds.js";
 import { dark, makeObj } from "../world/items.js";
 import { pageMat } from "../world/materials.js";
 
-U_CLOUD.cloudSteps.value = 0; // no clouds in here
 const scene = new THREE.Scene(),
   camera = new THREE.PerspectiveCamera(35, 1, 0.1, 20),
   holder = new THREE.Group(),

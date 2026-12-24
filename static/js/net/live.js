@@ -2,7 +2,7 @@
 // The live connection: names, other people, saved edits and the shared clock.
 import { scene } from "../core/renderer.js";
 import { myDevice } from "../ui/devices.js";
-import { player } from "../player/physics.js";
+import { player, put } from "../player/physics.js";
 import { select } from "../core/config.js";
 import { addPeer, peerCount, peerIds, removePeer } from "./peers.js";
 import { state } from "../core/state.js";
@@ -45,10 +45,6 @@ function steerClock(newGoal) {
 export const serverSeconds = () => (Date.now() + clockOffset()) / 1000;
 export const currentTime = serverSeconds;
 export const isConnected = () => connected;
-
-// no server: only this window's clock changes
-export const setManualTime = (/** @type {number} */ sec) =>
-  steerClock(sec * 1000 - Date.now());
 
 // change the username: kept in this browser and told to the server
 let current = "guest";
@@ -146,13 +142,8 @@ function receive(message) {
     if (message.you && !returning) {
       // the server picks where we appear: take only the position and facing
       const you = message.you;
-      Object.assign(player, {
-        x: you.x,
-        y: you.y,
-        z: you.z,
-        yaw: you.yaw,
-        pitch: you.pitch,
-      });
+      const { x, y, z, yaw, pitch } = you;
+      put({ x, y, z, yaw, pitch });
     }
     if (message.others) {
       const here = new Set(message.others.map((p) => p.id));
@@ -176,16 +167,7 @@ function receive(message) {
       }),
     );
   }
-  if (message.type === "time") {
-    steerClock(message.now - Date.now()); // everyone, and anyone who joins later
-    if (message.by) {
-      dispatchEvent(
-        new CustomEvent("palace:chat", {
-          detail: { name: "system", message: `time set by ${message.by}` },
-        }),
-      );
-    }
-  }
+  if (message.type === "time") steerClock(message.now - Date.now());
   // plaintext chat removed; E2E only
   if (message.type === "changed") reload();
   if (message.type === "refused") {
@@ -265,7 +247,7 @@ function tick() {
 function start() {
   const spot = sessionStorage.getItem("palace-spot");
   if (spot) {
-    Object.assign(player, JSON.parse(spot));
+    put(JSON.parse(spot));
     returning = true;
   }
   sessionStorage.removeItem("palace-spot");

@@ -3,29 +3,31 @@
 import {
   ACCEL,
   AIR_CAP,
-  BODY_HEIGHT,
   FRICTION,
   GRAVITY,
   JUMP_SPEED,
   MAX_PITCH,
-  OCEAN_Y,
   SPEED,
   START,
   STEP_HEIGHT,
 } from "../core/config.js";
+import { frameAt } from "../core/planets.js";
 import { state } from "../core/state.js";
 import { keys } from "../player/keyboard.js";
 import {
-  ceilingAt,
   free,
-  groundAt,
+  headroom,
+  lean,
   player,
+  put,
+  shift,
+  stance,
+  support,
   trail,
   unembed,
 } from "../player/physics.js";
 import { stick } from "../player/touch.js";
-import { baseAt } from "../world/halls.js";
-import { TOO_STEEP, uphill } from "../world/island.js";
+import * as THREE from "three";
 
 let sinceTrail = 0;
 
@@ -54,6 +56,7 @@ function travel(dt) {
   player.yaw = tween.yaw + tween.dy * e;
   player.pitch = tween.pitch + (tween.tp - tween.pitch) * e;
   player.vx = player.vz = 0;
+  stance.at = [player.x, player.y, player.z];
   if (tween.t === 1) state.tween = null;
 }
 
@@ -98,31 +101,11 @@ function walk(input, grounded, dt) {
  * @param {number} h
  */
 function slide(h) {
-  const [x, z] = [player.x, player.z];
-  player.x += player.vx * h;
-  player.z += player.vz * h;
-  // a cliff is felt an arm's length ahead, so the view stays out of the rock
-  const fast = Math.hypot(player.vx, player.vz) || 1,
-    ahead = 0.55 / fast;
-  const wallAhead =
-    baseAt(player.x + player.vx * ahead, player.z + player.vz * ahead) >
-    player.y + STEP_HEIGHT + 0.4;
-  if (wallAhead || baseAt(player.x, player.z) > player.y + 0.01) {
-    const [dx, dz] = uphill(player.x, player.z),
-      steep = Math.hypot(dx, dz);
-    if (steep > TOO_STEEP) {
-      // a cliff: go along it, not up it
-      const into = (player.vx * dx + player.vz * dz) / steep;
-      Object.assign(player, { x, z });
-      if (into > 0) {
-        player.vx -= (into * dx) / steep;
-        player.vz -= (into * dz) / steep;
-      }
-    }
-  }
+  shift(player.vx * h, 0, player.vz * h);
+  lean();
   const push = unembed();
   if (!push) return;
-  const length = Math.hypot(push[0], push[1]);
+  const length = Math.hypot(push[0], push[1]) || 1;
   const nx = push[0] / length;
   const nz = push[1] / length;
   const into = player.vx * nx + player.vz * nz;
@@ -137,28 +120,63 @@ function slide(h) {
  * @param {number} h
  */
 function settleHeight(h) {
-  const floor = groundAt(player.x, player.z, player.y);
-  const drop = player.y - floor;
+  let { gap, slide: down } = support();
+  const step = state.wasGrounded && player.vy <= 0 && gap > 0;
   // down a step or kerb: stay on the floor instead of dropping
-  if (state.wasGrounded && player.vy <= 0 && drop > 0 && drop <= STEP_HEIGHT) {
-    state.stepOff += drop;
-    player.y = floor;
+  if (step && gap <= STEP_HEIGHT && !down) {
+    state.stepOff += gap;
+    shift(0, -gap, 0);
+    gap = 0;
   }
-  const rise = floor - player.y;
-  // stepped up: let the eye catch up smoothly
-  if (rise > 0.02 && player.vy <= 0) state.stepOff -= rise;
+  if (gap < 0) {
+    // stepped up: let the eye catch up smoothly
+    if (gap < -0.02 && player.vy <= 0) state.stepOff += gap;
+    shift(0, -gap, 0);
+    gap = 0;
+  }
   player.vy -= GRAVITY * h;
-  const previous = player.y;
-  player.y = Math.max(floor, player.y + player.vy * h);
-  if (player.vy > 0) {
-    const ceiling = ceilingAt(previous);
-    if (player.y + BODY_HEIGHT > ceiling) {
-      player.y = ceiling - BODY_HEIGHT;
+  let rise = player.vy * h;
+  if (rise > 0) {
+    const room = headroom();
+    if (rise > room) {
+      rise = Math.max(0, room);
       player.vy = 0;
     }
   }
-  if (player.y === floor) player.vy = 0;
-  state.wasGrounded = player.y <= floor + 0.01 && player.vy <= 0;
+  const landed = rise <= -gap;
+  shift(0, landed ? -gap : rise, 0);
+  if (landed) player.vy = 0;
+  // too steep to stand on: no footing, only a slide downhill
+  if (landed && down) {
+    player.vx += down[0] * GRAVITY * h;
+    player.vz += down[1] * GRAVITY * h;
+  }
+  state.wasGrounded = landed && !down;
+}
+
+const [from, to] = [new THREE.Quaternion(), new THREE.Quaternion()];
+/** fly from one place to another in an arc (world/launch.js) @param {number} dt */
+function fly(dt) {
+  const f = state.flight;
+  if (!f) return;
+  f.t = Math.min(1, f.t + dt / f.time);
+  const e = f.t * f.t * (3 - 2 * f.t),
+    [a, b, c] = [(1 - e) ** 2, 2 * e * (1 - e), e * e];
+  const at = (/** @type {number} */ k) =>
+    a * f.from[k] + b * f.over[k] + c * f.to[k];
+  Object.assign(player, { x: at(0), y: at(1), z: at(2) });
+  Object.assign(player, { vx: 0, vy: 0, vz: 0 });
+  player.yaw = f.yaw + f.turn * e;
+  player.pitch += (0 - player.pitch) * Math.min(1, dt * 1.5);
+  from.fromArray(f.q);
+  to.fromArray(frameAt(f.to[0], f.to[1], f.to[2]).q);
+  stance.q = /** @type {any} */ (from.slerp(to, e).toArray());
+  stance.level = false;
+  stance.at = [player.x, player.y, player.z];
+  state.wasGrounded = false;
+  if (f.t < 1) return;
+  state.flight = null;
+  put({ ...player, pitch: 0 });
 }
 
 // remember free standing spots, at least 1.5 m apart, for "unstuck"
@@ -169,7 +187,7 @@ function settleHeight(h) {
 function rememberSpot(grounded, dt) {
   sinceTrail += dt;
   if (sinceTrail <= 0.25 || state.tween || !grounded) return;
-  if (!free(player.x, player.z)) return;
+  if (!free()) return;
   sinceTrail = 0;
   const last = trail[trail.length - 1];
   const moved =
@@ -187,9 +205,16 @@ function rememberSpot(grounded, dt) {
  * @param {number} dt
  */
 export function movePlayer(input, dt) {
+  if (state.flight) return fly(dt);
   look(input, dt);
-  const ground = groundAt(player.x, player.z, player.y);
-  const grounded = player.y <= ground + 0.01;
+  lean();
+  const { gap, slide: down } = support();
+  const grounded = gap <= 0.01 && !down;
+  if (state.sitting) {
+    // a push of any key gets you up again
+    if (input.forward || input.strafe || keys[" "]) standUp();
+    else return;
+  }
   if (keys[" "] && grounded) player.vy = JUMP_SPEED;
   if (state.tween) travel(dt);
   else walk(input, grounded, dt);
@@ -204,6 +229,12 @@ export function movePlayer(input, dt) {
     settleHeight(h);
   }
   state.stepOff *= Math.exp(-10 * dt);
-  if (player.y < OCEAN_Y - 4) Object.assign(player, START); // fell in the sea
+  // lost in space or under the ground: back to the start
+  if (support().gap > 400 || !Number.isFinite(player.y)) put(START);
   rememberSpot(grounded, dt);
+}
+function standUp() {
+  const seat = state.sitting;
+  state.sitting = null;
+  if (seat) put({ ...player, ...seat.before, pitch: player.pitch });
 }

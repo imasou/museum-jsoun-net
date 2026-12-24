@@ -1,61 +1,51 @@
 // @ts-check
-// Sky fill, the sun or moon, and its shadow map.
+// Starlight. There is no sun and no moon: a cool light from one side of the sky
+// and a soft glow from everywhere. Both turn with you as you walk round a
+// planet, so there is no dark side, and shadows always fall the same way.
 import * as THREE from "three";
+import { PLANETS } from "../core/planets.js";
 import { scene } from "../core/renderer.js";
-import {
-  PALACE_TOP,
-  PLATFORM_NORTH,
-  PLATFORM_SOUTH,
-  PLATFORM_WIDTH,
-  SHADOW_R,
-  SHADOW_U,
-  SUNDIR,
-} from "../core/config.js";
 
-// ---- light ---------------------------------------------------------------------------
-export const hemi = new THREE.HemisphereLight(0xeceaff, 0xb9b6d6, 1.7); // one cool fill, the same lavender family everywhere, a little darker underneath: shadows share one hue, walls/floor/ceiling still read apart
+export const hemi = new THREE.HemisphereLight(0x9db2ea, 0x4c5c8a, 2.0);
 scene.add(hemi);
-export const sun = new THREE.DirectionalLight(0xfff2dc, 2.5); // the sun by day, the moon by night
-export const SHADOW_CENTRE = new THREE.Vector3(
-  0,
-  1,
-  (PLATFORM_NORTH + PLATFORM_SOUTH) / 2,
-);
-sun.target.position.copy(SHADOW_CENTRE);
-/** half the width of the shadow map, in metres */
-export let shadowHalf = 1;
-export function fitShadow() {
-  // ONE shadow map over the whole platform, refitted as the sun moves: nothing has to follow you
-  SHADOW_R.set(0, 1, 0).cross(SUNDIR).normalize();
-  SHADOW_U.copy(SUNDIR).cross(SHADOW_R);
-  let half = 0;
-  const d = new THREE.Vector3();
-  const past = 4; // a little beyond the level ground; further off there are no shadows
-  for (const sx of [-1, 1])
-    for (const z of [PLATFORM_NORTH - past, PLATFORM_SOUTH + past])
-      for (const y of [-1, PALACE_TOP]) {
-        // the platform's corners, seen from the sun
-        d.set(sx * (PLATFORM_WIDTH / 2 + past), y, z).sub(SHADOW_CENTRE);
-        half = Math.max(
-          half,
-          Math.abs(d.dot(SHADOW_R)),
-          Math.abs(d.dot(SHADOW_U)),
-        );
-      }
-  half += 2;
-  shadowHalf = half;
-  Object.assign(sun.shadow.camera, {
-    left: -half,
-    right: half,
-    top: half,
-    bottom: -half,
-    near: 1,
-    far: 260 + PALACE_TOP,
-  });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.position.copy(SHADOW_CENTRE).addScaledVector(SUNDIR, 110 + PALACE_TOP); // far enough back that tall things anywhere up-sun still cast
-}
-fitShadow();
-sun.shadow.bias = -0.0002;
-sun.shadow.normalBias = 0.12;
+export const sun = new THREE.DirectionalLight(0xc9d4ff, 2.0);
+const HALF = 52, // half the width of the shadow map, in metres
+  FAR = 130; // how far back the light stands
+Object.assign(sun.shadow.camera, {
+  ...{ left: -HALF, right: HALF, top: HALF, bottom: -HALF },
+  ...{ near: 1, far: 2 * FAR },
+});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.06;
+sun.shadow.autoUpdate = false;
 scene.add(sun, sun.target);
+
+const SLANT = new THREE.Vector3(-0.5, 0.78, 0.42).normalize(),
+  way = new THREE.Vector3(),
+  middle = new THREE.Vector3(),
+  shown = new THREE.Vector3(1e9, 0, 0),
+  lean = new THREE.Quaternion(),
+  shownLean = new THREE.Quaternion();
+/**
+ * Bring the light to where you are. On top of a planet the shadows cover the
+ * whole castle and stay as they are; further out they follow you.
+ * @param {{ x: number, y: number, z: number }} at
+ * @param {{ p: import("../core/planets.js").Planet, q: number[] }} stance
+ * @returns {boolean} whether the shadows have to be drawn again */
+export function followLight(at, { p, q }) {
+  lean.fromArray(q);
+  hemi.position.set(0, 1, 0).applyQuaternion(lean);
+  const top = p !== PLANETS[0] && Math.hypot(at.x - p.x, at.z - p.z) < p.flat;
+  if (top && at.y > p.y) middle.set(p.x, p.y + p.h + 14, p.z - 4);
+  else middle.set(at.x, at.y, at.z);
+  if (middle.distanceTo(shown) < 6 && lean.angleTo(shownLean) < 0.05)
+    return false;
+  shown.copy(middle);
+  shownLean.copy(lean);
+  way.copy(SLANT).applyQuaternion(lean);
+  sun.target.position.copy(middle);
+  sun.position.copy(middle).addScaledVector(way, FAR);
+  sun.target.updateMatrixWorld();
+  return true;
+}

@@ -304,11 +304,36 @@ function tuft(/** @type {Pen} */ pen, /** @type {() => number} */ roll) {
   }
 }
 
-/** the squares of the picture, a row of four and then another */
-const ALL = [twig, bough, ivy, frond, petal, blade, spike, tuft];
-export const [TWIG, BOUGH, IVY, FROND, PETAL, BLADE, SPIKE, TUFT] = ALL.keys();
+/** a hanging strand of a willow: a thin stem with long leaves all the way */
+function strand(
+  /** @type {CanvasRenderingContext2D} */ pen,
+  /** @type {() => number} */ roll,
+) {
+  for (const x of [40, 116, 176, 226]) {
+    pen.strokeStyle = "rgb(150 140 130)";
+    pen.lineWidth = 2;
+    pen.beginPath();
+    pen.moveTo(x, 0);
+    pen.lineTo(x, 256);
+    pen.stroke();
+    for (let y = -40; y < 256; y += 21)
+      for (const s of [-1, 1]) {
+        pen.save();
+        pen.translate(x, y + roll() * 20);
+        pen.rotate(s * (0.08 + roll() * 0.62));
+        pen.scale(0.42, 1); // a willow's leaves are narrow
+        leaf(pen, 0, 0, 0, 44 + roll() * 34, 0.72 + roll() * 0.28);
+        pen.restore();
+      }
+  }
+}
+
+/** the squares of the picture, in rows of four */
+const ALL = [twig, bough, ivy, frond, petal, blade, spike, tuft, strand];
+export const [TWIG, BOUGH, IVY, FROND, PETAL, BLADE, SPIKE, TUFT, STRAND] =
+  ALL.keys();
 export const ACROSS = 4,
-  DOWN = 2;
+  DOWN = 3;
 function draw() {
   const [w, h] = [SIZE * ACROSS, SIZE * DOWN],
     pen = /** @type {Pen} */ (

@@ -1,6 +1,6 @@
 // @ts-check
 // The item card and travel between items.
-import { inspect, player, roomOf, wrap } from "../player/physics.js";
+import { inspect, player, put, roomOf, wrap } from "../player/physics.js";
 import { EYE_HEIGHT, REDUCED_MOTION, select } from "../core/config.js";
 import { card, fade, panel } from "./elements.js";
 import { state } from "../core/state.js";
@@ -17,17 +17,8 @@ function go(l) {
   if (l.roomIndex !== roomOf() || REDUCED_MOTION) {
     fade.classList.add("on");
     setTimeout(() => {
-      Object.assign(player, {
-        x: l.sx,
-        z: l.sz,
-        y: l.lvl,
-        yaw: l.yaw,
-        pitch: 0,
-        vx: 0,
-        vz: 0,
-        vy: 0,
-      });
-      state.tween = null;
+      put({ x: l.sx, z: l.sz, y: l.lvl, yaw: l.yaw });
+      Object.assign(state, { tween: null, flight: null, sitting: null });
       fade.classList.remove("on");
     }, 230);
     return;

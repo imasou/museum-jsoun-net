@@ -4,10 +4,9 @@
 import * as THREE from "three";
 import { FLOOR_HEIGHT } from "../core/config.js";
 import { grainOn } from "./grain.js";
-import { groundHeight } from "./island.js";
 import { fireMat, mergeFire } from "./fire.js";
-import { flameMat } from "./lamps.js";
-import { bakedMat, leafMat } from "./materials.js";
+import { DARK, flameMat } from "./lamps.js";
+import { bakedMat, glowMat, leafMat } from "./materials.js";
 
 /** darker where walls and furniture meet the floor or the ceiling
  * @param {number} y @param {number} up how far the surface faces up
@@ -22,7 +21,9 @@ function nookShade(y, up, indoors) {
   );
 }
 
-/** work out the light and shade of the corners from `from` up to `to`, `ground` being what they stand on */
+/** what a piece outdoors stands on: a point of the ground and the way up there
+ * @typedef {{ at: number[], up: number[] }} Foot */
+/** work out the light and shade of the corners from `from` up to `to` */
 function lightUp(
   /** @type {import("./lamps.js").LampLight} */ light,
   /** @type {Float32Array} */ p,
@@ -31,18 +32,26 @@ function lightUp(
   /** @type {number} */ to,
   /** @type {Float32Array} */ lamp,
   /** @type {Float32Array} */ color,
-  /** @type {number | null} */ ground,
+  /** @type {Foot | undefined} */ foot,
   bare = false,
 ) {
   for (let i = from; i < to; i++) {
     const k = i * 3;
-    lamp[i] = light(p[k], p[k + 1], p[k + 2], n[k], n[k + 1], n[k + 2]);
+    lamp[i] =
+      light === DARK
+        ? 0
+        : light(p[k], p[k + 1], p[k + 2], n[k], n[k + 1], n[k + 2]);
     if (bare) continue;
-    const shade = nookShade(
-      p[k + 1] - (ground ?? 0),
-      n[k + 1],
-      ground === null,
-    );
+    let [high, up] = [p[k + 1], n[k + 1]];
+    if (foot) {
+      const { at, up: u } = foot;
+      high =
+        (p[k] - at[0]) * u[0] +
+        (p[k + 1] - at[1]) * u[1] +
+        (p[k + 2] - at[2]) * u[2];
+      up = n[k] * u[0] + n[k + 1] * u[1] + n[k + 2] * u[2];
+    }
+    const shade = nookShade(high, up, !foot);
     for (let c = k; c < k + 3; c++) color[c] *= shade;
   }
 }
@@ -139,8 +148,7 @@ export function merge(meshes, material, light = null, indoors = true) {
       else for (let i = 0; i < n; i++) m.color.toArray(color, (v + i) * 3);
     }
     if (light && color) {
-      const { 12: x, 14: z } = mesh.matrixWorld.elements,
-        ground = indoors ? null : groundHeight(x, z);
+      const { foot } = mesh.userData;
       lightUp(
         light.near?.(lo, hi) ?? light,
         position,
@@ -149,7 +157,7 @@ export function merge(meshes, material, light = null, indoors = true) {
         v + n,
         lamp,
         color,
-        ground,
+        foot,
         indoors === null,
       );
     }
@@ -170,18 +178,27 @@ export function merge(meshes, material, light = null, indoors = true) {
 
 /** merge everything in one place: a mesh of solids, one of leaves, one of flames
  * @param {THREE.Mesh[]} meshes @param {import("./lamps.js").LampLight} light */
-export function bake(meshes, light, indoors = true) {
+export function bake(
+  meshes,
+  light,
+  indoors = /** @type {boolean | null} */ (true),
+) {
+  const glows = (/** @type {THREE.Mesh} */ o) =>
+    /** @type {THREE.Material} */ (o.material).userData.glows;
   const of = (/** @type {THREE.Material} */ m) =>
     meshes.filter((o) => o.material === m);
+  const shining = meshes.filter(glows);
   const [leaves, flames, fires] = [leafMat, flameMat, fireMat].map(of),
     solids = meshes.filter(
       (o) =>
+        !glows(o) &&
         ![leafMat, flameMat, fireMat].includes(/** @type {any} */ (o.material)),
     );
   const baked = [];
   if (solids.length) baked.push(merge(solids, bakedMat, light, indoors));
   if (leaves.length) baked.push(merge(leaves, leafMat, light, indoors));
   if (flames.length) baked.push(merge(flames, flameMat));
+  if (shining.length) baked.push(merge(shining, glowMat, DARK, null));
   if (fires.length) baked.push(mergeFire(fires));
   return baked;
 }

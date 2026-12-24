@@ -34,9 +34,9 @@ export function roundWall(
   return tiles.mesh(made);
 }
 
-/** the ground floor of building b, round its openings, and its chimney
- * @param {{ b: number, hx: number, roll: () => number, chimney: { x: number, top: number } }} site */
-export function flatWalls({ b, hx, roll, chimney }) {
+/** the ground floor of a wing, round its openings, and its chimney
+ * @param {{ b: number, w: number, roll: () => number, chimney: { x: number, top: number } }} site */
+export function flatWalls({ b, w, roll, chimney }) {
   const tiles = new Tiles();
   /** a flat wall `away` from (cx, 0), facing `turn` @type {(cx: number, turn: number, away: number, rest: Partial<Parameters<typeof courses>[1]> & { half: number, y0: number, y1: number }) => void} */
   const flat = (cx, turn, away, { half, ...rest }) => {
@@ -51,25 +51,19 @@ export function flatWalls({ b, hx, roll, chimney }) {
       ...rest,
     });
   };
-  /** @type {[import("./windows.js").Side, number][]} */
+  /** @type {[import("./windows.js").Side, number, number][]} */
   const sides = [
-    ["south", 1],
-    ["east", -1],
-    ["north", -1],
-    ["west", 1],
+    ["east", -1, 1],
+    ["north", -1, 2],
+    ["west", 1, 3],
   ];
-  sides.forEach(([side, way], i) => {
-    const gaps = gapsIn(openings(side, b, 0), way);
-    const y1 = FLOOR_HEIGHT - 0.35;
-    flat(hx, (i * Math.PI) / 2, FACE, {
-      half: 9.5,
-      y0: 0,
-      y1,
-      gaps,
-      row: 0.46,
-      long: 0.85,
+  for (const [side, way, i] of sides) {
+    const gaps = gapsIn(openings(side, b, w), way);
+    flat(0, (i * Math.PI) / 2, FACE, {
+      ...{ half: 9.5, y0: 0, y1: FLOOR_HEIGHT - 0.35, gaps },
+      ...{ row: 0.46, long: 0.85 },
     });
-  });
+  }
   const { x, top } = chimney,
     up = { y0: 1.4, y1: top - 0.4, row: 0.4, long: 0.6 };
   flat(x, -Math.PI / 2, 0.45, { half: 1.1, ...up });

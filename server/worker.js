@@ -2,6 +2,13 @@
 // One shared palace: saved content, edits, and everyone's positions.
 import { MODULES } from "../static/content.js";
 import { asModules } from "../static/modules.js";
+import {
+  HOME,
+  frameAt,
+  surface,
+  turnBack,
+  turnBy,
+} from "../static/js/core/planets.js";
 import { change, replace, text } from "./content.js";
 
 // Simple in-memory rate limiter (per Durable Object instance)
@@ -92,6 +99,24 @@ const HEX = /^[0-9a-f]{1,3000}$/;
 const finite = (/** @type {unknown} */ n) => Number.isFinite(n);
 const number = (/** @type {any} */ n, /** @type {number} */ fallback) =>
   finite(n) ? n : fallback;
+
+// The ground curves, so everyone measures from their own way up. Client speeds
+// are in that same frame.
+/** @typedef {{ x: number, y: number, z: number }} Point */
+const upright = (/** @type {Point} */ { x, y, z }) => frameAt(x, y, z).q;
+/** a step from \`from\` to \`to\`, as someone standing at \`at\` sees it */
+function step(
+  /** @type {Point} */ at,
+  /** @type {Point} */ from,
+  /** @type {Point} */ to,
+) {
+  const [x, y, z] = turnBack(upright(at), [
+    to.x - from.x,
+    to.y - from.y,
+    to.z - from.z,
+  ]);
+  return { x, y, z };
+}
 
 export class Palace {
   /**
@@ -192,7 +217,7 @@ export class Palace {
       device: "desktop",
       x: 0,
       y: 0,
-      z: 62,
+      z: 0,
       yaw: 0,
       pitch: 0,
       zoom: 1,
@@ -202,9 +227,10 @@ export class Palace {
       seen: Date.now(),
     };
     const angle = Math.random() * Math.PI * 2; // spread the spawns out
-    const radius = 3 + Math.random() * 2;
-    player.x = Math.sin(angle) * radius;
-    player.z = 62 + Math.cos(angle) * radius;
+    const radius = 1 + Math.random() * 2;
+    [player.x, player.y, player.z] = surface(
+      ...[HOME, Math.sin(angle) * radius, 44 + Math.cos(angle) * radius],
+    );
     const others = [...this.players.values()]
       .filter((p) => p.named)
       .map((p) => ({
@@ -278,8 +304,8 @@ export class Palace {
   move(socket, player, message) {
     const { x, y, z, yaw, pitch, zoom, seq } = message;
     if (![x, y, z, yaw].every(finite)) return;
-    if (Math.abs(x) > 1000 || Math.abs(z) > 1000 || Math.abs(y) > 100) return;
-    this.track(player, x, z);
+    if ([x, y, z].some((v) => Math.abs(v) > 1000)) return;
+    this.track(player, x, y, z);
     this.remember(player, x, y, z);
     Object.assign(player, { x, y, z, yaw });
     player.grounded = message.grounded !== false;
@@ -406,9 +432,10 @@ export class Palace {
   /**
    * @param {Player} player
    * @param {number} x
+   * @param {number} y
    * @param {number} z
    */
-  track(player, x, z) {
+  track(player, x, y, z) {
     const now = Date.now();
     const dt = Math.min(
       0.25,
@@ -416,10 +443,9 @@ export class Palace {
     );
     const had = player.at !== undefined;
     player.at = now;
-    const vx = had ? (x - player.x) / dt : 0;
-    const vz = had ? (z - player.z) / dt : 0;
-    player.vx = ((player.vx ?? 0) + vx) / 2;
-    player.vz = ((player.vz ?? 0) + vz) / 2;
+    const moved = step(player, player, { x, y, z });
+    player.vx = ((player.vx ?? 0) + (had ? moved.x / dt : 0)) / 2;
+    player.vz = ((player.vz ?? 0) + (had ? moved.z / dt : 0)) / 2;
     // a hit ends the sprint bonus until you have slowed down (let go of
     // forward) and built up speed again
     if (Math.hypot(player.vx, player.vz) < SPRINT_SPEED)
@@ -466,24 +492,34 @@ export class Palace {
     const now = Date.now();
     for (const [other, b] of this.players) {
       if (other === socket || !b.named || !a.named) continue;
-      const dx = a.x - b.x;
-      const dz = a.z - b.z;
-      const d = Math.hypot(dx, dz);
-      if (d >= BODY * 2 || Math.abs(a.y - b.y) > 1.5) continue;
+      const apart = step(a, b, a); // from them to you
+      const d = Math.hypot(apart.x, apart.z);
+      if (d >= BODY * 2 || Math.abs(apart.y) > 1.5) continue;
       const key = [a.id, b.id].sort().join("-");
       if (now - (this.touched.get(key) ?? 0) < 60) continue;
       this.touched.set(key, now);
-      const nx = d > 1e-6 ? dx / d : 1;
-      const nz = d > 1e-6 ? dz / d : 0;
+      const nx = d > 1e-6 ? apart.x / d : 1;
+      const nz = d > 1e-6 ? apart.z / d : 0;
+      const theirs = this.speedSeenBy(a, b);
       const closing = Math.max(
         0,
-        -(((a.vx ?? 0) - (b.vx ?? 0)) * nx + ((a.vz ?? 0) - (b.vz ?? 0)) * nz),
+        -(((a.vx ?? 0) - theirs.x) * nx + ((a.vz ?? 0) - theirs.z) * nz),
       );
       const j = (closing * (1 + BOUNCE)) / 2 + ((BODY * 2 - d) * SPRING) / 2;
       const push = Math.min(MAX_PUSH, j);
       this.push(socket, nx * push, nz * push);
-      this.push(other, -nx * push, -nz * push);
+      const away = turnBack(
+        upright(b),
+        turnBy(upright(a), [-nx * push, 0, -nz * push]),
+      );
+      this.push(other, away[0], away[2]);
     }
+  }
+  /** how fast b moves, measured the way a stands @param {Player} a @param {Player} b */
+  speedSeenBy(a, b) {
+    const way = turnBy(upright(b), [b.vx ?? 0, 0, b.vz ?? 0]);
+    const [x, , z] = turnBack(upright(a), way);
+    return { x, z };
   }
 
   // how far along the ray a capsule (segment y0..y1 above (x, z), radius r) is
@@ -523,6 +559,7 @@ export class Palace {
       const disc = bq * bq - c;
       if (disc < 0) continue;
       const t = -bq - Math.sqrt(disc);
+      if (t < 0 && c > 0) continue; // the ball is behind the eye
       const y = o.y + Math.max(t, 0) * d.y;
       if ((cy === y0 && y <= y0) || (cy === y1 && y >= y1) || c < 0)
         keep(Math.max(t, 0));
@@ -531,19 +568,22 @@ export class Palace {
   }
 
   // How far along the look ray `b` is hit, at any of the spots they were in
-  // over the last `back` ms (and where they are now), or null if never.
+  // over the last `back` ms (and where they are now), or null if never. The
+  // ray is measured from the feet of a, the way they stand.
   /**
+   * @param {Player} a
    * @param {{ x: number, y: number, z: number }} eye
    * @param {{ x: number, y: number, z: number }} dir
    * @param {Player} b
    * @param {number} back
    */
-  hitAlong(eye, dir, b, back) {
+  hitAlong(a, eye, dir, b, back) {
     const since = Date.now() - back;
     const spots = (b.past ?? []).filter((s) => s.at >= since);
     const r = BODY + HIT_MARGIN;
     let best = null;
-    for (const s of [...spots, b]) {
+    for (const spot of [...spots, b]) {
+      const s = step(a, a, spot);
       const t = this.rayCapsule(
         eye,
         dir,
@@ -567,7 +607,7 @@ export class Palace {
   target(socket, a, message) {
     const yaw = number(message.yaw, a.yaw);
     const pitch = number(message.pitch, a.pitch);
-    const eye = { x: a.x, y: a.y + EYE, z: a.z };
+    const eye = { x: 0, y: EYE, z: 0 };
     const dir = {
       x: -Math.sin(yaw) * Math.cos(pitch),
       y: Math.sin(pitch),
@@ -577,7 +617,7 @@ export class Palace {
     let best = null;
     for (const [other, b] of this.players) {
       if (other === socket || !b.named) continue;
-      const t = this.hitAlong(eye, dir, b, back);
+      const t = this.hitAlong(a, eye, dir, b, back);
       if (t !== null && t <= HIT_REACH && (!best || t < best.t))
         best = { other, b, t };
     }
@@ -597,8 +637,7 @@ export class Palace {
     const best = this.target(socket, a, message);
     if (!best || now < (best.b.hurtUntil ?? 0)) return; // missed, or still protected
     best.b.hurtUntil = now + HURT_TIME;
-    const dx = best.b.x - a.x;
-    const dz = best.b.z - a.z;
+    const { x: dx, z: dz } = step(best.b, a, best.b);
     const f = Math.hypot(dx, dz) || 1;
     const fast =
       !a.sprintOff && Math.hypot(a.vx ?? 0, a.vz ?? 0) > SPRINT_SPEED;

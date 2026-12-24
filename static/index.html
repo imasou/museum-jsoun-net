@@ -12,19 +12,12 @@
     <link rel="stylesheet" href="palace.css" />
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
     <script defer src="vendor/katex/katex.min.js"></script>
-    <script>
-      // ?webgpu swaps in the WebGPU build of Three.js (preview)
-      const build = location.search.includes("webgpu") ? "webgpu" : "module";
-      const map = document.createElement("script");
-      map.type = "importmap";
-      map.textContent = JSON.stringify({
-        imports: { three: `./vendor/three.${build}.min.js` },
-      });
-      document.currentScript.after(map);
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
     </script>
     <script type="module" src="js/main.js"></script>
   </head>
-  <body>
+  <body class="night">
     <canvas id="c"></canvas>
     <div id="cross"></div>
     <div id="hitmark">
@@ -74,9 +67,11 @@
       <p><b>, .</b> strafe</p>
       <p><b>pgup pgdn</b> look · <b>end</b> centre</p>
       <p>
-        <b>space</b> jump · <b>click</b> open · <b>right click</b> knock back ·
-        <b>x</b> close
+        <b>space</b> jump · <b>click</b> open, sit, or go where you look ·
+        <b>wheel</b> that place a floor up or down
       </p>
+      <p><b>m</b> travel to any week · <b>right click</b> knock back</p>
+      <p><b>x</b> close · step on a <b>launcher</b> to fly</p>
       <p><b>n p</b> next / previous · <b>left alt</b> free cursor</p>
       <p>
         <b>o</b> study · <b>enter</b> show answer · <b>1–4</b> again / hard /
@@ -301,6 +296,13 @@
         hidden
       />
     </section>
+    <section id="travel" class="panel window" hidden>
+      <b class="grip" title="drag to move">travel</b>
+      <div id="travel-list"></div>
+      <button id="travel-close" title="close the travel panel" type="button">
+        close
+      </button>
+    </section>
     <form id="rooms" class="panel window" hidden>
       <b class="grip" title="drag to move">modules and weeks</b>
       <select name="room" title="which week to change"></select>
@@ -320,14 +322,14 @@
       <button
         type="button"
         name="module"
-        title="add a module (a new building) with this name"
+        title="add a module (a new planet) with this name"
       >
         new module
       </button>
       <button
         type="button"
         name="week"
-        title="add a week (a new floor) with this name"
+        title="add a week (a new room) with this name"
       >
         new week in this module
       </button>
@@ -359,6 +361,13 @@
         cancel
       </button>
     </form>
+    <button
+      id="open-travel"
+      title="go straight to any module and week (m)"
+      type="button"
+    >
+      travel (m)
+    </button>
     <button
       id="open-rooms"
       title="add, rename or remove modules and weeks (r)"
