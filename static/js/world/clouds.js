@@ -1,6 +1,6 @@
 // @ts-check
 // The cloud field shared by sky, ground, sea and shafts.
-import { SUNDIR, U_LAMP, glowMats } from "../core/config.js";
+import { SUNDIR, glowMats } from "../core/config.js";
 import * as THREE from "three";
 
 // ---- the cloud field, shared by everything that has to agree about it: the sky draws the clouds, and the ground, the sea and the light shafts
@@ -50,38 +50,11 @@ export const CLOUD_MAP_GLSL = `uniform float cloudSteps; uniform sampler2D cloud
     vec4 at = vec4(p, 1.0);
     return cloudSteps < 0.5 ? 1.0 : texture2D(cloudMap, vec2(dot(at, cloudMapX), dot(at, cloudMapY))).r;
   }`;
-/**
- * Lamplight (world/lamps.js) baked into each corner as `lamp`, and a glow in the
- * surface's own colour, so that wood in the shade does not turn grey.
- * @param {{ uniforms: any, vertexShader: string, fragmentShader: string }} sh
- */
-function addLamplight(sh) {
-  sh.uniforms.lampColor = U_LAMP;
-  sh.vertexShader = sh.vertexShader
-    .replace(
-      "#include <common>",
-      "#include <common>\nattribute float lamp; varying float vLamp;",
-    )
-    .replace(
-      "#include <begin_vertex>",
-      "#include <begin_vertex>\nvLamp = lamp;",
-    );
-  sh.fragmentShader = sh.fragmentShader
-    .replace(
-      "#include <common>",
-      "#include <common>\nuniform vec3 lampColor; varying float vLamp;",
-    )
-    .replace(
-      "#include <emissivemap_fragment>",
-      "#include <emissivemap_fragment>\ntotalEmissiveRadiance = diffuseColor.rgb * (totalEmissiveRadiance + lampColor * vLamp);",
-    );
-}
 export const std = (
   /** @type {THREE.ColorRepresentation} */ c,
   /** @type {number} */ rough,
   glow = 0,
   emissive = 0xffffff,
-  lamplit = false,
 ) => {
   const m = new THREE.MeshStandardMaterial({
     color: c,
@@ -108,9 +81,7 @@ export const std = (
         "#include <lights_fragment_begin>",
         "#include <lights_fragment_begin>\n{ float cs = mix(0.15, 1.0, cloudOver(vCW)); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }",
       );
-    if (lamplit) addLamplight(sh);
   };
-  m.customProgramCacheKey = () => (lamplit ? "lamplit" : "std");
   if (glow) glowMats.push(m);
   return m;
 };
