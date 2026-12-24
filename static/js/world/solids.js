@@ -86,3 +86,28 @@ export const tube = (
 };
 export const span = (/** @type {number} */ n) =>
   Array.from({ length: n }, (_, i) => i);
+/** a tongue of fire, `h` high from its foot at y, its tip blown a little aside */
+export const tongue = (
+  /** @type {number} */ r,
+  /** @type {number} */ h,
+  /** @type {M} */ m,
+  x = 0,
+  y = 0,
+  z = 0,
+) => {
+  const outline = [
+    [0, 0],
+    [0.7, 0.05],
+    [1, 0.22],
+    [0.78, 0.45],
+    [0.36, 0.72],
+    [0, 1],
+  ].map(([a, b]) => new THREE.Vector2(a * r, b * h));
+  const geo = new THREE.LatheGeometry(outline, 9),
+    at = geo.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const t = at.getY(i) / h;
+    at.setX(i, at.getX(i) + r * 0.8 * Math.sin(t * 4 + x * 9) * t);
+  }
+  return mesh(geo, m, x, y, z);
+};

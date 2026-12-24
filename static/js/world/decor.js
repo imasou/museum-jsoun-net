@@ -15,6 +15,7 @@ import {
 } from "./materials.js";
 import { merge } from "./merge.js";
 import * as furniture from "./furniture.js";
+import { BRUSH, CLOTH, WOOD } from "./skins.js";
 import { mesh } from "./solids.js";
 
 /** @typedef {[number, number]} Point */
@@ -35,8 +36,8 @@ const hsl = (h, s, l) =>
   new THREE.Color().setHSL(((h % 1) + 1) % 1, s, l, THREE.SRGBColorSpace);
 /** the cloth of a module @param {number} hue @returns {Paints} */
 export const paintsFor = (hue) => ({
-  main: paint(hsl(hue, 0.45, 0.36)),
-  pale: paint(hsl(hue, 0.35, 0.68)),
+  main: paint(hsl(hue, 0.5, 0.38), CLOTH),
+  pale: paint(hsl(hue, 0.38, 0.7), CLOTH),
 });
 /** repeatable random numbers, 0 to 1 @param {number} seed */
 export function dice(seed) {
@@ -82,14 +83,14 @@ export class Flat {
         this.color.push(c.r, c.g, c.b);
       }
   }
-  mesh() {
+  mesh(skin = BRUSH) {
     const geo = new THREE.BufferGeometry();
     const set = (/** @type {string} */ name, /** @type {number[]} */ list) =>
       geo.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
     set("position", this.position);
     set("color", this.color);
     geo.computeVertexNormals();
-    return mesh(geo, bakedMat);
+    return mesh(geo, paint(0xffffff, skin));
   }
 }
 
@@ -159,6 +160,7 @@ function layRug(
 /** @param {Floor} floor */
 function layFloor({ hue, w, b, hx, base, rings, half, east }) {
   const flat = new Flat(),
+    rugs = new Flat(),
     y = base + 0.018,
     hole = 4; // the stairs and their hole reach this far north and south
   const x0 = hx - half,
@@ -177,8 +179,8 @@ function layFloor({ hue, w, b, hx, base, rings, half, east }) {
     gold,
   ];
   for (const [x, z] of rings)
-    layRug(flat, hx + x, z, base + 0.03, (w + b) % 2 ? 8 : 40, colors);
-  return flat.mesh();
+    layRug(rugs, hx + x, z, base + 0.03, (w + b) % 2 ? 8 : 40, colors);
+  return [flat.mesh(WOOD), rugs.mesh(CLOTH)];
 }
 
 // ---- the room ---------------------------------------------------------------------------
@@ -375,6 +377,6 @@ export function decorate(group, floor, solid, light) {
   const room = new Room(floor, solid);
   panel(room);
   settleIn(room, paintsFor(floor.hue));
-  room.things.push(layFloor(floor));
+  room.things.push(...layFloor(floor));
   group.add(merge(room.things, bakedMat, light), merge(room.flames, flameMat));
 }

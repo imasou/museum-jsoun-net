@@ -13,21 +13,27 @@ import {
   timberMat,
   woodMat,
 } from "./materials.js";
-import { ball, cone, cyl, mesh, ring, turn } from "./solids.js";
+import { bush, GREENS, Leaves } from "./foliage.js";
+import { ROCK } from "./skins.js";
+import { ball, cyl, mesh, ring, tongue, turn } from "./solids.js";
 
 /** `main` and `pale` are the module's colour
  * @typedef {{ main: THREE.MeshBasicMaterial, pale: THREE.MeshBasicMaterial }} Paints */
 /** @typedef {THREE.Object3D[]} Parts */
 
+/** repeatable random numbers, 0 to 1 @param {number} seed */
+const dice = (seed) => () =>
+  Math.abs(Math.sin((seed += 12.9898) * 43.7585)) % 1;
+
 const cream = paint(0xf3e6c8),
   brass = paint(0xc99a3a),
-  leafGreen = paint(0x55803a),
-  deepGreen = paint(0x3c6433),
-  clay = paint(0xb5653f);
+  clay = paint(0xb5653f, ROCK);
 const SPINES = [
   0x8c3b34, 0x3f5f7a, 0x55703f, 0xb58a3c, 0x6b4a72, 0xd8c49a, 0x4a3a30,
-].map(paint);
-const GLASS = [0x5fb58a, 0xc65a7a, 0x6a7fd0, 0xe0a63e, 0x9a63c0].map(paint);
+].map((c) => paint(c));
+const GLASS = [0x5fb58a, 0xc65a7a, 0x6a7fd0, 0xe0a63e, 0x9a63c0].map((c) =>
+  paint(c),
+);
 
 /** a candle with its flame */
 export const candle = (
@@ -37,7 +43,7 @@ export const candle = (
   h = 0.22,
 ) => [
   cyl(0.045, h, cream, x, y + h / 2, z, 0.05, 8),
-  mesh(new THREE.ConeGeometry(0.035, 0.12, 6), flameMat, x, y + h + 0.07, z),
+  tongue(0.03, 0.14, flameMat, x, y + h, z),
 ];
 
 /** a bookcase `w` wide and `h` high */
@@ -163,14 +169,13 @@ export const cauldron = () => [
     ),
   ),
   ...[0, 1, 2].map((i) =>
-    cone(
-      0.08,
-      0.24,
+    tongue(
+      0.09,
+      0.3,
       flameMat,
       0.12 * Math.cos(i * 2),
-      0.2,
+      0.08,
       0.12 * Math.sin(i * 2),
-      6,
     ),
   ),
 ];
@@ -248,31 +253,64 @@ export const candelabra = () => [
   ...[-0.32, 0, 0.32].flatMap((x) => candle(x, x ? 1.42 : 1.53, 0)),
 ];
 
+/** long arching fronds @param {() => number} roll */
+function fern(roll) {
+  const leaves = new Leaves(),
+    [dark, bright] = GREENS[2].map((c) => new THREE.Color(c));
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.4,
+      lift = 0.5 + (i % 4) * 0.45;
+    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    let at = new THREE.Vector3(0, 0.44, 0).addScaledVector(out, 0.08);
+    for (let k = 0; k < 3; k++) {
+      const along = out
+        .clone()
+        .setY(lift - k * 0.75)
+        .setLength(0.34);
+      const face = new THREE.Vector3(0, 1, 0).addScaledVector(
+        out,
+        0.3 + k * 0.2,
+      );
+      leaves.add(
+        at,
+        along,
+        face.normalize(),
+        0.15 - k * 0.025,
+        dark,
+        bright.clone().multiplyScalar(0.7 + roll() * 0.4),
+      );
+      at = at.clone().addScaledVector(along, 0.75);
+    }
+  }
+  return leaves.mesh();
+}
+
 /** a leafy plant in a clay pot; `kind` 0 to 2 */
 export function plant(/** @type {number} */ kind) {
   const pot = [
     cyl(0.32, 0.44, clay, 0, 0.22, 0, 0.23),
     cyl(0.29, 0.02, dark, 0, 0.44, 0),
   ];
-  const bush = (
+  const roll = dice(kind);
+  const clumpAt = (
     /** @type {number} */ r,
     /** @type {number} */ x,
     /** @type {number} */ y,
     /** @type {number} */ z,
-    m = leafGreen,
-  ) => mesh(new THREE.IcosahedronGeometry(r, 1), m, x, y, z);
+    shades = 0,
+  ) => bush(r, roll, x, y, z, shades);
   if (kind === 0)
     return [
       ...pot,
-      bush(0.42, 0, 0.85, 0),
-      bush(0.3, 0.22, 1.18, 0.12, deepGreen),
-      bush(0.26, -0.2, 1.12, -0.1),
+      ...clumpAt(0.42, 0, 0.85, 0),
+      ...clumpAt(0.3, 0.22, 1.18, 0.12, 1),
+      ...clumpAt(0.26, -0.2, 1.12, -0.1),
     ];
   if (kind === 1)
     return [
       ...pot,
       cyl(0.05, 0.9, timberMat, 0, 0.85, 0, 0.06, 8),
-      bush(0.46, 0, 1.6, 0, deepGreen),
+      ...clumpAt(0.46, 0, 1.6, 0, 1),
       ...[0, 1, 2, 3, 4].map((i) =>
         ball(
           0.06,
@@ -283,27 +321,7 @@ export function plant(/** @type {number} */ kind) {
         ),
       ),
     ];
-  return [
-    ...pot,
-    ...Array.from({ length: 11 }, (_, i) => {
-      const frond = mesh(
-        new THREE.ConeGeometry(0.1, 0.95, 5),
-        i % 2 ? leafGreen : deepGreen,
-        0,
-        0.47,
-        0,
-      );
-      frond.scale.z = 0.3;
-      const lean = new THREE.Group(),
-        g = new THREE.Group();
-      lean.add(frond);
-      lean.rotation.x = 0.35 + (i % 3) * 0.4;
-      g.add(lean);
-      g.position.y = 0.44;
-      g.rotation.y = i * 2.4;
-      return g;
-    }),
-  ];
+  return [...pot, fern(roll)];
 }
 
 /** a stone fireplace with its fire lit, 2.4 m wide, its chimney going up `h` */
@@ -332,7 +350,7 @@ export const fireplace = (/** @type {Paints} */ p, /** @type {number} */ h) => [
     ),
   ),
   ...[-0.28, -0.1, 0.08, 0.26].map((x, i) =>
-    cone(0.13, 0.42 + (i % 2) * 0.22, flameMat, x, 0.52 + (i % 2) * 0.1, 0, 7),
+    tongue(0.15, 0.5 + (i % 2) * 0.3, flameMat, x, 0.27, 0.02 * i),
   ),
   ...[-1.05, -0.85, 0.95].flatMap((x, i) =>
     candle(x, 1.78, 0.05, 0.16 + i * 0.06),

@@ -20,6 +20,7 @@ import {
   box,
   cliffMat,
   floorMat,
+  paint,
   stoneMat,
   timberMat,
   wallMat,
@@ -30,6 +31,8 @@ import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
 import { beam, limitBeams, settleBeams, shaftMat } from "./shafts.js";
 import * as THREE from "three";
+import { PLANKS, SHINGLE } from "./skins.js";
+import { mesh } from "./solids.js";
 import { makeObj } from "./items.js";
 import { merge } from "./merge.js";
 import { shareCloud } from "./clouds.js";
@@ -158,10 +161,8 @@ function wall(axis, f, a0, a1, y0, y1, t, ops = [], mat = wallMat) {
   put(cur, a1, y0, y1);
 }
 
-const platform = box(
-  PLATFORM_WIDTH,
-  16,
-  PLATFORM_SOUTH - PLATFORM_NORTH,
+const platform = mesh(
+  new THREE.BoxGeometry(PLATFORM_WIDTH, 16, PLATFORM_SOUTH - PLATFORM_NORTH),
   cliffMat,
   0,
   -8,
@@ -544,7 +545,8 @@ function build(/** @type {number} */ b) {
     n = storeys(b),
     module = MODULES[b],
     hue = module?.hue ?? 0,
-    { main, pale } = paintsFor(hue);
+    { main, pale } = paintsFor(hue),
+    tile = new THREE.Color(main.color).lerp(new THREE.Color(0xc9a27a), 0.12);
   /** @type {import("./decor.js").Floor[]} */
   const floors = Array.from({ length: n }, (_, w) => ({
     ...{ hue, b, w, hx, base: floorY(w), height: HALL_HEIGHT },
@@ -559,7 +561,7 @@ function build(/** @type {number} */ b) {
     ...GROUND_LAMPS,
   ]);
   for (let w = 0; w < n; w++) {
-    floorWalls(b, w, { main, cloth: pale });
+    floorWalls(b, w, { main: paint(main.color, PLANKS), cloth: pale });
     ceiling(hx, w);
     stairs(hx, w);
     furnish(b, w, hx);
@@ -567,10 +569,8 @@ function build(/** @type {number} */ b) {
   const span = 2 * HALL_HALF + WALL_THICKNESS;
   still.push(box(span, 0.02, span, floorMat, hx, 0, 0)); // the ground floor, 1 cm proud of the lawn (visual only)
   dressUp({
-    ...{ hx, floors: n, tile: main, roll: dice(b + 7) },
-    darkTile: new THREE.MeshBasicMaterial({
-      color: new THREE.Color(main.color).multiplyScalar(0.7),
-    }),
+    ...{ hx, floors: n, tile: paint(tile, SHINGLE), roll: dice(b + 7) },
+    darkTile: paint(tile.clone().multiplyScalar(0.72), SHINGLE),
     put: (...parts) => still.push(...parts),
     solid: (o) => solid(o.x0, o.z0, o.x1, o.z1, o.y0, o.y1),
     pillar: (cx, cz, r, y0, y1) => {

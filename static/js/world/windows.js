@@ -3,7 +3,8 @@
 // of four arrangements, never the one below it, so a tower does not repeat
 // itself like a block of flats.
 import * as THREE from "three";
-import { box, paint, paleStoneMat, timberMat } from "./materials.js";
+import { box, ironMat, paleStoneMat, timberMat } from "./materials.js";
+import { GREENS, Leaves, clump, flower } from "./foliage.js";
 import { cyl, mesh } from "./solids.js";
 
 /**
@@ -89,6 +90,14 @@ function surround(o) {
   return mesh(geo, paleStoneMat, 0, 0, -0.34);
 }
 
+/** the wedge that holds an arch up @param {Opening} o */
+function keystone(o) {
+  const m = cyl(0.17, 0.42, paleStoneMat, 0, o.h + 0.02, 0, 0.11, 4);
+  m.geometry.rotateY(Math.PI / 4);
+  m.scale.z = 3.1;
+  return m;
+}
+
 /** bars across the opening @param {Opening} o */
 function bars({ w, h, look }) {
   const t = 0.06,
@@ -101,6 +110,22 @@ function bars({ w, h, look }) {
       tall = look === "wide" && i !== 2 ? h - 0.35 : h - 0.12;
     parts.push(box(t, tall, t, timberMat, x, tall / 2, 0));
   }
+  // small windows have diamond panes
+  if (look === "arch" && w < 1.5)
+    for (const lean of [-1, 1])
+      for (let y = 0.35; y < h - 0.7; y += 0.62) {
+        const lead = box(
+          Math.hypot(w, 0.62),
+          0.03,
+          0.03,
+          ironMat,
+          0,
+          y + 0.31,
+          0,
+        );
+        lead.rotation.z = lean * Math.atan2(0.62, w);
+        parts.push(lead);
+      }
   return parts;
 }
 
@@ -119,20 +144,31 @@ function outside({ w, h, look }, main, flowers) {
     }
   if (flowers && look !== "round") {
     parts.push(box(w * 0.92, 0.24, 0.32, timberMat, 0, -0.16, 0.52));
-    const n = Math.round(w * 4);
+    const n = Math.round(w * 3.2),
+      roll = () => Math.abs(Math.sin((seed += 12.9898) * 43.7585)) % 1;
+    const green = new Leaves();
     for (let i = 0; i < n; i++) {
-      const petal = i % 2 ? LEAF : PETALS[(i >> 1) % PETALS.length];
       const x = ((i + 0.5) / n - 0.5) * w * 0.88;
-      const geo = new THREE.IcosahedronGeometry(i % 2 ? 0.13 : 0.1, 0);
-      parts.push(
-        mesh(geo, petal, x, 0.04 + (i % 3) * 0.05, 0.5 + (i % 2) * 0.08),
-      );
+      const at = new THREE.Vector3(x, 0.02, 0.52);
+      clump(green, at, 0.17, GREENS[i % 3], roll, 0.13, 0.7);
+      if (i % 3 !== 1)
+        for (const part of flower(
+          roll,
+          x,
+          0.6,
+          0.2 + roll() * 0.12,
+          i,
+          0.085,
+        )) {
+          part.updateMatrix();
+          parts.push(part);
+        }
     }
+    parts.push(green.mesh());
   }
   return parts;
 }
-const LEAF = paint(0x5d8a3c),
-  PETALS = [paint(0xe86a8a), paint(0xf6c95a), paint(0xf4efe2)];
+let seed = 1;
 
 /** curtains inside a big window @param {Opening} o @param {THREE.Material} cloth */
 function curtains({ w, h, look }, cloth) {
@@ -158,7 +194,11 @@ export function windowParts(o, { main, cloth }, flowers) {
   if (o.look === "door") return [surround(o)];
   return [
     surround(o),
-    box(o.w + 0.3, 0.1, 0.9, paleStoneMat, 0, -0.03, 0),
+    box(o.w + 0.36, 0.14, 0.96, paleStoneMat, 0, -0.04, 0),
+    ...[-1, 1].map((s) =>
+      box(0.16, 0.24, 0.22, paleStoneMat, s * (o.w / 2 - 0.05), -0.2, 0.4),
+    ),
+    keystone(o),
     ...bars(o),
     ...outside(o, main, flowers),
     ...curtains(o, cloth),

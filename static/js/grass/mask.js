@@ -72,6 +72,8 @@ function eachPixel(
         (j + 0.5) / MPX + PLATFORM_NORTH,
       );
 }
+for (let i = 0; i < HALL_COUNT; i++)
+  clearRect(hallX(i) - 2.3, HALL_HALF, hallX(i) + 2.3, HALL_HALF + 1.9); // the doorsteps
 // the paths, with a slightly ragged edge
 for (const stretch of PATHS)
   eachPixel(stretch, (p, x, z) => {

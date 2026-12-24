@@ -10,7 +10,9 @@ import {
 } from "../core/config.js";
 import { scene } from "../core/renderer.js";
 import { doorLamps } from "./castle.js";
-import { Flat, dice } from "./decor.js";
+import { dice } from "./decor.js";
+import { bush, firTree, flower, leafyTree, toadstool } from "./foliage.js";
+import { ROCK, SHINGLE } from "./skins.js";
 import {
   CAMPFIRE,
   GROUND_LAMPS,
@@ -29,23 +31,20 @@ import {
   ironMat,
   paint,
   paleStoneMat,
+  rockMat,
   stoneMat,
   timberMat,
   woodMat,
 } from "./materials.js";
 import { merge } from "./merge.js";
-import { cone, cyl, mesh, ring, turn } from "./solids.js";
+import { cone, cyl, mesh, ring, tongue, turn } from "./solids.js";
 
 const roll = dice(41),
   TAU = Math.PI * 2;
 const between = (/** @type {number} */ a, /** @type {number} */ b) =>
   a + (b - a) * roll();
-const LEAVES = [0x6a9a3f, 0x5b8a3a, 0x7fa648, 0x4d7d3c].map(paint),
-  FIR = [0x3f6f4a, 0x356042].map(paint),
-  PETALS = [0xe86a8a, 0xf6c95a, 0xf4efe2, 0xb58ad8].map(paint),
-  CAP = paint(0xc8483a),
-  WATER = paint(0x4f9fc0),
-  ROOF = paint(0xb5653f);
+const WATER = paint(0x4f9fc0),
+  ROOF = paint(0xb5653f, SHINGLE);
 const STONES = [0xb9ab93, 0xa89a83, 0xc7baa2, 0x9c917f].map(
   (c) => new THREE.Color(c),
 );
@@ -97,30 +96,72 @@ function layLawn() {
   return lawn;
 }
 
-/** uneven cobbles, a little apart, with the grass showing between them */
+/** @param {Record<string, number[]>} corners @param {number[]} index */
+function surface(corners, index) {
+  const geo = new THREE.BufferGeometry();
+  for (const [name, list] of Object.entries(corners))
+    geo.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
+  geo.setIndex(index);
+  return mesh(geo, paint(0xffffff, ROCK));
+}
+
+/** uneven cobbles, each with a rounded top, and the grass showing between them */
 function layPaths() {
-  const flat = new Flat(),
-    size = 0.62;
+  /** @type {number[]} */ const position = [],
+    /** @type {number[]} */ normal = [],
+    /** @type {number[]} */ color = [],
+    /** @type {number[]} */ index = [];
+  const size = 0.56,
+    sides = 9;
   const x1 = Math.max(...PATHS.map((p) => Math.max(p.x0, p.x1) + p.r)),
     x0 = Math.min(...PATHS.map((p) => Math.min(p.x0, p.x1) - p.r));
+  /** one stone: rings from its foot to the middle of its top */
+  const cobble = (/** @type {number} */ x, /** @type {number} */ z) => {
+    const first = position.length / 3,
+      start = roll() * TAU,
+      tone = STONES[Math.floor(roll() * STONES.length)],
+      high = between(0.05, 0.1),
+      [long, wide] = [between(0.5, 0.6), between(0.42, 0.5)];
+    const lumps = Array.from({ length: sides }, () => between(0.9, 1.06));
+    const put = (
+      /** @type {number} */ k,
+      /** @type {number} */ r,
+      /** @type {number} */ y,
+      /** @type {number} */ tilt,
+      /** @type {number} */ shade,
+    ) => {
+      const a = (k / sides) * TAU,
+        [u, v] = [Math.cos(a) * long, Math.sin(a) * wide];
+      const [dx, dz] = [
+        u * Math.cos(start) - v * Math.sin(start),
+        u * Math.sin(start) + v * Math.cos(start),
+      ];
+      const s = size * r * lumps[k % sides];
+      position.push(x + dx * s, y, z + dz * s);
+      const n = Math.hypot(dx * tilt, 1, dz * tilt);
+      normal.push((dx * tilt) / n, 1 / n, (dz * tilt) / n);
+      color.push(tone.r * shade, tone.g * shade, tone.b * shade);
+    };
+    for (let k = 0; k < sides; k++) {
+      put(k, 1.04, -0.01, 3, 0.4);
+      put(k, 0.9, high * 0.75, 1.6, 0.85);
+      put(k, 0.62, high, 0.4, 1.06);
+    }
+    put(0, 0, high * 1.05, 0, 1.06);
+    for (let k = 0; k < sides; k++) {
+      const [a, b] = [first + k * 3, first + ((k + 1) % sides) * 3];
+      index.push(a, a + 1, b, b, a + 1, b + 1);
+      index.push(a + 1, a + 2, b + 1, b + 1, a + 2, b + 2);
+      index.push(a + 2, first + sides * 3, b + 2);
+    }
+  };
   for (let j = 0; 10.8 + j * size * 0.87 < 67.4; j++)
     for (let i = 0; x0 + i * size < x1; i++) {
-      const x = x0 + (i + (j % 2) / 2 + between(-0.1, 0.1)) * size,
-        z = 10.8 + (j * 0.87 + between(-0.1, 0.1)) * size;
-      if (fromPath(x, z) > -0.28) continue;
-      const n = 6,
-        start = roll() * TAU;
-      const stone = Array.from({ length: n }, (_, k) => {
-        const a = start + (k / n) * TAU,
-          r = size * between(0.49, 0.56);
-        return /** @type {[number, number]} */ ([
-          x + r * Math.cos(a),
-          z + r * Math.sin(a),
-        ]);
-      });
-      flat.add(stone, 0.03, STONES[Math.floor(roll() * STONES.length)]);
+      const x = x0 + (i + (j % 2) / 2 + between(-0.12, 0.12)) * size,
+        z = 10.8 + (j * 0.87 + between(-0.12, 0.12)) * size;
+      if (z > 12 && fromPath(x, z) < -0.22) cobble(x, z);
     }
-  return flat.mesh();
+  return surface({ position, normal, color }, index);
 }
 
 // ---- things ------------------------------------------------------------------------------
@@ -138,7 +179,23 @@ const lampPost = () => [
 ];
 
 const well = () => [
-  cyl(1.1, 0.9, stoneMat, 0, 0.45, 0, 1.2, 16),
+  cyl(1.02, 0.9, rockMat, 0, 0.45, 0, 1.1, 16),
+  ...Array.from({ length: 42 }, (_, i) => {
+    const row = Math.floor(i / 14),
+      a = ((i + (row % 2) / 2) / 14) * TAU,
+      r = 1.13 - row * 0.03;
+    const block = box(
+      0.49,
+      0.29,
+      0.2,
+      i % 3 ? rockMat : paleStoneMat,
+      r * Math.sin(a),
+      0.15 + row * 0.3,
+      r * Math.cos(a),
+    );
+    block.rotation.y = a;
+    return block;
+  }),
   turn(ring(1.08, 0.13, paleStoneMat, 0, 0.92, 0), Math.PI / 2),
   cyl(0.96, 0.02, WATER, 0, 0.91, 0, 0.96, 16),
   ...[-1, 1].map((s) => box(0.16, 2.4, 0.16, timberMat, s * 1.05, 1.5, 0)),
@@ -160,106 +217,64 @@ const campfire = () => [
   ...Array.from({ length: 9 }, (_, i) => {
     const a = (i / 9) * TAU;
     const stone = new THREE.IcosahedronGeometry(0.2, 0);
-    return mesh(stone, stoneMat, 0.62 * Math.cos(a), 0.1, 0.62 * Math.sin(a));
+    return mesh(stone, rockMat, 0.62 * Math.cos(a), 0.1, 0.62 * Math.sin(a));
   }),
   ...[0, 1, 2, 3].map((i) =>
     turn(cyl(0.07, 0.95, timberMat, 0, 0.14, 0, 0.07, 7), 1.35, i * 0.8, 0),
   ),
   ...[0, 1, 2, 3].map((i) =>
-    cone(
-      0.15,
-      0.6 - i * 0.07,
+    tongue(
+      0.19,
+      0.95 - i * 0.15,
       flameMat,
-      0.14 * Math.cos(i * 1.7),
-      0.4,
-      0.14 * Math.sin(i * 1.7),
-      6,
+      0.15 * Math.cos(i * 1.7),
+      0.12,
+      0.15 * Math.sin(i * 1.7),
     ),
   ),
 ];
 
-/** a leafy tree, or a fir */
-function tree(/** @type {boolean} */ fir) {
-  const tall = between(2.3, 3.2);
-  if (fir)
-    return [
-      cyl(0.2, 2.2, timberMat, 0, 1.1, 0, 0.3, 8),
-      ...[0, 1, 2, 3].map((i) =>
-        cone(1.8 - i * 0.38, 1.9, FIR[i % 2], 0, 3.0 + i * 1.05, 0, 9),
-      ),
-    ];
-  const blob = (
-    /** @type {number} */ r,
-    /** @type {number} */ x,
-    /** @type {number} */ y,
-    /** @type {number} */ z,
-  ) =>
-    mesh(
-      new THREE.IcosahedronGeometry(r, 1),
-      LEAVES[Math.floor(roll() * LEAVES.length)],
-      x,
-      y,
-      z,
-    );
-  return [
-    cyl(0.2, tall + 0.8, timberMat, 0, tall / 2 + 0.3, 0, 0.34, 8),
-    blob(1.6, 0, tall + 1.5, 0),
-    ...[0, 1, 2, 3].map((i) => {
-      const a = i * 1.6 + roll();
-      const y = tall + 1.1 + roll() * 1.3;
-      return blob(
-        between(0.85, 1.15),
-        1.15 * Math.cos(a),
-        y,
-        1.15 * Math.sin(a),
-      );
-    }),
-  ];
-}
-
 /** a clump of flowers taller than the grass */
-const flowers = () =>
-  Array.from({ length: 7 }, (_, i) => {
-    const [x, z] = [between(-0.6, 0.6), between(-0.6, 0.6)],
-      tall = between(0.6, 0.95);
-    const petal = PETALS[Math.floor(roll() * PETALS.length)];
-    return [
-      cyl(0.015, tall, LEAVES[i % 4], x, tall / 2, z, 0.02, 5),
-      mesh(new THREE.IcosahedronGeometry(0.11, 0), petal, x, tall, z),
-    ];
-  }).flat();
+const flowers = () => {
+  const kind = Math.floor(roll() * 4);
+  return Array.from({ length: 8 }, (_, i) =>
+    flower(
+      roll,
+      between(-0.6, 0.6),
+      between(-0.6, 0.6),
+      between(0.6, 0.95),
+      i % 3 ? kind : kind + 1,
+      between(0.12, 0.17),
+    ),
+  ).flat();
+};
 
 const mushrooms = () =>
   [
     [0, 0, 1],
-    [0.45, 0.2, 0.7],
-    [-0.25, 0.42, 0.55],
-  ].flatMap(([x, z, s]) => [
-    cyl(0.1 * s, 0.8 * s, PETALS[2], x, 0.4 * s, z, 0.14 * s, 8),
-    mesh(
-      new THREE.SphereGeometry(0.4 * s, 12, 6, 0, TAU, 0, Math.PI / 2),
-      CAP,
-      x,
-      0.72 * s,
-      z,
-    ),
-  ]);
+    [0.5, 0.2, 0.7],
+    [-0.25, 0.5, 0.5],
+  ].flatMap(([x, z, s]) => toadstool(x, z, s, roll));
 
 /** a raised bed under the windows, `long` metres of it */
 const bed = (/** @type {number} */ long) => [
   box(long, 0.32, 0.8, timberMat, 0, 0.16, 0),
   box(long - 0.14, 0.04, 0.66, paint(0x4a3526), 0, 0.33, 0),
-  ...Array.from({ length: Math.round(long * 3) }, (_, i) => {
-    const green = i % 2,
-      x = ((i + 0.5) / Math.round(long * 3) - 0.5) * (long - 0.3);
-    return mesh(
-      new THREE.IcosahedronGeometry(green ? 0.2 : 0.13, 0),
-      green ? LEAVES[i % 4] : PETALS[(i >> 1) % 4],
-      x,
-      green ? 0.42 : 0.52,
-      between(-0.2, 0.2),
-    );
-  }),
+  ...Array.from({ length: Math.round(long * 1.7) }, (_, i) => {
+    const x = ((i + 0.5) / Math.round(long * 1.7) - 0.5) * (long - 0.4);
+    return i % 2
+      ? bush(0.27, roll, x, 0.5, 0, i)
+      : [-0.18, 0, 0.18].flatMap((z, k) =>
+          flower(
+            roll,
+            x + between(-0.15, 0.15),
+            z,
+            between(0.55, 0.8),
+            i / 2 + k,
+            0.12,
+          ),
+        );
+  }).flat(),
 ];
 
 // ---- where it all goes -----------------------------------------------------------------
@@ -331,7 +346,13 @@ function scatter(
 }
 function plant() {
   scatter(56, 3.6, 3.2, (x, z) => {
-    place(tree(roll() < 0.35), x, z, roll() * TAU, between(0.9, 1.25));
+    place(
+      roll() < 0.35 ? firTree(roll) : leafyTree(roll),
+      x,
+      z,
+      roll() * TAU,
+      between(0.9, 1.25),
+    );
     pillar(x, z, 0.42, 6);
     if (roll() < 0.4) place(mushrooms(), x + 0.9, z + 0.5, roll() * TAU);
   });
@@ -349,4 +370,4 @@ const lawn = merge([layLawn()], bakedMat, light),
 lawn.castShadow = paths.castShadow = false;
 lawn.renderOrder = 2; // after the grass, which hides most of it
 scene.add(lawn, paths);
-scene.add(merge(things, bakedMat, light), merge(flames, flameMat));
+scene.add(merge(things, bakedMat, light, false), merge(flames, flameMat));

@@ -18,6 +18,7 @@ import { syncUniforms } from "./uniforms.js";
 import { U_LAMP, glowMats } from "../core/config.js";
 import { flameMat } from "../world/lamps.js";
 import { bakedMat } from "../world/materials.js";
+import { RELIEF, U_SKINS } from "../world/skins.js";
 export { drawWide } from "./panini.js";
 
 // only loaded with ?webgpu, where the renderer is the WebGPURenderer
@@ -41,6 +42,7 @@ export function syncNodes() {
 function dimGlow() {
   for (const material of [...glowMats, flameMat])
     material.emissiveNode = THREE.materialEmissive;
+  skinTwin();
   // the twin of addLamplight() in world/clouds.js
   const lamp = THREE.uniform(U_LAMP.value).mul(
     THREE.attribute("lamp", "float"),
@@ -48,6 +50,31 @@ function dimGlow() {
   bakedMat.emissiveNode = THREE.materialEmissive
     .add(lamp)
     .mul(THREE.diffuseColor.rgb);
+}
+
+// the painted surfaces: the twin of SKIN_GLSL in world/skins.js
+function skinTwin() {
+  const skin = THREE.varying(THREE.attribute("skin", "vec3")),
+    layer = THREE.int(skin.z.add(0.5)),
+    map = U_SKINS.skins.value;
+  const at = (/** @type {TSLNode} */ uv) => THREE.texture(map, uv).depth(layer);
+  const tone = at(skin.xy).rgb;
+  bakedMat.colorNode = THREE.vec4(tone.mul(tone).mul(1.7), 1);
+  const right = at(skin.xy.add(THREE.dFdx(skin.xy))).g.sub(tone.g),
+    up = at(skin.xy.add(THREE.dFdy(skin.xy))).g.sub(tone.g);
+  // a list of numbers by layer, as a chain of choices
+  const deep = RELIEF.reduce(
+    (rest, r, i) => THREE.select(layer.equal(i), THREE.float(r), rest),
+    /** @type {TSLNode} */ (THREE.float(0)),
+  );
+  const n = THREE.normalView,
+    px = THREE.dFdx(THREE.positionView),
+    py = THREE.dFdy(THREE.positionView);
+  const a = THREE.cross(py, n),
+    b = THREE.cross(n, px),
+    det = THREE.dot(px, a).mul(THREE.faceDirection);
+  const tilt = a.mul(right).add(b.mul(up)).mul(THREE.sign(det)).mul(deep);
+  bakedMat.normalNode = THREE.normalize(THREE.abs(det).mul(n).sub(tilt));
 }
 
 export function useNodeShaders() {

@@ -6,13 +6,17 @@ import { FLOOR_HEIGHT, HALL_HALF, WALL_THICKNESS } from "../core/config.js";
 import { flameMat } from "./lamps.js";
 import {
   box,
+  floorMat,
   ironMat,
   paint,
   paleStoneMat,
+  rockMat,
   stoneMat,
   timberMat,
 } from "./materials.js";
-import { cone, cyl, mesh } from "./solids.js";
+import { GREENS, Leaves } from "./foliage.js";
+import { PLANKS, SHINGLE } from "./skins.js";
+import { cone, cyl } from "./solids.js";
 
 /**
  * `put` adds a mesh to the building, `solid` something to bump into.
@@ -26,32 +30,60 @@ const FACE = HALL_HALF + WALL_THICKNESS / 2, // from the middle to the outer wal
   TURRET_AT = 10.6,
   TURRET_R = 1.25;
 
-/** a cone of overlapping rows of tiles */
+/** a roof like a witch's hat: rows of shingles, steep at the top, spreading at
+ * the eaves, and a little bent */
 function tiledCone(
-  /** @type {Site} */ { put, tile, darkTile },
+  /** @type {Site} */ { put, tile, darkTile, roll },
   /** @type {number} */ x,
   /** @type {number} */ y,
   /** @type {number} */ z,
   /** @type {number} */ r,
   /** @type {number} */ h,
   /** @type {number} */ rows,
-  sides = 16,
+  sides = 20,
   turned = 0,
 ) {
+  const wide = (/** @type {number} */ t) =>
+    r * (0.8 * (1 - t) ** 1.25 + 0.2 * (1 - t) ** 6);
+  const [bx, bz] =
+    sides > 4 ? [(roll() - 0.5) * 0.7, (roll() - 0.5) * 0.7] : [0, 0];
   for (let i = 0; i < rows; i++) {
-    const [low, high] = [1 - i / rows, 1 - (i + 1) / rows];
+    const [t0, t1] = [i / rows, (i + 1) / rows],
+      bend = ((t0 + t1) / 2) ** 3;
     const row = cyl(
-      r * high,
-      h / rows,
-      i % 2 ? darkTile : tile,
-      x,
+      wide(t1),
+      h / rows + 0.06,
+      i % 3 === 1 ? darkTile : tile,
+      x + bx * bend,
       y + (h * (i + 0.5)) / rows,
-      z,
-      r * low + (i ? 0.12 : 0),
+      z + bz * bend,
+      wide(t0) + 0.07,
       sides,
     );
     row.rotation.y = turned;
     put(row);
+  }
+}
+
+/** stones that stand out from a round or flat wall */
+function studs(
+  /** @type {Site} */ { put, roll },
+  /** @type {number} */ n,
+  /** @type {() => [number, number, number, number]} */ where,
+) {
+  for (let i = 0; i < n; i++) {
+    const [x, y, z, facing] = where();
+    const m = box(
+      0.35 + roll() * 0.4,
+      0.24 + roll() * 0.14,
+      0.2,
+      i % 3 ? rockMat : paleStoneMat,
+      x,
+      y,
+      z,
+    );
+    m.rotation.set(0, facing, (roll() - 0.5) * 0.08);
+    put(m);
   }
 }
 
@@ -77,8 +109,19 @@ function turrets(site) {
       for (let w = 1; w <= floors; w += 2)
         put(cyl(TURRET_R + 0.12, 0.3, paleStoneMat, x, w * FLOOR_HEIGHT, z));
       put(cyl(TURRET_R + 0.3, 0.5, paleStoneMat, x, tall, z, TURRET_R));
-      tiledCone(site, x, tall + 0.2, z, TURRET_R + 0.65, 4.4, 6);
-      put(cone(0.06, 1.2, ironMat, x, tall + 5, z, 6));
+      tiledCone(site, x, tall + 0.2, z, TURRET_R + 0.75, 5, 9);
+      put(cone(0.06, 1.2, ironMat, x, tall + 5.4, z, 6));
+      put(cyl(TURRET_R + 0.32, 0.9, stoneMat, x, tall - 0.6, z, TURRET_R)); // it widens under the roof
+      studs(site, 44, () => {
+        const a = site.roll() * Math.PI * 2;
+        const r = TURRET_R + 0.03;
+        return [
+          x + r * Math.sin(a),
+          site.roll() * tall,
+          z + r * Math.cos(a),
+          a,
+        ];
+      });
       // slits of light on the way up
       for (let w = 0; w < floors; w++) {
         const a = Math.atan2(sx, sz),
@@ -107,7 +150,14 @@ function bar(
   thick = 0.3,
 ) {
   const [da, dy] = [a1 - a0, y1 - y0];
-  const m = box(Math.hypot(da, dy) + 0.1, thick, 0.16, timberMat);
+  // hewn by hand: no two the same
+  const own = Math.sin(a0 * 12.9 + y0 * 78.2 + a1 * 3.7 + turn) * 0.5;
+  const m = box(
+    Math.hypot(da, dy) + 0.1,
+    thick * (1 + 0.24 * own),
+    0.2 + 0.05 * own,
+    timberMat,
+  );
   const a = (a0 + a1) / 2,
     out = FACE + 0.04;
   m.position.set(
@@ -115,7 +165,7 @@ function bar(
     (y0 + y1) / 2,
     -a * Math.sin(turn) + out * Math.cos(turn),
   );
-  m.rotation.set(0, turn, Math.atan2(dy, da), "YXZ");
+  m.rotation.set(0, turn, Math.atan2(dy, da) + 0.012 * own, "YXZ");
   return m;
 }
 
@@ -153,7 +203,7 @@ function chimney({ hx, floors, put, solid }) {
   for (let w = 1; w <= floors; w++)
     put(box(1.0, 0.2, 2.3, paleStoneMat, x, w * FLOOR_HEIGHT - 1.4, 0));
   for (const z of [-0.6, 0.6])
-    put(cyl(0.24, 0.8, paint(0xa8583a), x, top + 0.5, z, 0.3, 10));
+    put(cyl(0.24, 0.8, paint(0xa8583a, SHINGLE), x, top + 0.5, z, 0.3, 10));
   solid({ x0: x - 0.6, x1: x + 0.45, z0: -1.35, z1: 1.35, y0: 0, y1: top });
 }
 
@@ -229,10 +279,13 @@ function pavilion(site) {
       ...{ z0: s * 2.6 - 0.25, z1: s * 2.6 + 0.25 },
     });
   }
+  put(
+    box(2 * half + 1.1, 0.08, 2 * half + 1.1, floorMat, cx, y + tall + 0.14, 0),
+  );
   tiledCone(
     site,
     cx,
-    y + tall + 0.1,
+    y + tall + 0.2,
     0,
     (half + 1) * Math.SQRT2,
     6.4,
@@ -245,28 +298,37 @@ function pavilion(site) {
 
 /** ivy climbing the front and the sides @param {Site} site */
 function ivy({ hx, floors, roll, put }) {
-  const greens = [paint(0x4f7a35), paint(0x64923f), paint(0x3f6a30)];
+  const leaves = new Leaves();
   const strand = (
     /** @type {number} */ turn,
     /** @type {number} */ from,
     /** @type {number} */ high,
   ) => {
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)],
+      out = new THREE.Vector3(sin, 0, cos),
+      [low, bright] = GREENS[turn ? 1 : 0].map((c) => new THREE.Color(c));
     let a = from;
-    for (let y = 0.2; y < high; y += 0.24) {
-      a += (roll() - 0.5) * 0.5;
-      const wide = 0.9 * (1 - y / high) + 0.25;
-      for (let k = 0; k < 2; k++) {
-        const at = a + (roll() - 0.5) * 2 * wide,
-          out = FACE + 0.08 + roll() * 0.12;
-        const leaf = mesh(
-          new THREE.TetrahedronGeometry(0.2 + roll() * 0.12, 0),
-          greens[Math.floor(roll() * 3)],
-          hx + at * Math.cos(turn) + out * Math.sin(turn),
+    for (let y = 0.15; y < high; y += 0.1) {
+      a += (roll() - 0.5) * 0.3;
+      const wide = 1.0 * (1 - y / high) + 0.22;
+      for (let k = 0; k < 3; k++) {
+        const at = a + (roll() + roll() - 1) * wide,
+          off = FACE + 0.05 + roll() * 0.14;
+        const stalk = new THREE.Vector3(
+          hx + at * cos + off * sin,
           y,
-          -at * Math.sin(turn) + out * Math.cos(turn),
+          -at * sin + off * cos,
         );
-        leaf.rotation.set(roll() * 6, roll() * 6, roll() * 6);
-        put(leaf);
+        const side = (roll() - 0.5) * 1.5;
+        const along = new THREE.Vector3(side * cos, -0.8, -side * sin)
+          .addScaledVector(out, 0.35)
+          .setLength(0.24 + roll() * 0.16);
+        const face = out
+          .clone()
+          .add(new THREE.Vector3(0, 0.5, 0))
+          .normalize();
+        const tone = bright.clone().multiplyScalar(0.55 + roll() * 0.5);
+        leaves.add(stalk, along, face, 0.2 + roll() * 0.08, low, tone);
       }
     }
   };
@@ -275,6 +337,25 @@ function ivy({ hx, floors, roll, put }) {
   strand(0, 8.7, 4 + roll() * 9);
   strand(Math.PI / 2, 8.6, top * (0.3 + roll() * 0.3));
   strand(-Math.PI / 2, -8.6, 6 + roll() * 12);
+  put(leaves.mesh());
+}
+
+/** big stones up the corners of the ground floor, and here and there in its walls @param {Site} site */
+function masonry(site) {
+  const { hx, roll } = site;
+  studs(site, 70, () => {
+    const turn = (Math.floor(roll() * 4) * Math.PI) / 2;
+    // clear of the door, the windows and the chimney
+    const a =
+      [-8.9, -3.4, 3.4, 8.9][Math.floor(roll() * 4)] + (roll() - 0.5) * 0.7;
+    const out = FACE + 0.02;
+    return [
+      hx + a * Math.cos(turn) + out * Math.sin(turn),
+      0.2 + roll() * 4.6,
+      -a * Math.sin(turn) + out * Math.cos(turn),
+      turn,
+    ];
+  });
 }
 
 /** where the lanterns by the door hang @param {number} hx */
@@ -283,9 +364,10 @@ export const doorLamps = (hx) =>
 
 /** the open doors and their lanterns @param {Site} site */
 function entrance({ hx, put, solid, tile }) {
+  const door = paint(/** @type {any} */ (tile).color, PLANKS);
   for (const s of [-1, 1]) {
     const x = hx + s * 1.72;
-    put(box(0.1, 3.0, 1.5, tile, x, 1.5, FACE + 0.8));
+    put(box(0.1, 3.0, 1.5, door, x, 1.5, FACE + 0.8));
     for (const y of [0.6, 2.3])
       put(box(0.14, 0.14, 1.5, ironMat, x, y, FACE + 0.8));
     solid({
@@ -314,6 +396,7 @@ export function dressUp(site) {
   chimney(site);
   terrace(site);
   pavilion(site);
+  masonry(site);
   ivy(site);
   entrance(site);
 }
