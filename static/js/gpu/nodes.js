@@ -16,7 +16,7 @@ import { SkyFillNode } from "./skyfill.js";
 
 import { syncUniforms } from "./uniforms.js";
 import { U_LAMP, glowMats } from "../core/config.js";
-import { fireMat } from "../world/fire.js";
+import { drawnWith, fireMat } from "../world/fire.js";
 import { fireTwin } from "./fire.js";
 import { flameMat } from "../world/lamps.js";
 import { FIT, KINDS, NOISE } from "../world/grain.js";
@@ -78,8 +78,16 @@ function grainTwin() {
   const seen = THREE.oneMinus(
     THREE.smoothstep(THREE.vec3(0.02), THREE.vec3(0.09), often.mul(most)),
   );
-  const at = (/** @type {TSLNode} */ uvw) =>
-    THREE.texture3D(NOISE.value, uvw, THREE.int(0)).r;
+  const at = (/** @type {TSLNode} */ uvw) => {
+    const p = uvw.mul(64).add(0.5),
+      f = THREE.fract(p),
+      eased = f.mul(f).mul(f.mul(-2).add(3));
+    return THREE.texture3D(
+      NOISE.value,
+      THREE.floor(p).add(eased).sub(0.5).div(64),
+      THREE.int(0),
+    ).r;
+  };
   const n = THREE.vec3(
     at(p.mul(often.x)),
     at(p.mul(often.y).add(0.37)),
@@ -124,6 +132,7 @@ export function useNodeShaders() {
     mesh.material = lawn;
   });
   const fire = fireTwin();
+  drawnWith.material = fire;
   scene.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material === fireMat) o.material = fire;
   });

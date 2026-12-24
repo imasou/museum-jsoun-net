@@ -101,7 +101,13 @@ function slide(h) {
   const [x, z] = [player.x, player.z];
   player.x += player.vx * h;
   player.z += player.vz * h;
-  if (baseAt(player.x, player.z) > player.y + 0.01) {
+  // a cliff is felt an arm's length ahead, so the view stays out of the rock
+  const fast = Math.hypot(player.vx, player.vz) || 1,
+    ahead = 0.55 / fast;
+  const wallAhead =
+    baseAt(player.x + player.vx * ahead, player.z + player.vz * ahead) >
+    player.y + STEP_HEIGHT + 0.4;
+  if (wallAhead || baseAt(player.x, player.z) > player.y + 0.01) {
     const [dx, dz] = uphill(player.x, player.z),
       steep = Math.hypot(dx, dz);
     if (steep > TOO_STEEP) {

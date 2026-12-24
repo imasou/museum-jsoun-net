@@ -131,14 +131,19 @@ function carve(/** @type {THREE.Vector4} */ p) {
   const layer = (y + 7 * noise(x * 0.035, z * 0.035)) / 4.3,
     ledge = layer - Math.floor(layer),
     hard = smoothstep(noise(x * 0.09 + 5, z * 0.09 + y * 0.12), 0.3, 0.75);
-  const out =
-    (2.2 * hard * (smoothstep(ledge, 0, 0.2) - ledge) +
-      5 * (noise(x * 0.09, z * 0.09 + 60) - 0.5) +
-      1.6 * (noise(x * 0.5 + y * 0.4, z * 0.5 + y * 0.6) - 0.5)) *
+  // only inwards: what you bump into is the uncarved shape
+  const deep =
+    Math.max(
+      0,
+      1.9 * hard * (1 - smoothstep(ledge, 0, 0.2) + ledge) +
+        4 * noise(x * 0.09, z * 0.09 + 60) +
+        1.5 * noise(x * 0.5 + y * 0.4, z * 0.5 + y * 0.6) -
+        1.3,
+    ) *
     smoothstep(steep, 1, 2.2) *
     (1 - p.w);
-  if (steep && out)
-    p.set(x - (dx / steep) * out, y, z - (dz / steep) * out, p.w);
+  if (steep && deep)
+    p.set(x + (dx / steep) * deep, y, z + (dz / steep) * deep, p.w);
 }
 
 /** bare rock in flat faces */

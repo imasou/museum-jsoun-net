@@ -65,7 +65,7 @@ export const fireMat = new THREE.ShaderMaterial({
         float a = smoothstep(1.0, 0.2, d) * (1.0 - life);
         gl_FragColor = vec4(vec3(1.0, 0.55, 0.16) * a * 1.6, a * 0.5);
       } else {
-        float a = max(1.0 - d, 0.0), beat = 0.9 + 0.2 * (texture(noise, vec3(cloudTime * 0.21, seed, 0.3)).r - 0.5);
+        float a = max(1.0 - d, 0.0), beat = 0.92 + 0.08 * sin(cloudTime * 7.0 + seed * 40.0) * sin(cloudTime * 3.1 + seed * 17.0);
         gl_FragColor = vec4(vec3(1.0, 0.5, 0.17) * a * a * beat * mix(0.12, 0.5, night), 0.0);
       }
       if (gl_FragColor.a + gl_FragColor.r < 0.004) discard;
@@ -78,6 +78,10 @@ export const fireMat = new THREE.ShaderMaterial({
   blendDst: THREE.OneMinusSrcAlphaFactor,
 });
 
+/** what fires are drawn with: the WebGPU renderer puts its own in */
+export const drawnWith = {
+  material: /** @type {THREE.Material} */ (fireMat),
+};
 const CORNERS = [-1, 0, 1, 0, 1, 1, -1, 1];
 let made = 0;
 /** one picture: its foot at (x, y, z), `w` to either side and `h` high */
@@ -178,7 +182,7 @@ export function mergeFire(meshes) {
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingSphere();
   if (geo.boundingSphere) geo.boundingSphere.radius += 8; // the shader spreads them out
-  const out = new THREE.Mesh(geo, fireMat);
+  const out = new THREE.Mesh(geo, drawnWith.material);
   out.renderOrder = 5; // after everything solid
   return out;
 }

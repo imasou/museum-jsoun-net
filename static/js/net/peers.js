@@ -28,6 +28,7 @@ import { newTrack, record, shownPose } from "./smoothing.js";
  */
 /** @type {Map<number, Peer>} */
 const peers = new Map();
+export const hasPeers = () => peers.size > 0;
 // match player capsule: radius 0.4, total height 2.1 -> cylinder length = 2.1 - 0.8 = 1.3
 // center at feet + 1.05
 const CAPSULE_RADIUS = BODY_RADIUS;

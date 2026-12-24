@@ -22,6 +22,7 @@ import {
   wallMat,
   woodMat,
 } from "./materials.js";
+import { later } from "../core/later.js";
 import { scene } from "../core/renderer.js";
 import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
@@ -629,7 +630,8 @@ function build(/** @type {number} */ b) {
 
 /** @type {(module: typeof MODULES[number], floors: import("./decor.js").Floor[], light: import("./lamps.js").LampLight) => void} */
 function hangSigns(module, floors, light) {
-  const { hx } = floors[0];
+  const site = SITES[floors[0].b],
+    { hx } = floors[0];
   // the boards: the module over the door, and each week on its north wall,
   // drawn with the floor's items, so only on the floors next to you
   const sign = signsFor(module);
@@ -637,20 +639,30 @@ function hangSigns(module, floors, light) {
   for (const floor of floors) {
     const group = itemsOn(floor.base);
     group.add(sign(floor.w + 1, 7.6, hx, floor.base + 3, -HALL_INNER));
-    decorate(group, floor, solid, light);
+    // furnished after the first frame, and then moved to where the building is
+    later(() => {
+      const first = solids.length;
+      const made = decorate(floor, solid, light);
+      group.add(...made);
+      shift(solids.slice(first), site);
+    });
   }
 }
-/** move what was made for a building to its site
- * @param {{ y: number, z: number }} site
- * @param {number[]} first where its solids, items and meshes start */
-function move({ y, z }, [solid0, locus0, mesh0]) {
-  for (const o of solids.slice(solid0)) {
+/** @param {Solid[]} some @param {{ y: number, z: number }} by */
+function shift(some, { y, z }) {
+  for (const o of some) {
     o.y0 += y;
     o.y1 += y;
     o.z0 += z;
     o.z1 += z;
     if (o.cz !== undefined) o.cz += z;
   }
+}
+/** move what was made for a building to its site
+ * @param {{ y: number, z: number }} site
+ * @param {number[]} first where its solids, items and meshes start */
+function move({ y, z }, [solid0, locus0, mesh0]) {
+  shift(solids.slice(solid0), { y, z });
   for (const o of scene.children.slice(mesh0)) {
     o.position.y += y;
     o.position.z += z;

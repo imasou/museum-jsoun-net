@@ -13,6 +13,8 @@ import "./world/sky.js";
 import "./world/items.js";
 import "./world/halls.js";
 import "./world/garden.js";
+import { sun } from "./world/light.js";
+import { catchUp } from "./core/later.js";
 import { drawCloudMap } from "./world/cloudmap.js";
 import "./grass/mask.js";
 import "./grass/trail.js";
@@ -43,7 +45,7 @@ import { card } from "./ui/elements.js";
 import { postCam, postScene, renderTarget } from "./view/panini.js";
 import { drawn, watchSpeed } from "./view/quality.js";
 
-import { movePeers, updatePeerTrails } from "./net/peers.js";
+import { hasPeers, movePeers, updatePeerTrails } from "./net/peers.js";
 import { predict } from "./net/prediction.js";
 import { send } from "./net/live.js";
 import { player, roomOf } from "./player/physics.js";
@@ -75,6 +77,22 @@ function putDownIfMoved(input, reading) {
   const moved =
     input.forward || input.strafe || input.turn || input.tilt || keys[" "];
   if (reading && performance.now() > state.grace && moved) close();
+}
+
+// The sun creeps and nothing else casts a moving shadow but the players, so the
+// shadow map, the dearest thing to draw, is drawn less often while you stand still.
+let shadowAt = -Infinity;
+sun.shadow.autoUpdate = false;
+function refreshShadows(
+  /** @type {number} */ now,
+  /** @type {boolean} */ changed,
+) {
+  const moving =
+      hasPeers() || Math.hypot(player.vx, player.vz, player.vy) > 0.05,
+    wait = moving ? 15 : 100;
+  if (!changed && now - shadowAt < wait) return;
+  shadowAt = now;
+  sun.shadow.needsUpdate = true;
 }
 
 function draw() {
@@ -134,10 +152,17 @@ function frame(now) {
   moveFeet();
   growTrails(dt);
   sendState(now, seq);
+  refreshShadows(now, catchUp(6));
   draw();
 }
 
-await gpu?.warmUp();
+if (gpu) await gpu.warmUp();
+else {
+  // every shader at once, side by side, instead of one after the other
+  renderer.setRenderTarget(renderTarget);
+  await renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+}
 renderer.setAnimationLoop(frame);
 
 // A hidden tab gets no animation frames and the browser slows its timers to

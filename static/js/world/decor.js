@@ -378,15 +378,15 @@ function settleIn(room, p) {
 
 /**
  * Furnish one floor.
- * @param {THREE.Group} group drawn with this floor's items
+ * Gives the meshes, to be drawn with this floor's items.
  * @param {Floor} floor
  * @param {Block} solid
  * @param {import("./lamps.js").LampLight} light
  */
-export function decorate(group, floor, solid, light) {
+export function decorate(floor, solid, light) {
   const room = new Room(floor, solid);
   panel(room);
   settleIn(room, paintsFor(floor.hue));
   room.things.push(...layFloor(floor));
-  group.add(...bake(room.things, light));
+  return bake(room.things, light);
 }

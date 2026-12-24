@@ -154,6 +154,11 @@ export function grainOn(g, grain, out, first, matrix) {
 const list = (/** @type {number[]} */ v) =>
   `vec3(${v.map((x) => x.toFixed(3)).join(", ")})`;
 export const GRAIN_GLSL = `varying vec4 vGrain; uniform mediump sampler3D noise; float grainHigh = 0.0, grainRough = 0.0;
+  // the noise between its points, eased, so that no blocks show up close
+  float speck(vec3 p) {
+    p = p * 64.0 + 0.5; vec3 f = fract(p);
+    return texture(noise, (floor(p) + f * f * (3.0 - 2.0 * f) - 0.5) / 64.0).r;
+  }
   vec3 grainTone() {
     int kind = int(vGrain.w * 8.0 + 0.5);
     if (kind == 0) return vec3(1.0);
@@ -163,7 +168,7 @@ export const GRAIN_GLSL = `varying vec4 vGrain; uniform mediump sampler3D noise;
     vec3 wide = fwidth(p);
     // a size too fine for the pixels here fades out, so nothing shimmers
     vec3 seen = 1.0 - smoothstep(vec3(0.02), vec3(0.09), often * max(wide.x, max(wide.y, wide.z)));
-    vec3 n = (vec3(texture(noise, p * often.x).r, texture(noise, p * often.y + 0.37).r, texture(noise, p * often.z + 0.71).r) - 0.5) * seen;
+    vec3 n = (vec3(speck(p * often.x), speck(p * often.y + 0.37), speck(p * often.z + 0.71)) - 0.5) * seen;
     grainHigh = n.y * 0.6 + n.z * 0.5;
     float t = n.x * tint;
     return (1.0 + dot(n, strong)) * (1.0 + vec3(t, t * 0.2, -t));

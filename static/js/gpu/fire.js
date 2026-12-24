@@ -96,51 +96,53 @@ function flameColour(x, y, seed, wild) {
   return vec4(c.mul(a).mul(1.25), a.mul(0.8));
 }
 
-function colour() {
+/** each kind works out only its own colour, or every halo would cost as much
+ * as a flame */
+const colour = THREE.Fn(() => {
   const at = THREE.varying(fire.xy),
     of = THREE.varying(vec4(kind, life, fire.z));
   const spot = vec2(at.x, at.y.mul(2).sub(1)),
     d = THREE.length(spot),
-    seed = of.y;
-  const flame = flameColour(
-    at.x,
-    at.y,
-    seed,
-    mix(0.3, 1, smoothstep(0.05, 0.25, of.w)),
-  );
-  const n = noise(
-    vec3(spot.mul(0.11).add(seed.mul(9)), seed.mul(5).add(cloudTime.mul(0.02))),
-  );
-  const left = THREE.oneMinus(of.z);
-  const thick = THREE.oneMinus(smoothstep(0.1, 1, d.add(n.mul(1.3))))
-    .mul(smoothstep(0, 0.12, of.z))
-    .mul(left)
-    .mul(left)
-    .mul(0.34);
-  const grey = mix(vec3(0.74, 0.72, 0.7), vec3(0.1, 0.11, 0.15), night);
-  const s = THREE.oneMinus(smoothstep(0.2, 1, d)).mul(left);
-  const near = THREE.max(THREE.oneMinus(d), 0),
-    beat = noise(vec3(cloudTime.mul(0.21), seed, 0.3))
-      .mul(0.2)
-      .add(0.9);
-  const halo = near
-    .mul(near)
-    .mul(beat)
-    .mul(mix(0.12, 0.5, night));
-  return select(
-    of.x.lessThan(0.5),
-    flame,
-    select(
-      of.x.lessThan(1.5),
-      vec4(grey.mul(thick), thick),
-      select(
-        of.x.lessThan(2.5),
-        vec4(vec3(1, 0.55, 0.16).mul(s.mul(1.6)), s.mul(0.5)),
-        vec4(vec3(1, 0.5, 0.17).mul(halo), 0),
-      ),
-    ),
-  );
-}
+    seed = of.y,
+    left = THREE.oneMinus(of.z),
+    out = vec4(0).toVar();
+  THREE.If(of.x.greaterThan(2.5), () => {
+    const near = THREE.max(THREE.oneMinus(d), 0),
+      beat = sin(cloudTime.mul(7).add(seed.mul(40)))
+        .mul(sin(cloudTime.mul(3.1).add(seed.mul(17))))
+        .mul(0.08)
+        .add(0.92);
+    const halo = near
+      .mul(near)
+      .mul(beat)
+      .mul(mix(0.12, 0.5, night));
+    out.assign(vec4(vec3(1, 0.5, 0.17).mul(halo), 0));
+  })
+    .ElseIf(of.x.greaterThan(1.5), () => {
+      const s = THREE.oneMinus(smoothstep(0.2, 1, d)).mul(left);
+      out.assign(vec4(vec3(1, 0.55, 0.16).mul(s.mul(1.6)), s.mul(0.5)));
+    })
+    .ElseIf(of.x.greaterThan(0.5), () => {
+      const n = noise(
+        vec3(
+          spot.mul(0.11).add(seed.mul(9)),
+          seed.mul(5).add(cloudTime.mul(0.02)),
+        ),
+      );
+      const thick = THREE.oneMinus(smoothstep(0.1, 1, d.add(n.mul(1.3))))
+        .mul(smoothstep(0, 0.12, of.z))
+        .mul(left)
+        .mul(left)
+        .mul(0.34);
+      const grey = mix(vec3(0.74, 0.72, 0.7), vec3(0.1, 0.11, 0.15), night);
+      out.assign(vec4(grey.mul(thick), thick));
+    })
+    .Else(() => {
+      const wild = mix(0.3, 1, smoothstep(0.05, 0.25, of.w));
+      out.assign(flameColour(at.x, at.y, seed, wild));
+    });
+  return out;
+});
 
 export function fireTwin() {
   const material = new THREE.NodeMaterial();

@@ -42,7 +42,8 @@ import {
 } from "./island.js";
 import { layLand } from "./terrain.js";
 import { isCircle, solid, solids } from "./halls.js";
-import { shine } from "./lamps.js";
+import { DARK, shine } from "./lamps.js";
+import { later } from "../core/later.js";
 import {
   bakedMat,
   box,
@@ -644,4 +645,8 @@ for (const o of things) {
   const { x, z } = (o.parent ?? o).position;
   slices[Math.floor((Math.atan2(z - 20, x) / TAU + 0.5) * 9.99)].push(o);
 }
-for (const slice of slices) scene.add(...bake(slice, () => 0, false));
+const north = 5; // the way you look when you arrive: these come first
+slices
+  .map((slice, i) => ({ slice, turn: Math.abs(((i - 2.5 + 15) % 10) - north) }))
+  .sort((a, b) => a.turn - b.turn)
+  .forEach(({ slice }) => later(() => scene.add(...bake(slice, DARK, false))));

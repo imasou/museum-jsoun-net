@@ -14,6 +14,7 @@ import { bakedMat, leafMat } from "./materials.js";
  * @param {boolean} indoors */
 function nookShade(y, up, indoors) {
   if (up > 0.6 || y < -0.1) return 1;
+  if (!indoors && y > 2.5) return 1;
   if (!indoors) return 1 - 0.38 * Math.exp(-Math.max(0, y) * 3);
   const h = y % FLOOR_HEIGHT;
   return (
@@ -58,11 +59,20 @@ function stand(
     [p, n] = [from.array, facing.array],
     m = mesh.matrixWorld.elements,
     t = turned.getNormalMatrix(mesh.matrixWorld).elements;
+  const [lo, hi] = [
+    [1e9, 1e9, 1e9],
+    [-1e9, -1e9, -1e9],
+  ]; // the box it fills
   for (let i = 0, k = first * 3; i < p.length; i += 3, k += 3) {
     const [x, y, z] = [p[i], p[i + 1], p[i + 2]];
     position[k] = m[0] * x + m[4] * y + m[8] * z + m[12];
     position[k + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
     position[k + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    for (let c = 0; c < 3; c++) {
+      const at = position[k + c];
+      if (at < lo[c]) lo[c] = at;
+      if (at > hi[c]) hi[c] = at;
+    }
     const [u, v, w] = [n[i], n[i + 1], n[i + 2]];
     const a = t[0] * u + t[3] * v + t[6] * w,
       b = t[1] * u + t[4] * v + t[7] * w,
@@ -72,6 +82,7 @@ function stand(
     normal[k + 1] = b / long;
     normal[k + 2] = c / long;
   }
+  return [lo, hi];
 }
 
 /** @param {Uint32Array} index @param {Record<string, any[]>} lists each a list of numbers, and how many belong to a corner */
@@ -120,7 +131,7 @@ export function merge(meshes, material, light = null, indoors = true) {
       grainOn(g, made ?? "none", grain, v, mesh.matrixWorld);
     }
     if (leafy) uv.set(g.attributes.uv.array, v * 2);
-    stand(mesh, position, normal, v);
+    const [lo, hi] = stand(mesh, position, normal, v);
     const n = g.attributes.position.count;
     if (color) {
       const m = /** @type {THREE.MeshStandardMaterial} */ (mesh.material);
@@ -131,7 +142,7 @@ export function merge(meshes, material, light = null, indoors = true) {
       const { 12: x, 14: z } = mesh.matrixWorld.elements,
         ground = indoors ? null : groundHeight(x, z);
       lightUp(
-        light,
+        light.near?.(lo, hi) ?? light,
         position,
         normal,
         v,

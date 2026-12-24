@@ -157,6 +157,7 @@ export const sandAt = (/** @type {number} */ x, /** @type {number} */ z) =>
     ));
 /** where wild grass grows, 0 to 1 */
 export function wildGrass(/** @type {number} */ x, /** @type {number} */ z) {
+  if (groundHeight(x, z) < OCEAN_Y + 2.4) return 0;
   const [dx, dz] = uphill(x, z);
   return (
     (1 - ease(Math.hypot(dx, dz), 0.7, 1)) *
