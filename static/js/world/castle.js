@@ -29,7 +29,7 @@ import {
 import { flatWalls, roundWall } from "./masonry.js";
 import { Sprays, ivySprig } from "./foliage.js";
 import { tiledRoof } from "./roof.js";
-import { cone, cyl, ring, turn } from "./solids.js";
+import { turned, cone, cyl, ring, turn } from "./solids.js";
 import { Tiles, boards, shades } from "./tiles.js";
 
 /**
@@ -307,8 +307,23 @@ function seats(
       box(3.4, 0.1, 0.5, timberMat, cx, y + 0.45, s * 2.6),
       box(3.2, 0.08, 0.44, tile, cx, y + 0.53, s * 2.6),
     );
-    for (const x of [-1.4, 1.4])
-      put(box(0.14, 0.42, 0.44, timberMat, cx + x, y + 0.21, s * 2.6));
+    put(box(3.2, 0.06, 0.08, timberMat, cx, y + 0.14, s * 2.6));
+    for (const x of [-1.5, 0, 1.5])
+      for (const z of [-0.17, 0.17])
+        put(turned(0.055, 0.42, timberMat, cx + x, y, s * 2.6 + z));
+    for (const [x, a] of [
+      [-1.45, 0],
+      [1.45, Math.PI],
+    ])
+      put(
+        ...set(
+          scroll(0.3, 1, timberMat, 0.022),
+          cx + x,
+          y + 0.17,
+          s * 2.6 + 0.2,
+          a,
+        ),
+      );
     solid({
       ...{ x0: cx - 1.7, x1: cx + 1.7, y0: y, y1: y + 0.57 },
       ...{ z0: s * 2.6 - 0.25, z1: s * 2.6 + 0.25 },
@@ -504,6 +519,16 @@ function entrance({ hx, put, solid, tile }) {
       ...rosette(0.12, ironMat, x, y + 0.42, FACE + 0.02),
     );
   portal(hx, put);
+  // the board's frame: a moulding, and a carved flower at each corner
+  const [w, h, z] = [6.05, 1.0, FACE + 0.12];
+  for (const s of [-1, 1]) {
+    put(
+      box(2 * w + 0.2, 0.12, 0.16, timberMat, hx, 5 + s * h, z),
+      box(0.12, 2 * h, 0.16, timberMat, hx + s * w, 5, z),
+    );
+    for (const t of [-1, 1])
+      put(...rosette(0.17, timberMat, hx + s * w, 5 + t * h, z + 0.08));
+  }
   put(box(4.4, 0.16, 1.6, stoneMat, hx, 0, FACE + 0.7)); // the doorstep
 }
 

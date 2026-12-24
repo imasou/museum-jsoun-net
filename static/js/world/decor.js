@@ -3,6 +3,7 @@
 // beams, a lit fireplace and chandeliers. What the room is for takes turns
 // (a library, a sitting room, a potion kitchen), and the cloth is in the
 // module's colour.
+import { halo } from "./fire.js";
 import { rosette, scroll, set } from "./ornament.js";
 import * as THREE from "three";
 import { flameMat } from "./lamps.js";
@@ -104,17 +105,54 @@ function layRug(
     const a = ((k + 0.5) / sides) * TAU;
     return /** @type {Point} */ ([cx + r * Math.sin(a), cz + r * Math.cos(a)]);
   };
-  const edges = [2.4, 2.1, 2.0, 1.2, 0];
-  for (let i = 0; i + 1 < edges.length; i++)
-    for (let k = 0; k < sides; k++) {
-      const [r, s] = [edges[i], edges[i + 1]];
-      const inner = s ? [at(s, k + 1), at(s, k)] : [at(0, k)];
+  const [main, pale, deep, gold] = colors;
+  /** a ring from r in to s */
+  const band = (
+    /** @type {number} */ r,
+    /** @type {number} */ s,
+    /** @type {THREE.Color} */ c,
+  ) => {
+    for (let k = 0; k < sides; k++)
+      flat.add([at(r, k), at(r, k + 1), at(s, k + 1), at(s, k)], y, c);
+  };
+  band(2.4, 2.3, gold);
+  band(2.3, 1.98, deep);
+  band(1.98, 1.92, pale);
+  band(1.92, 0.01, main);
+  /** a ring of diamonds, or of long petals, on what is already there */
+  const row = (
+    /** @type {number} */ n,
+    /** @type {number} */ from,
+    /** @type {number} */ to,
+    /** @type {number} */ wide,
+    /** @type {THREE.Color} */ c,
+  ) => {
+    // the middle of a side is nearer than a corner
+    const step = TAU / sides;
+    const reach = (/** @type {number} */ a) =>
+      Math.cos(step / 2) / Math.cos(a - step * Math.round(a / step));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * TAU,
+        mid = (from + to) / 2;
+      const spot = (/** @type {number} */ r, /** @type {number} */ turn) => {
+        const far = r * (from > 1.5 ? reach(a) : 1);
+        return /** @type {Point} */ ([
+          cx + far * Math.sin(a + turn),
+          cz + far * Math.cos(a + turn),
+        ]);
+      };
       flat.add(
-        [at(r, k), at(r, k + 1), ...inner],
-        y,
-        colors[i % colors.length],
+        [spot(from, 0), spot(mid, wide), spot(to, 0), spot(mid, -wide)],
+        y + 0.003,
+        c,
       );
     }
+  };
+  row(32, 2.02, 2.26, 0.055, pale);
+  row(16, 1.45, 1.86, 0.07, deep);
+  row(8, 0.18, 1.3, 0.2, pale);
+  row(8, 0.3, 1.1, 0.12, deep);
+  row(8, 0.02, 0.5, 0.5, gold);
 }
 
 /** @param {Floor} floor */
@@ -133,7 +171,12 @@ function layFloor({ hue, w, b, hx, base, height, rings, half, east }) {
     boards(planks, area, base + height - 0.005, CEILING, -1, 0.5, 2.1);
   }
   const field = hsl(hue, 0.42, 0.34),
-    colors = [field, new THREE.Color(0xd9cdb4), field, field];
+    colors = [
+      field,
+      new THREE.Color(0xd9cdb4),
+      hsl(hue, 0.4, 0.22),
+      new THREE.Color(0xb08a42),
+    ];
   for (const [x, z] of rings)
     layRug(rugs, hx + x, z, base + 0.03, (w + b) % 2 ? 8 : 40, colors);
   return [planks.mesh(paint(0xffffff, "wood"), 2), rugs.mesh()];
@@ -220,13 +263,25 @@ function panel(room) {
     );
   }
   room.place([box(0.3, 0.26, 2 * half, timberMat)], -1, 4.87, 0);
+  // carved brackets where the beams meet the walls, a flower where they cross
+  for (const z of [-7.6, -2.6, 2.6, 7.6]) {
+    const bracket = () => scroll(0.62, 1, timberMat, 0.045);
+    room.place(bracket(), -half, 4.18, z);
+    if (Math.abs(z) > 4) room.place(bracket(), half, 4.18, z, PI);
+    const boss = rosette(0.2, timberMat);
+    for (const o of boss) o.updateMatrix();
+    const g = new THREE.Group();
+    g.add(...boss);
+    g.rotation.x = PI / 2;
+    room.place([g], -1, 4.7, z);
+  }
   // little lights along the north and south walls
   for (const z of [-half + 0.2, half - 0.2])
     for (let i = 0; i <= 38; i++) {
       const x = -9.2 + i * 0.4,
         sag = 0.28 * Math.sin(((i % 9.5) / 9.5) * PI);
       const bulb = mesh(new THREE.OctahedronGeometry(0.05), flameMat);
-      room.place([bulb], x, 4.55 - sag, z);
+      room.place([bulb, halo(0.16)], x, 4.55 - sag, z);
     }
 }
 

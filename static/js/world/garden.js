@@ -19,6 +19,7 @@ import {
   firTree,
   flower,
   leafyTree,
+  log,
   toadstool,
 } from "./foliage.js";
 import {
@@ -352,8 +353,8 @@ const campfire = () => [
     stone.position.set(0.66 * Math.cos(a), 0.07, 0.66 * Math.sin(a));
     return turn(stone, 0, i, 0);
   }),
-  ...[0, 1, 2, 3].map((i) =>
-    turn(cyl(0.07, 0.95, timberMat, 0, 0.14, 0, 0.07, 7), 1.35, i * 0.8, 0),
+  ...[0, 1, 2, 3].flatMap((i) =>
+    set(log(0.075, 0.9), 0, 0.09 + i * 0.05, 0, i * 0.8),
   ),
   ...blaze(0.5, 1.35, 0, 0.1, 0),
   ...smoke(0.32, 6, 0, 0.9, 0, 14),
@@ -424,8 +425,7 @@ function furnish() {
       CAMPFIRE.x + 1.95 * Math.sin(a),
       CAMPFIRE.z + 1.95 * Math.cos(a),
     ];
-    const log = cyl(0.24, 1.7, woodMat, 0, 0.24, 0, 0.24, 10);
-    place([log.rotateZ(Math.PI / 2)], x, z, a);
+    place(set(log(0.24, 1.7), 0, 0.24, 0), x, z, a);
     pillar(x, z, 0.45, 0.45);
   }
   for (const site of SITES)
@@ -573,6 +573,21 @@ function dunes() {
     if (at) place([copy(tufts)], ...at, roll() * TAU, between(0.8, 1.4));
   }
 }
+/** loose stones where a cliff comes down to the beach */
+function scree() {
+  for (let i = 0; i < 90; i++) {
+    const at = wildPlace(
+      (x, z) =>
+        sandAt(x, z) > 0.3 &&
+        steepAt(x, z) < 0.8 &&
+        [0, 1, 2, 3].some(
+          (k) =>
+            steepAt(x + 2 * Math.cos(k * 1.57), z + 2 * Math.sin(k * 1.57)) > 1,
+        ),
+    );
+    if (at) stone(...at, between(0.35, 1.3));
+  }
+}
 /** a boulder resting on the ground, `tall` times its usual height */
 function stone(
   /** @type {number} */ x,
@@ -611,6 +626,7 @@ plant();
 const home = things.splice(0); // around the palace
 woods();
 dunes();
+scree();
 rocks();
 const light = shine([...GROUND_LAMPS, ...allDoorLamps()]);
 const lawn = merge(layLand(trees), bakedMat, light, null),

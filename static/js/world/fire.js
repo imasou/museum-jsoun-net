@@ -107,6 +107,8 @@ export const flame = (
   picture(FLAME, w, h, x, y, z),
   picture(GLOW, halo, halo, x, y + h * 0.4, z),
 ];
+/** only the glow of a small light */
+export const halo = (/** @type {number} */ r) => picture(GLOW, r, r, 0, 0, 0);
 /** smoke or steam rising `h` metres from a puff `w` wide */
 export const smoke = (
   /** @type {number} */ w,

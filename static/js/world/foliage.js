@@ -34,7 +34,8 @@ const PETALS = /** @type {Shades[]} */ ([
   [0x5c4590, 0xa98fd0],
 ]);
 const bark = paint(0x6b5a4a, "bark"),
-  rock = paint(0x8a8276, "stone"),
+  rock = paint(0xa3957c, "cliff"),
+  sawn = paint(0xc09a68, "wood"),
   stalk = paint(0x4f7a35),
   pollen = paint(0xf0b83c);
 
@@ -215,13 +216,29 @@ export function leafyTree(roll) {
   return [...parts, leaves.sprays()];
 }
 
+/** a cut log lying along x, with its bark on and its rings showing */
+export const log = (/** @type {number} */ r, /** @type {number} */ long) => {
+  const parts = [cyl(r, long, bark, 0, 0, 0, r * 1.06, 14)];
+  for (const s of [-1, 1])
+    parts.push(
+      cyl(r * 0.88, 0.02, sawn, 0, s * (long / 2 + 0.004), 0, r * 0.88, 14),
+      cyl(r * 0.5, 0.02, bark, 0, s * (long / 2 + 0.007), 0, r * 0.5, 14),
+      cyl(r * 0.44, 0.02, sawn, 0, s * (long / 2 + 0.01), 0, r * 0.44, 14),
+    );
+  for (const o of parts) {
+    o.position.set(-o.position.y, 0, 0);
+    o.rotation.z = Math.PI / 2;
+  }
+  return parts;
+};
+
 /** a weathered boulder: a ball worn down by a dozen flat faces @param {() => number} roll */
 export function boulder(/** @type {number} */ r, roll) {
   const cuts = Array.from({ length: 13 }, () => ({
     way: V(roll() - 0.5, (roll() - 0.4) * 0.9, roll() - 0.5).normalize(),
     at: 0.68 + roll() * 0.26,
   }));
-  const geo = new THREE.SphereGeometry(1, 30, 20),
+  const geo = new THREE.IcosahedronGeometry(1, 4),
     p = geo.attributes.position,
     out = V();
   for (let i = 0; i < p.count; i++) {
@@ -239,7 +256,7 @@ export function boulder(/** @type {number} */ r, roll) {
       out.z * far * r * 0.85,
     );
   }
-  geo.computeVertexNormals();
+  geo.computeVertexNormals(); // no corner is shared: flat faces, like the cliffs
   return mesh(geo, rock, 0, r * 0.28, 0);
 }
 

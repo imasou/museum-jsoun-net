@@ -72,15 +72,18 @@ export function bookcase(/** @type {number} */ w, /** @type {number} */ h) {
     box(w + 0.3, 0.05, 0.56, timberMat, 0, h + 0.09, 0),
     ...[-1, 1].flatMap((s) => [
       ...column(0.035, h, timberMat, (s * w) / 2, 0, 0.23),
-      ...set(
-        scroll(w * 0.3, 1, timberMat, 0.022),
-        s * w * 0.42,
-        h + 0.12,
-        0.1,
-        s > 0 ? Math.PI : 0,
-      ),
+      // a tall one has a carved crest; a low one stands under the board
+      ...(h > 3
+        ? set(
+            scroll(0.62, 1, timberMat, 0.022),
+            s * w * 0.42,
+            h + 0.12,
+            0.1,
+            s > 0 ? Math.PI : 0,
+          )
+        : []),
     ]),
-    ...rosette(0.12, timberMat, 0, h + 0.2, 0.08),
+    ...(h > 3 ? rosette(0.12, timberMat, 0, h + 0.2, 0.08) : []),
   ];
   for (let r = 0; r < rows; r++) {
     const y = r * gap + 0.05;
@@ -112,6 +115,20 @@ export function sofa(/** @type {Paints} */ p, /** @type {number} */ n) {
   /** @type {Parts} */
   const parts = [
     box(w + 0.3, 0.16, 0.74, woodMat, 0, 0.22, 0),
+    // a carved rail along the back, its ends curling over
+    ...[-1, 1].flatMap((s) => [
+      ...set(
+        scroll(w * 0.3, 1, woodMat, 0.022),
+        s * w * 0.36,
+        1.14,
+        -0.36,
+        s > 0 ? Math.PI : 0,
+      ),
+      ...rosette(0.085, woodMat, s * (w / 2 + 0.1), 0.7, 0.42),
+      ...knob(0.045, woodMat, s * (w / 2 + 0.13), 1.12, -0.36),
+    ]),
+    box(w + 0.3, 0.06, 0.09, woodMat, 0, 1.13, -0.36),
+    ...rosette(0.1, woodMat, 0, 1.24, -0.36),
     turn(puff(w + 0.34, 0.8, 0.28, p.main, 0, 0.78, -0.3), -0.12),
     turn(
       puff(0.42, 0.42, 0.16, cream, -w / 2 + 0.27, 0.72, -0.06),
@@ -157,6 +174,10 @@ export const chest = () => [
     ring(0.305, 0.02, brass, x, 0.46, 0, Math.PI).rotateY(Math.PI / 2),
   ]),
   box(0.14, 0.18, 0.05, brass, 0, 0.44, 0.31),
+  ...rosette(0.09, brass, 0, 0.24, 0.31),
+  ...[-0.5, 0.5].flatMap((x) =>
+    [-0.25, 0.25].map((z) => turned(0.06, 0.1, timberMat, x, -0.04, z)),
+  ),
 ];
 
 /** a bubbling cauldron */
@@ -263,7 +284,9 @@ export const barrels = () => [
 /** a globe on a stand */
 export const globe = (/** @type {Paints} */ p) => [
   cyl(0.28, 0.06, timberMat, 0, 0.03, 0),
-  cyl(0.05, 0.6, timberMat, 0, 0.33, 0, 0.05, 8),
+  turned(0.075, 0.58, timberMat, 0, 0.05, 0, 12),
+  ...round(3, () => set(scroll(0.32, -1, timberMat, 0.024), 0.02, 0.3, 0)),
+  ...knob(0.03, brass, 0, 1.4, 0),
   ball(0.36, p.pale, 0, 1.02, 0),
   turn(ring(0.42, 0.025, brass, 0, 1.02, 0), 0, 0.6, 0.4),
 ];
@@ -460,21 +483,70 @@ export const chandelier = (/** @type {number} */ up) => [
   ).flat(),
 ];
 
+/** a flat shape cut from metal, facing z */
+const cut = (
+  /** @type {THREE.Shape} */ shape,
+  /** @type {THREE.Material} */ m,
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ z,
+) =>
+  mesh(
+    new THREE.ExtrudeGeometry(shape, {
+      ...{ depth: 0.012, bevelEnabled: false, curveSegments: 20 },
+    }),
+    m,
+    x,
+    y,
+    z,
+  );
+const star = (
+  /** @type {number} */ r,
+  /** @type {THREE.Material} */ m,
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ z,
+) => {
+  const points = Array.from({ length: 10 }, (_, i) => {
+    const a = (i * Math.PI) / 5,
+      far = i % 2 ? r * 0.42 : r;
+    return new THREE.Vector2(far * Math.sin(a), far * Math.cos(a));
+  });
+  return cut(new THREE.Shape(points), m, x, y, z);
+};
+const crescent = (
+  /** @type {number} */ r,
+  /** @type {THREE.Material} */ m,
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ z,
+) => {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, r, 0.75, Math.PI * 2 - 0.75, false);
+  shape.absarc(r * 0.42, 0, r * 0.74, Math.PI * 2 - 1.17, 1.17, true);
+  return cut(shape, m, x, y, z);
+};
+
 /** a long cloth on the wall, with a moon and stars */
 export const tapestry = (/** @type {Paints} */ p) => [
   cyl(0.035, 1.5, timberMat, 0, 2.5, 0.05, 0.035, 8).rotateZ(Math.PI / 2),
   box(1.25, 2.2, 0.03, p.main, 0, 1.38, 0.03),
   box(1.05, 2.0, 0.03, p.pale, 0, 1.38, 0.04),
-  mesh(new THREE.CircleGeometry(0.32, 24), brass, 0, 1.6, 0.062),
-  mesh(new THREE.CircleGeometry(0.27, 24), p.pale, 0.12, 1.66, 0.066),
+  // a border, a crescent moon and stars, and tassels
+  ...[-0.49, 0.49].map((x) => box(0.025, 1.92, 0.02, brass, x, 1.38, 0.052)),
+  ...[0.43, 2.33].map((y) => box(1, 0.025, 0.02, brass, 0, y, 0.052)),
+  crescent(0.32, brass, 0, 1.6, 0.052),
   ...[
     [-0.32, 2.1],
     [0.3, 2.15],
+    [0.16, 1.66],
     [-0.25, 0.95],
     [0.28, 0.8],
     [0, 0.6],
-  ].map(([x, y]) =>
-    mesh(new THREE.CircleGeometry(0.07, 5), brass, x, y, 0.062),
+  ].map(([x, y]) => star(0.085, brass, x, y, 0.052)),
+  ...[-0.75, 0.75].flatMap((x) => knob(0.045, brass, x, 2.44, 0.05)),
+  ...Array.from({ length: 13 }, (_, i) =>
+    cyl(0.012, 0.13, brass, (i - 6) * 0.1, 0.23, 0.03, 0.024, 5),
   ),
 ];
 
