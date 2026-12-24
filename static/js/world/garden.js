@@ -330,7 +330,7 @@ function scatter(
   }
 }
 function plant() {
-  scatter(46, 3.6, 3.2, (x, z) => {
+  scatter(56, 3.6, 3.2, (x, z) => {
     place(tree(roll() < 0.35), x, z, roll() * TAU, between(0.9, 1.25));
     pillar(x, z, 0.42, 6);
     if (roll() < 0.4) place(mushrooms(), x + 0.9, z + 0.5, roll() * TAU);

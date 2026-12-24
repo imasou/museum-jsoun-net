@@ -41,7 +41,7 @@ static/
   data.js         loads the saved palace (or the sample)
   js/main.js      loads everything, runs the frame loop
   js/core/        constants, shared state, renderer
-  js/world/       light, sky, clouds, halls, items and their cue objects (things.js, things-more.js), course, day and night
+  js/world/       light, sky, clouds, halls, items and their cue objects (things.js, things-more.js), grounds, day and night
   js/grass/       mask, blades, shader, trail, motes
   js/player/      physics, keyboard, mouse, touch
   js/loop/        the per-frame steps: input, movement, camera, scenery, hints

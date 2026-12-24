@@ -12,7 +12,6 @@ import "./ui/compass.js";
 import "./world/sky.js";
 import "./world/items.js";
 import "./world/halls.js";
-import "./world/course.js";
 import "./world/garden.js";
 import { drawCloudMap } from "./world/cloudmap.js";
 import "./grass/mask.js";

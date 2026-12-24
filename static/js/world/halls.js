@@ -42,8 +42,7 @@ import { decorate, dice, lampsOn, paintsFor } from "./decor.js";
 
 // ---- the playground ------------------------------------------------------------------
 // One flat platform in the sea. Each module is a building in a row along the north edge, one floor (a plain hall
-// with windows) per week, joined by stairs. South of them is a test course (jump blocks, stairs, pillars, corners,
-// a low tunnel) for movement.
+// with windows) per week, joined by stairs. South of them are the grounds (garden.js).
 /**
  * A box (x0, z0, x1, z1) or a circle (cx, cz, r); both have a height range y0..y1.
  * @typedef {{ x0: number, z0: number, x1: number, z1: number, y0: number, y1: number,
@@ -93,10 +92,9 @@ export function solid(x0, z0, x1, z1, y0, y1) {
 }
 /** blocks and stairs waiting for settle() @type {THREE.Mesh[]} */
 const still = [];
-/** no lamps near @type {import("./lamps.js").LampLight} */
-const DARK = () => 0;
-/** put the blocks and stairs made so far in the scene as one mesh, and any flames as another */
-export function settle(light = DARK) {
+/** put the blocks and stairs made so far in the scene as one mesh, and any flames as another
+ * @param {import("./lamps.js").LampLight} light */
+function settle(light) {
   const flames = still.filter((m) => m.material === flameMat),
     rest = still.filter((m) => m.material !== flameMat);
   scene.add(merge(rest, bakedMat, light));
@@ -113,7 +111,7 @@ const pieces = (/** @type {number} */ metres) =>
  * @param {number} y0
  * @param {number} y1
  */
-export function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
+function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
   const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
   // cut into pieces, so that lamplight can fall off along a wall
   const m = new THREE.Mesh(
@@ -375,7 +373,7 @@ function placeLocus(l, k, { room, i, hx, base }) {
  * @param {number[]} tops
  * @param {number} run
  */
-export function flight(x0, x1, zStart, tops, run, y0 = 0, dir = -1) {
+function flight(x0, x1, zStart, tops, run, y0 = 0, dir = -1) {
   const u0 = dir * zStart,
     shape = new THREE.Shape(); // profile in (u = dir * z, height); it sinks 5 cm below the floor so nothing is coplanar with it
   shape.moveTo(u0, -0.05);
@@ -598,13 +596,3 @@ settleBeams();
 loci.forEach((l, i) => {
   l.i = i;
 });
-
-// -- the test course, south of the halls. Add or move anything here.
-export const slab = (
-  /** @type {number} */ x,
-  /** @type {number} */ z,
-  /** @type {number} */ w,
-  /** @type {number} */ d,
-  /** @type {number} */ h,
-  y0 = 0,
-) => block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y0, y0 + h, stoneMat);
