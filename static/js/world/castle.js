@@ -3,6 +3,18 @@
 // each corner, a chimney, ivy, and a tiled roof over the terrace.
 import * as THREE from "three";
 import { FLOOR_HEIGHT, HALL_HALF, WALL_THICKNESS } from "../core/config.js";
+import {
+  arch,
+  column,
+  finial,
+  lantern,
+  quatrefoil,
+  rod,
+  rosette,
+  scroll,
+  set,
+} from "./ornament.js";
+import { SITES } from "./sites.js";
 import { flameMat } from "./lamps.js";
 import {
   box,
@@ -15,7 +27,7 @@ import {
   woodMat,
 } from "./materials.js";
 import { flatWalls, roundWall } from "./masonry.js";
-import { GREENS, Leaves } from "./foliage.js";
+import { Sprays, ivySprig } from "./foliage.js";
 import { tiledRoof } from "./roof.js";
 import { cone, cyl, ring, turn } from "./solids.js";
 import { Tiles, boards, shades } from "./tiles.js";
@@ -85,10 +97,7 @@ function turrets(site) {
           roll,
         ),
       );
-      put(
-        cone(0.05, 1.1, ironMat, x, tall + 5.6, z, 6),
-        cyl(0.12, 0.12, ironMat, x, tall + 5.25, z, 0.16, 8),
-      );
+      put(finial(1, ironMat, x, tall + 5.1, z));
       slits(site, x, z, Math.atan2(sx, sz));
       pillar(x, z, TURRET_R, 0, tall + 0.3);
     }
@@ -284,7 +293,27 @@ function pavilionRoof(
   const roof = { x, y: y + 0.2, z: 0, r: (half + 1) * Math.SQRT2, h: 6.4 },
     square = { rows: 15, sides: 4, turned: Math.PI / 4 };
   put(...tiledRoof({ ...roof, ...square }, tile, roll));
-  put(cone(0.1, 1.4, ironMat, x, y + 7, 0, 6));
+  put(finial(1.4, ironMat, x, y + 6.4, 0));
+}
+
+/** two benches under the pavilion */
+function seats(
+  /** @type {Site} */ { put, solid, tile },
+  /** @type {number} */ cx,
+  /** @type {number} */ y,
+) {
+  for (const s of [-1, 1]) {
+    put(
+      box(3.4, 0.1, 0.5, timberMat, cx, y + 0.45, s * 2.6),
+      box(3.2, 0.08, 0.44, tile, cx, y + 0.53, s * 2.6),
+    );
+    for (const x of [-1.4, 1.4])
+      put(box(0.14, 0.42, 0.44, timberMat, cx + x, y + 0.21, s * 2.6));
+    solid({
+      ...{ x0: cx - 1.7, x1: cx + 1.7, y0: y, y1: y + 0.57 },
+      ...{ z0: s * 2.6 - 0.25, z1: s * 2.6 + 0.25 },
+    });
+  }
 }
 
 /** a tiled roof on posts, with a lantern over two benches @param {Site} site */
@@ -295,7 +324,25 @@ function pavilion(site) {
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       const [px, pz] = [cx + sx * half, sz * half];
-      put(box(0.4, tall, 0.4, timberMat, px, y + tall / 2, pz));
+      put(...column(0.17, tall - 0.1, timberMat, px, y, pz, { twist: 1 }));
+      put(
+        ...set(
+          scroll(1, 1, timberMat, 0.05),
+          px,
+          y + tall - 0.95,
+          pz,
+          sx > 0 ? Math.PI : 0,
+        ),
+      );
+      put(
+        ...set(
+          scroll(1, 1, timberMat, 0.05),
+          px,
+          y + tall - 0.95,
+          pz,
+          (sz * Math.PI) / 2,
+        ),
+      );
       solid({
         x0: px - 0.2,
         x1: px + 0.2,
@@ -311,25 +358,12 @@ function pavilion(site) {
   }
   put(
     box(0.04, 1.2, 0.04, ironMat, cx, y + 3.4, 0),
-    cone(0.36, 0.3, ironMat, cx, y + 2.85, 0, 6),
-    box(0.34, 0.5, 0.34, flameMat, cx, y + 2.45, 0),
-    box(0.46, 0.08, 0.46, ironMat, cx, y + 2.17, 0),
+    ...set(lantern(1.7), cx, y + 2.35, 0),
     box(2 * half, 0.12, 0.2, timberMat, cx, y + 4, 0),
   );
   for (let k = -3; k <= 3; k++)
     put(box(0.18, 0.24, 2 * half + 0.6, timberMat, cx + k * 1.35, y + tall, 0));
-  for (const s of [-1, 1]) {
-    put(
-      box(3.4, 0.1, 0.5, timberMat, cx, y + 0.45, s * 2.6),
-      box(3.2, 0.08, 0.44, site.tile, cx, y + 0.53, s * 2.6),
-    );
-    for (const x of [-1.4, 1.4])
-      put(box(0.14, 0.42, 0.44, timberMat, cx + x, y + 0.21, s * 2.6));
-    solid({
-      ...{ x0: cx - 1.7, x1: cx + 1.7, y0: y, y1: y + 0.57 },
-      ...{ z0: s * 2.6 - 0.25, z1: s * 2.6 + 0.25 },
-    });
-  }
+  seats(site, cx, y);
   put(
     box(2 * half + 1.1, 0.08, 2 * half + 1.1, floorMat, cx, y + tall + 0.14, 0),
   );
@@ -338,37 +372,27 @@ function pavilion(site) {
 
 /** ivy climbing the front and the sides @param {Site} site */
 function ivy({ hx, floors, roll, put }) {
-  const leaves = new Leaves();
+  const leaves = new Sprays();
   const strand = (
     /** @type {number} */ turn,
     /** @type {number} */ from,
     /** @type {number} */ high,
   ) => {
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)],
-      out = new THREE.Vector3(sin, 0, cos),
-      [low, bright] = GREENS[turn ? 1 : 0].map((c) => new THREE.Color(c));
+      out = new THREE.Vector3(sin, 0, cos);
     let a = from;
-    for (let y = 0.15; y < high; y += 0.1) {
+    for (let y = 0.15; y < high; y += 0.13) {
       a += (roll() - 0.5) * 0.3;
       const wide = 1.0 * (1 - y / high) + 0.22;
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 2; k++) {
         const at = a + (roll() + roll() - 1) * wide,
-          off = FACE + 0.05 + roll() * 0.14;
-        const stalk = new THREE.Vector3(
+          off = FACE + 0.04 + roll() * 0.1;
+        const foot = new THREE.Vector3(
           hx + at * cos + off * sin,
           y,
           -at * sin + off * cos,
         );
-        const side = (roll() - 0.5) * 1.5;
-        const along = new THREE.Vector3(side * cos, -0.8, -side * sin)
-          .addScaledVector(out, 0.35)
-          .setLength(0.24 + roll() * 0.16);
-        const face = out
-          .clone()
-          .add(new THREE.Vector3(0, 0.5, 0))
-          .normalize();
-        const tone = bright.clone().multiplyScalar(0.55 + roll() * 0.5);
-        leaves.add(stalk, along, face, 0.2 + roll() * 0.08, low, tone);
+        ivySprig(leaves, foot, out, roll, 0.5, turn ? 1 : 0);
       }
     }
   };
@@ -377,12 +401,62 @@ function ivy({ hx, floors, roll, put }) {
   strand(0, 8.7, 4 + roll() * 9);
   strand(Math.PI / 2, 8.6, top * (0.3 + roll() * 0.3));
   strand(-Math.PI / 2, -8.6, 6 + roll() * 12);
-  put(leaves.mesh());
+  put(leaves.sprays());
 }
 
+/** the lanterns by every door, where the buildings stand */
+export const allDoorLamps = () =>
+  SITES.flatMap((site) =>
+    doorLamps(site.x).map((l) => ({
+      ...l,
+      y: l.y + site.y,
+      z: l.z + site.z,
+    })),
+  );
 /** where the lanterns by the door hang @param {number} hx */
 export const doorLamps = (hx) =>
   [-2.5, 2.5].map((x) => ({ x: hx + x, y: 2.9, z: FACE + 0.55, power: 1.6 }));
+
+/** columns and an arch round the door, with carving over it */
+function portal(
+  /** @type {number} */ hx,
+  /** @type {(...parts: THREE.Mesh[]) => void} */ put,
+) {
+  for (const s of [-1, 1]) {
+    put(...column(0.13, 2.95, paleStoneMat, hx + s * 2.0, 0.06, FACE + 0.2));
+    put(
+      ...column(0.09, 2.95, paleStoneMat, hx + s * 2.3, 0.06, FACE + 0.12, {
+        ...{ twist: 2, cuts: 3, deep: 0.35 },
+      }),
+    );
+    put(box(0.95, 0.16, 0.5, paleStoneMat, hx + s * 2.13, 3.07, FACE + 0.2));
+  }
+  const over = arch({ wide: 3.7, rise: 0.6, thick: 0.23, n: 17, deep: 0.36 });
+  put(...set(over, hx, 3.13, FACE + 0.16));
+}
+
+/** a cornice under the parapet: a moulding on a row of small blocks, a carved
+ * flower between each few of them */
+function cornice(/** @type {Site} */ { hx, floors, put }) {
+  const y = floors * FLOOR_HEIGHT;
+  for (let side = 0; side < 4; side++) {
+    /** @type {THREE.Mesh[]} */ const parts = [
+      box(18.9, 0.14, 0.42, paleStoneMat, 0, y - 0.02, FACE + 0.12),
+      box(18.9, 0.1, 0.28, paleStoneMat, 0, y - 0.14, FACE + 0.08),
+    ];
+    for (let i = -22; i <= 22; i++)
+      parts.push(
+        box(0.18, 0.22, 0.26, paleStoneMat, i * 0.42, y - 0.29, FACE + 0.08),
+      );
+    for (let k = -4; k <= 3; k++)
+      parts.push(
+        ...quatrefoil(0.27, paleStoneMat, k * 2 + 1, y + 0.5, FACE + 0.01),
+      );
+    for (let k = -4; k <= 4; k++)
+      parts.push(...rosette(0.2, paleStoneMat, k * 2, y + 0.56, FACE + 0.0));
+    put(...set(parts, hx, 0, 0, (side * Math.PI) / 2));
+  }
+}
 
 /** the open doors and their lanterns @param {Site} site */
 function entrance({ hx, put, solid, tile }) {
@@ -416,11 +490,20 @@ function entrance({ hx, put, solid, tile }) {
   }
   for (const { x, y, z } of doorLamps(hx))
     put(
-      box(0.08, 0.08, 0.6, ironMat, x, y + 0.42, z - 0.25),
-      cone(0.24, 0.2, ironMat, x, y + 0.28, z, 6),
-      box(0.22, 0.34, 0.22, flameMat, x, y, z),
-      box(0.3, 0.06, 0.3, ironMat, x, y - 0.2, z),
+      ...set(lantern(1.05), x, y - 0.16, z),
+      ...set(scroll(0.62, -1, ironMat, 0.022), x, y + 0.42, FACE, -Math.PI / 2),
+      rod(
+        [
+          [x, y + 0.42, FACE],
+          [x, y + 0.46, z],
+        ],
+        0.02,
+        ironMat,
+        1,
+      ),
+      ...rosette(0.12, ironMat, x, y + 0.42, FACE + 0.02),
     );
+  portal(hx, put);
   put(box(4.4, 0.16, 1.6, stoneMat, hx, 0, FACE + 0.7)); // the doorstep
 }
 
@@ -436,6 +519,7 @@ export function dressUp(site) {
   timbers(site);
   chimney(site);
   terrace(site);
+  cornice(site);
   pavilion(site);
   ivy(site);
   entrance(site);

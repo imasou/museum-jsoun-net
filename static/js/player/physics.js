@@ -1,5 +1,6 @@
 // @ts-check
 // The player's body: collision, ground and ceiling.
+import { SITES } from "../world/sites.js";
 import {
   BODY_HEIGHT,
   BODY_RADIUS,
@@ -12,11 +13,9 @@ import {
 import * as THREE from "three";
 import { scene } from "../core/renderer.js";
 import {
-  HALL_COUNT,
   HALL_INNER,
   baseAt,
   floorIndex,
-  hallX,
   isCircle,
   solids,
   storeys,
@@ -179,12 +178,12 @@ export function groundAt(x, z, y) {
 // the floor you are on (an index into ROOMS), or -1 outside; on the stairs it
 // is whichever floor your feet are nearer
 export const roomOf = () => {
-  for (let b = 0; b < HALL_COUNT; b++) {
+  for (const [b, site] of SITES.entries()) {
     const inside =
-      Math.abs(player.x - hallX(b)) < HALL_INNER - 0.3 &&
-      Math.abs(player.z) < HALL_INNER - 0.3;
+      Math.abs(player.x - site.x) < HALL_INNER - 0.3 &&
+      Math.abs(player.z - site.z) < HALL_INNER - 0.3;
     if (!inside) continue;
-    const w = Math.round(player.y / FLOOR_HEIGHT);
+    const w = Math.round((player.y - site.y) / FLOOR_HEIGHT);
     return w >= 0 && w < storeys(b) ? floorIndex(b, w) : -1;
   }
   return -1;

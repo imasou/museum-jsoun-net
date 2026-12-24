@@ -8,6 +8,7 @@ import {
   GRAVITY,
   JUMP_SPEED,
   MAX_PITCH,
+  OCEAN_Y,
   SPEED,
   START,
   STEP_HEIGHT,
@@ -23,6 +24,8 @@ import {
   unembed,
 } from "../player/physics.js";
 import { stick } from "../player/touch.js";
+import { baseAt } from "../world/halls.js";
+import { TOO_STEEP, uphill } from "../world/island.js";
 
 let sinceTrail = 0;
 
@@ -95,8 +98,22 @@ function walk(input, grounded, dt) {
  * @param {number} h
  */
 function slide(h) {
+  const [x, z] = [player.x, player.z];
   player.x += player.vx * h;
   player.z += player.vz * h;
+  if (baseAt(player.x, player.z) > player.y + 0.01) {
+    const [dx, dz] = uphill(player.x, player.z),
+      steep = Math.hypot(dx, dz);
+    if (steep > TOO_STEEP) {
+      // a cliff: go along it, not up it
+      const into = (player.vx * dx + player.vz * dz) / steep;
+      Object.assign(player, { x, z });
+      if (into > 0) {
+        player.vx -= (into * dx) / steep;
+        player.vz -= (into * dz) / steep;
+      }
+    }
+  }
   const push = unembed();
   if (!push) return;
   const length = Math.hypot(push[0], push[1]);
@@ -181,6 +198,6 @@ export function movePlayer(input, dt) {
     settleHeight(h);
   }
   state.stepOff *= Math.exp(-10 * dt);
-  if (player.y < -6) Object.assign(player, START); // fell in the sea
+  if (player.y < OCEAN_Y - 4) Object.assign(player, START); // fell in the sea
   rememberSpot(grounded, dt);
 }

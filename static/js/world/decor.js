@@ -3,12 +3,13 @@
 // beams, a lit fireplace and chandeliers. What the room is for takes turns
 // (a library, a sitting room, a potion kitchen), and the cloth is in the
 // module's colour.
+import { rosette, scroll, set } from "./ornament.js";
 import * as THREE from "three";
 import { flameMat } from "./lamps.js";
 import { box, cloth, ironMat, paint, timberMat, woodMat } from "./materials.js";
 import { bake } from "./merge.js";
 import * as furniture from "./furniture.js";
-import { mesh } from "./solids.js";
+import { cyl, mesh } from "./solids.js";
 import { Tiles, boards, shades } from "./tiles.js";
 
 /** @typedef {[number, number]} Point */
@@ -297,8 +298,9 @@ function settleIn(room, p) {
   for (const x of [-4.25, 4.25])
     room.place(
       [
-        box(0.1, 0.3, 0.05, ironMat, 0, -0.1, 0.03),
-        box(0.05, 0.04, 0.22, ironMat, 0, -0.1, 0.13),
+        ...rosette(0.09, ironMat, 0, -0.12, 0.02),
+        ...set(scroll(0.3, -1, ironMat, 0.014), 0, -0.1, 0.02, -PI / 2),
+        cyl(0.075, 0.025, ironMat, 0, -0.08, 0.22, 0.04, 8),
         ...furniture.candle(0, -0.07, 0.22, 0.2),
       ],
       x,

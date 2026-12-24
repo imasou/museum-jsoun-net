@@ -3,7 +3,7 @@
 // standing on y = 0 with its back to -z.
 import * as THREE from "three";
 import { dark } from "./items.js";
-import { flameMat } from "./lamps.js";
+import { blaze, flame, smoke } from "./fire.js";
 import {
   box,
   ironMat,
@@ -13,8 +13,21 @@ import {
   timberMat,
   woodMat,
 } from "./materials.js";
-import { bush, GREENS, Leaves } from "./foliage.js";
-import { ball, cyl, mesh, puff, ring, tongue, turn, turned } from "./solids.js";
+import { bush, fern } from "./foliage.js";
+import {
+  brassMat,
+  column,
+  knob,
+  quatrefoil,
+  lathe,
+  leafRing,
+  rod,
+  rosette,
+  round,
+  scroll,
+  set,
+} from "./ornament.js";
+import { ball, cyl, mesh, puff, ring, turn, turned } from "./solids.js";
 
 /** `main` and `pale` are the module's colour
  * @typedef {{ main: THREE.MeshBasicMaterial, pale: THREE.MeshBasicMaterial }} Paints */
@@ -25,7 +38,7 @@ const dice = (seed) => () =>
   Math.abs(Math.sin((seed += 12.9898) * 43.7585)) % 1;
 
 const cream = paint(0xf3e6c8),
-  brass = paint(0xb08a42),
+  brass = brassMat,
   clay = paint(0x9a5a40, "stone");
 const SPINES = [
   0x7d3a34, 0x3c566c, 0x4d6240, 0x9c7a3c, 0x5c4663, 0xc4b491, 0x453830,
@@ -42,7 +55,8 @@ export const candle = (
   h = 0.22,
 ) => [
   cyl(0.045, h, cream, x, y + h / 2, z, 0.05, 8),
-  tongue(0.03, 0.14, flameMat, x, y + h, z),
+  cyl(0.006, 0.03, timberMat, x, y + h + 0.012, z, 0.006, 5),
+  ...flame(0.05, 0.17, x, y + h + 0.01, z, 0.36),
 ];
 
 /** a bookcase `w` wide and `h` high */
@@ -54,7 +68,19 @@ export function bookcase(/** @type {number} */ w, /** @type {number} */ h) {
     box(w, h, 0.05, timberMat, 0, h / 2, -0.19),
     box(0.08, h, 0.42, woodMat, -w / 2, h / 2, 0),
     box(0.08, h, 0.42, woodMat, w / 2, h / 2, 0),
-    box(w + 0.2, 0.1, 0.5, woodMat, 0, h + 0.05, 0),
+    box(w + 0.2, 0.06, 0.5, woodMat, 0, h + 0.03, 0),
+    box(w + 0.3, 0.05, 0.56, timberMat, 0, h + 0.09, 0),
+    ...[-1, 1].flatMap((s) => [
+      ...column(0.035, h, timberMat, (s * w) / 2, 0, 0.23),
+      ...set(
+        scroll(w * 0.3, 1, timberMat, 0.022),
+        s * w * 0.42,
+        h + 0.12,
+        0.1,
+        s > 0 ? Math.PI : 0,
+      ),
+    ]),
+    ...rosette(0.12, timberMat, 0, h + 0.2, 0.08),
   ];
   for (let r = 0; r < rows; r++) {
     const y = r * gap + 0.05;
@@ -167,16 +193,8 @@ export const cauldron = () => [
       i * 0.8,
     ),
   ),
-  ...[0, 1, 2].map((i) =>
-    tongue(
-      0.09,
-      0.3,
-      flameMat,
-      0.12 * Math.cos(i * 2),
-      0.08,
-      0.12 * Math.sin(i * 2),
-    ),
-  ),
+  ...blaze(0.24, 0.42, 0, 0.06, 0),
+  ...smoke(0.2, 1.5, 0, 1.02, 0, 7),
 ];
 
 /** a potion bottle */
@@ -252,48 +270,57 @@ export const globe = (/** @type {Paints} */ p) => [
 
 /** a tall stand of candles */
 export const candelabra = () => [
-  cyl(0.2, 0.05, ironMat, 0, 0.03, 0),
-  cyl(0.03, 1.5, ironMat, 0, 0.78, 0, 0.03, 8),
-  box(0.7, 0.04, 0.04, ironMat, 0, 1.4, 0),
-  ...[-0.32, 0, 0.32].flatMap((x) => candle(x, x ? 1.42 : 1.53, 0)),
+  ...round(3, () => set(scroll(0.3, -1, ironMat, 0.02), 0.02, 0.3, 0)),
+  lathe(
+    [
+      [0.05, 0.28],
+      [0.07, 0.34],
+      [0.03, 0.42],
+      [0.03, 0.8],
+      [0.06, 0.84],
+      [0.03, 0.88],
+      [0.025, 1.3],
+      [0.06, 1.36],
+      [0.03, 1.42],
+      [0.09, 1.52],
+    ],
+    ironMat,
+    0,
+    0,
+    0,
+    8,
+  ),
+  ...[0, Math.PI].flatMap((a) => set(scroll(0.42, -1), 0, 1.38, 0, a)),
+  ...[-0.32, 0, 0.32].flatMap((x) => [
+    cyl(0.075, 0.025, ironMat, x, x ? 1.42 : 1.53, 0, 0.04, 8),
+    ...candle(x, x ? 1.43 : 1.54, 0),
+  ]),
 ];
-
-/** long arching fronds @param {() => number} roll */
-function fern(roll) {
-  const leaves = new Leaves(),
-    [dark, bright] = GREENS[2].map((c) => new THREE.Color(c));
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.4,
-      lift = 0.5 + (i % 4) * 0.45;
-    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-    let at = new THREE.Vector3(0, 0.44, 0).addScaledVector(out, 0.08);
-    for (let k = 0; k < 3; k++) {
-      const along = out
-        .clone()
-        .setY(lift - k * 0.75)
-        .setLength(0.34);
-      const face = new THREE.Vector3(0, 1, 0).addScaledVector(
-        out,
-        0.3 + k * 0.2,
-      );
-      leaves.add(
-        at,
-        along,
-        face.normalize(),
-        0.15 - k * 0.025,
-        dark,
-        bright.clone().multiplyScalar(0.7 + roll() * 0.4),
-      );
-      at = at.clone().addScaledVector(along, 0.75);
-    }
-  }
-  return leaves.mesh();
-}
 
 /** a leafy plant in a clay pot; `kind` 0 to 2 */
 export function plant(/** @type {number} */ kind) {
   const pot = [
-    cyl(0.32, 0.44, clay, 0, 0.22, 0, 0.23),
+    // a thrown pot with a rolled rim and a garland
+    lathe(
+      [
+        [0.2, 0],
+        [0.24, 0.02],
+        [0.22, 0.06],
+        [0.29, 0.22],
+        [0.32, 0.34],
+        [0.3, 0.4],
+        [0.35, 0.43],
+        [0.35, 0.48],
+        [0.3, 0.48],
+        [0.29, 0.42],
+      ],
+      clay,
+      0,
+      0,
+      0,
+      22,
+    ),
+    ...leafRing(9, 0.3, 0.14, clay, 0.2, 0.2),
     cyl(0.29, 0.02, dark, 0, 0.44, 0),
   ];
   const roll = dice(kind);
@@ -326,15 +353,29 @@ export function plant(/** @type {number} */ kind) {
         ),
       ),
     ];
-  return [...pot, fern(roll)];
+  return [...pot, fern(roll, 0.85, 0, 0.44, 0)];
 }
 
 /** a stone fireplace with its fire lit, 2.4 m wide, its chimney going up `h` */
 export const fireplace = (/** @type {Paints} */ p, /** @type {number} */ h) => [
   box(2.8, 0.12, 1.1, stoneMat, 0, 0.06, 0.15),
-  ...[-0.95, 0.95].map((x) => box(0.55, 1.4, 0.7, stoneMat, x, 0.75, 0)),
+  ...[-0.95, 0.95].flatMap((x) => [
+    box(0.55, 1.4, 0.6, stoneMat, x, 0.75, -0.05),
+    ...column(0.09, 1.24, paleStoneMat, x, 0.12, 0.36, { twist: 1.5, cuts: 4 }),
+  ]),
   box(2.45, 0.35, 0.7, paleStoneMat, 0, 1.5, 0),
-  box(2.75, 0.12, 0.85, timberMat, 0, 1.72, 0.03),
+  ...[-0.95, 0, 0.95].flatMap((x) => rosette(0.12, stoneMat, x, 1.5, 0.35)),
+  ...[-0.48, 0.48].flatMap((x) => [
+    ...set(scroll(0.3, 1, stoneMat, 0.022), x, 1.42, 0.35),
+    ...set(scroll(0.3, 1, stoneMat, 0.022), x, 1.42, 0.35, Math.PI),
+  ]),
+  box(2.62, 0.07, 0.8, paleStoneMat, 0, 1.68, 0.03),
+  box(2.8, 0.08, 0.92, timberMat, 0, 1.75, 0.03),
+  // iron dogs hold the logs
+  ...[-0.42, 0.42].flatMap((x) => [
+    ...set(scroll(0.3, -1), x, 0.36, 0.2, -Math.PI / 2),
+    ...knob(0.035, brassMat, x, 0.42, 0.24),
+  ]),
   box(1.4, 1.3, 0.1, dark, 0, 0.75, -0.3),
   box(1.7, h - 1.75, 0.45, stoneMat, 0, 1.75 + (h - 1.75) / 2, -0.12),
   ...[-0.25, 0, 0.25].map((z, i) =>
@@ -354,25 +395,61 @@ export const fireplace = (/** @type {Paints} */ p, /** @type {number} */ h) => [
       Math.PI / 2,
     ),
   ),
-  ...[-0.28, -0.1, 0.08, 0.26].map((x, i) =>
-    tongue(0.15, 0.5 + (i % 2) * 0.3, flameMat, x, 0.27, 0.02 * i),
-  ),
+  ...blaze(0.46, 0.95, 0, 0.24, 0.02, 0.35),
   ...[-1.05, -0.85, 0.95].flatMap((x, i) =>
     candle(x, 1.78, 0.05, 0.16 + i * 0.06),
   ),
   cyl(0.1, 0.2, clay, 0.6, 1.88, 0.05, 0.07, 10),
   // the module's banner over the mantel
   box(1.0, 1.5, 0.04, p.main, 0, 3.1, 0.13),
-  mesh(new THREE.CircleGeometry(0.3, 5), brass, 0, 3.2, 0.16),
+  ...quatrefoil(0.36, brass, 0, 3.2, 0.16, 0.022),
+  ...rosette(0.16, brass, 0, 3.2, 0.15),
+  cyl(0.028, 1.2, timberMat, 0, 3.86, 0.15, 0.028, 8).rotateZ(Math.PI / 2),
+  ...[-0.63, 0.63].flatMap((x) => knob(0.04, brass, x, 3.8, 0.15)),
+  ...Array.from({ length: 13 }, (_, i) =>
+    cyl(0.012, 0.12, brass, (i - 6) * 0.078, 2.3, 0.13, 0.022, 5),
+  ),
 ];
 
 /** a chandelier: the candles' height is y = 0, the ceiling `up` above */
 export const chandelier = (/** @type {number} */ up) => [
   turn(ring(0.5, 0.035, ironMat), Math.PI / 2),
-  ...[0, 1].map((i) =>
-    turn(box(1.0, 0.03, 0.03, ironMat), 0, (i * Math.PI) / 2, 0),
+  // arms curling from a turned stem, and chains to the ring
+  ...round(6, (i) =>
+    i % 2
+      ? [
+          rod(
+            [
+              [0.5, 0, 0],
+              [0.24, 0.42, 0],
+              [0.03, 0.8, 0],
+            ],
+            0.008,
+            ironMat,
+            5,
+            4,
+          ),
+        ]
+      : set(scroll(0.5, -1, ironMat, 0.016), 0.02, 0.1, 0),
   ),
-  box(0.03, up, 0.03, ironMat, 0, up / 2, 0),
+  lathe(
+    [
+      [0, -0.3],
+      [0.045, -0.24],
+      [0.02, -0.17],
+      [0.09, -0.06],
+      [0.06, 0.06],
+      [0.03, 0.16],
+      [0.05, 0.3],
+      [0.02, 0.4],
+      [0.015, up],
+    ],
+    ironMat,
+    0,
+    0,
+    0,
+    8,
+  ),
   ...Array.from({ length: 6 }, (_, i) =>
     candle(
       0.5 * Math.sin((i * Math.PI) / 3),

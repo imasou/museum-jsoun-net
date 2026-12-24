@@ -1,9 +1,21 @@
 // @ts-check
-// Leaves, and what is made of them: bushes, trees, ivy and flowers. A leaf is a
-// folded diamond, dark at its stalk and bright at its tip, like the grass.
+// Plants: trees, bushes, ferns, ivy and flowers. Leaves and petals are pictures
+// on small cards (leaves-map.js), on stems and branches with a shape of their own.
 import * as THREE from "three";
+import {
+  ACROSS,
+  BLADE,
+  BOUGH,
+  DOWN,
+  FROND,
+  IVY,
+  PETAL,
+  SPIKE,
+  TUFT,
+  TWIG,
+} from "./leaves-map.js";
 import { leafMat, paint } from "./materials.js";
-import { ball, cyl, mesh } from "./solids.js";
+import { cyl, mesh } from "./solids.js";
 import { Gather } from "./tiles.js";
 
 const TAU = Math.PI * 2;
@@ -26,37 +38,6 @@ const bark = paint(0x6b5a4a, "bark"),
   stalk = paint(0x4f7a35),
   pollen = paint(0xf0b83c);
 
-/** many leaves gathered into one mesh */
-export class Leaves extends Gather {
-  /**
-   * @param {THREE.Vector3} at the stalk's end
-   * @param {THREE.Vector3} along where it points, as long as the leaf
-   * @param {THREE.Vector3} face the way it looks, for the light
-   * @param {number} wide
-   * @param {THREE.Color} dark
-   * @param {THREE.Color} bright
-   */
-  add(at, along, face, wide, dark, bright) {
-    const side = V()
-        .crossVectors(along, face)
-        .setLength(wide / 2),
-      fold = face.clone().setLength(wide * 0.22);
-    const middle = at.clone().addScaledVector(along, 0.45),
-      n = this.count;
-    const half = dark.clone().lerp(bright, 0.55);
-    for (const [p, c] of /** @type {[THREE.Vector3, THREE.Color][]} */ ([
-      [at, dark],
-      [middle.clone().add(side).add(fold), half],
-      [middle.clone().sub(side).add(fold), half],
-      [at.clone().add(along), bright],
-    ]))
-      this.corner(p, face, c);
-    // seen from both sides
-    this.index.push(n, n + 1, n + 3, n, n + 3, n + 2);
-    this.index.push(n, n + 3, n + 1, n, n + 2, n + 3);
-  }
-}
-
 /** sprays of leaves: each a flat picture of a twig (leaves-map.js) */
 export class Sprays extends Gather {
   /** @type {number[]} */ uv = [];
@@ -67,9 +48,10 @@ export class Sprays extends Gather {
    * @param {THREE.Vector3} face the way it looks, for the light
    * @param {THREE.Color} root @param {THREE.Color} tip
    */
-  add(at, along, side, face, root, tip, fir = false) {
+  add(at, along, side, face, root, tip, look = TWIG) {
     const n = this.count,
-      left = fir ? 0.5 : 0;
+      left = (look % ACROSS) / ACROSS,
+      low = Math.floor(look / ACROSS) / DOWN;
     for (const [s, t] of [
       [-1, 0],
       [1, 0],
@@ -78,7 +60,10 @@ export class Sprays extends Gather {
     ]) {
       const p = at.clone().addScaledVector(side, s).addScaledVector(along, t);
       this.corner(p, face, t ? tip : root);
-      this.uv.push(left + (s < 0 ? 0.002 : 0.498), t);
+      this.uv.push(
+        left + (s < 0 ? 0.002 : 0.998) / ACROSS,
+        low + (0.002 + t * 0.98) / DOWN,
+      );
     }
     this.index.push(n, n + 1, n + 3, n, n + 3, n + 2);
   }
@@ -294,7 +279,7 @@ export function firTree(roll) {
         face,
         dark.clone().multiplyScalar(0.55),
         dark.clone().lerp(bright, (0.4 + 0.5 * t) * tone),
-        true,
+        BOUGH,
       );
     }
   }
@@ -308,7 +293,126 @@ export function firTree(roll) {
   return [...parts, core, leaves.sprays()];
 }
 
-/** a flower with petals and two leaves, its head at height `tall` */
+const tint = (/** @type {Shades} */ [dark, bright]) =>
+  [dark, bright].map((c) => new THREE.Color(c));
+/** a leaf or frond that bends over, in `n` pieces @param {Sprays} leaves
+ * @param {{ at: THREE.Vector3, out: THREE.Vector3, long: number, wide: number, lift: number, droop: number, look: number, shades: THREE.Color[], tone?: number }} o */
+function arching(
+  leaves,
+  { at, out, long, wide, lift, droop, look, shades, tone = 1 },
+) {
+  const [dark, bright] = shades,
+    along = out.clone().setY(lift).setLength(long),
+    side = V(-out.z, 0, out.x).setLength(wide),
+    face = V(-out.x * lift, 1, -out.z * lift).normalize(),
+    n = leaves.count;
+  leaves.add(
+    at,
+    along,
+    side,
+    face,
+    dark.clone().multiplyScalar(0.7),
+    bright.clone().multiplyScalar(tone),
+    look,
+  );
+  // bend it: two more corners half way, lifted above the straight line
+  const p = leaves.position,
+    uv = leaves.uv,
+    mid = leaves.count;
+  for (const c of [0, 1]) {
+    const [i, j] = [n + c, n + c + 2];
+    const half = [0, 1, 2].map(
+      (k) => (p[i * 3 + k] + p[j * 3 + k]) / 2 + (k === 1 ? droop * long : 0),
+    );
+    leaves.corner(
+      V(...half),
+      face,
+      dark.clone().lerp(bright, 0.55).multiplyScalar(tone),
+    );
+    uv.push((uv[i * 2] + uv[j * 2]) / 2, (uv[i * 2 + 1] + uv[j * 2 + 1]) / 2);
+  }
+  leaves.index.splice(-6);
+  leaves.index.push(n, n + 1, mid + 1, n, mid + 1, mid);
+  leaves.index.push(mid, mid + 1, n + 3, mid, n + 3, n + 2);
+}
+
+/** a fern: fronds arching from one crown @param {() => number} roll */
+export function fern(roll, size = 0.7, x = 0, y = 0, z = 0) {
+  const leaves = new Sprays(),
+    shades = tint(GREENS[Math.floor(roll() * 3)]);
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.4 + roll() * 0.4,
+      inner = i / 17;
+    arching(leaves, {
+      at: V(x, y, z),
+      out: V(Math.cos(a), 0, Math.sin(a)),
+      long: size * (1.05 - inner * 0.35) * (0.85 + roll() * 0.3),
+      wide: size * 0.24,
+      lift: 0.25 + inner * 1.7,
+      droop: 0.2 - inner * 0.08,
+      ...{ look: FROND, shades, tone: 0.7 + roll() * 0.4 },
+    });
+  }
+  return leaves.sprays();
+}
+
+/** dune grass @param {() => number} roll */
+export function dune(roll, size = 0.8) {
+  const leaves = new Sprays();
+  const [dark, bright] = tint([0x7d8450, 0xd8cf94]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI + roll() * 0.4,
+      lean = V((roll() - 0.5) * 0.5, 1, (roll() - 0.5) * 0.5);
+    leaves.add(
+      V((roll() - 0.5) * 0.25, -0.04, (roll() - 0.5) * 0.25),
+      lean.setLength(size * (0.8 + roll() * 0.4)),
+      V(Math.cos(a), 0, Math.sin(a)).setLength(size * 0.5),
+      V(0, 1, 0),
+      dark,
+      bright,
+      TUFT,
+    );
+  }
+  return [leaves.sprays()];
+}
+
+/** a trail of ivy leaves hanging on a wall: `out` is the way the wall faces
+ * @param {Sprays} leaves @param {THREE.Vector3} at @param {THREE.Vector3} out @param {() => number} roll */
+export function ivySprig(leaves, at, out, roll, long = 0.5, kind = 0) {
+  const [dark, bright] = tint(GREENS[kind]),
+    flat = V(-out.z, 0, out.x);
+  const along = flat
+    .clone()
+    .multiplyScalar((roll() - 0.5) * 1.8)
+    .add(V(0, roll() * 1.3 - 0.75, 0))
+    .addScaledVector(out, 0.22)
+    .setLength(long * (0.8 + roll() * 0.5));
+  leaves.add(
+    at,
+    along,
+    out
+      .clone()
+      .cross(along)
+      .setLength(long * 0.5),
+    out
+      .clone()
+      .add(V(0, 0.5, 0))
+      .normalize(),
+    dark.clone().multiplyScalar(0.8),
+    bright.clone().multiplyScalar(0.6 + roll() * 0.45),
+    IVY,
+  );
+}
+
+/** the kinds of flower: petals in a ring, how far open, how long and wide
+ * @type {{ n: number, open: number, wide: number, rows: number }[]} */
+const HEADS = [
+  { n: 5, open: 0.55, wide: 0.62, rows: 2 }, // a wild rose
+  { n: 13, open: 0.12, wide: 0.24, rows: 1 }, // a daisy
+  { n: 6, open: 1.5, wide: 0.5, rows: 1 }, // a tulip
+];
+/** a flower with its head at height `tall`: a rose, a daisy, a tulip or, for
+ * every fourth `kind`, a spike of bells */
 export function flower(
   /** @type {() => number} */ roll,
   /** @type {number} */ x,
@@ -317,79 +421,158 @@ export function flower(
   /** @type {number} */ kind,
   size = 0.14,
 ) {
-  const leaves = new Leaves(),
-    [dark, bright] = PETALS[kind % PETALS.length].map(
-      (c) => new THREE.Color(c),
-    ),
-    n = 6 + (kind % 2) * 2;
-  const tilt = V((roll() - 0.5) * 0.7, 1, (roll() - 0.5) * 0.7).normalize(),
-    head = V(x, tall, z);
-  const spin = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), tilt);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU;
-    const along = V(Math.cos(a), 0.35, Math.sin(a))
-      .applyQuaternion(spin)
-      .setLength(size);
-    leaves.add(head, along, tilt, size * 0.75, dark, bright);
+  const leaves = new Sprays(),
+    shades = tint(PETALS[kind % PETALS.length]),
+    [low, high] = tint(GREENS[0]),
+    look = kind % 4;
+  const lean = V((roll() - 0.5) * 0.25, 1, (roll() - 0.5) * 0.25),
+    foot = V(x, 0, z),
+    head = foot.clone().addScaledVector(lean, tall);
+  // leaves from the foot, and one on the stem
+  for (let i = 0; i < 4; i++) {
+    const a = i * 2.2 + kind + roll();
+    arching(leaves, {
+      at: i < 3 ? foot : foot.clone().addScaledVector(lean, tall * 0.4),
+      out: V(Math.cos(a), 0, Math.sin(a)),
+      long: tall * (i < 3 ? 0.55 : 0.32),
+      wide: tall * (i < 3 ? 0.13 : 0.09),
+      ...{ lift: 1.3, droop: 0.16, look: BLADE, shades: [low, high] },
+      tone: 0.8 + roll() * 0.3,
+    });
   }
-  const [low, high] = GREENS[0].map((c) => new THREE.Color(c));
-  for (const s of [0, 2.4]) {
-    const along = V(Math.cos(s + kind), 1.1, Math.sin(s + kind)).setLength(
-      tall * 0.42,
-    );
-    leaves.add(V(x, tall * 0.12, z), along, V(0, 1, 0), 0.09, low, high);
+  const stem = cyl(0.008, tall, stalk, 0, 0, 0, 0.013, 5);
+  stem.position.copy(foot).lerp(head, 0.5);
+  stem.quaternion.setFromUnitVectors(V(0, 1, 0), lean.clone().normalize());
+  if (look === 3) {
+    for (const a of [0.3, 1.35, 2.4])
+      leaves.add(
+        head.clone().addScaledVector(lean, -size * 1.6),
+        lean.clone().setLength(size * 4),
+        V(Math.cos(a), 0, Math.sin(a)).setLength(size * 1.1),
+        V(0, 1, 0),
+        shades[0],
+        shades[1],
+        SPIKE,
+      );
+    return [leaves.sprays(), stem];
   }
-  return [
-    leaves.mesh(),
-    cyl(0.011, tall, stalk, x, tall / 2, z, 0.016, 5),
-    mesh(
-      new THREE.IcosahedronGeometry(size * 0.3, 1),
-      pollen,
-      x + tilt.x * 0.02,
-      tall + 0.02,
-      z + tilt.z * 0.02,
-    ),
-  ];
+  blossom(leaves, head, size, HEADS[look], shades, roll);
+  if (look === 2) return [leaves.sprays(), stem];
+  const middle = mesh(new THREE.SphereGeometry(size * 0.24, 7, 5), pollen);
+  middle.position.copy(head).addScaledVector(lean, size * 0.08);
+  middle.scale.y = 0.6;
+  return [leaves.sprays(), stem, middle];
+}
+/** a ring or two of petals @param {Sprays} leaves */
+function blossom(
+  leaves,
+  /** @type {THREE.Vector3} */ head,
+  /** @type {number} */ size,
+  /** @type {typeof HEADS[0]} */ { n, open, wide, rows },
+  /** @type {THREE.Color[]} */ shades,
+  /** @type {() => number} */ roll,
+) {
+  for (let row = 0; row < rows; row++)
+    for (let i = 0; i < n; i++) {
+      const a = ((i + row / 2 + (n === 6 ? 0 : roll() * 0.2)) / n) * TAU,
+        out = V(Math.cos(a), 0, Math.sin(a));
+      arching(leaves, {
+        at: head.clone().addScaledVector(out, size * 0.05),
+        ...{ out, long: size * (1.15 - row * 0.35), wide: size * wide },
+        ...{ lift: open + row * 0.7, droop: open > 1 ? -0.12 : 0.07 },
+        ...{ look: PETAL, shades, tone: 0.92 + roll() * 0.16 },
+      });
+    }
 }
 
-/** fat toadstools with spots and a skirt */
+/** give a mushroom's rim a slow wave */
+function wavy(
+  /** @type {THREE.BufferGeometry} */ geo,
+  /** @type {number} */ s,
+  /** @type {number} */ wave,
+) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [u, w] = [p.getX(i), p.getZ(i)],
+      far = Math.hypot(u, w) / (0.44 * s),
+      a = Math.atan2(w, u);
+    const rim = 1 + 0.07 * far * Math.sin(a * 3 + wave);
+    p.setXYZ(
+      i,
+      u * rim,
+      p.getY(i) + 0.035 * s * far * far * Math.sin(a * 5 + wave),
+      w * rim,
+    );
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** a mushroom's cap from rim to crown, 1 high with its stalk */
+const DOME = /** @type {[number, number][]} */ ([
+  [0.43, 0],
+  [0.445, 0.05],
+  [0.4, 0.17],
+  [0.29, 0.29],
+  [0.15, 0.36],
+  [0.05, 0.4],
+  [0.001, 0.405],
+]);
+/** wild mushrooms: a domed cap with a wavy rim, gills under it, a bent stalk */
 export function toadstool(
   /** @type {number} */ x,
   /** @type {number} */ z,
   /** @type {number} */ s,
   /** @type {() => number} */ roll,
 ) {
-  const red = paint(0x8f4a38),
-    pale = paint(0xe2d6bd),
-    under = paint(0xcbb28c);
-  const cap = [
-    [0.02, 0.4],
-    [0.2, 0.37],
-    [0.36, 0.25],
-    [0.44, 0.08],
-    [0.42, 0],
-    [0.3, 0.03],
-  ].map(([a, b]) => new THREE.Vector2(a * s, b * s));
-  const top = 0.62 * s;
-  const spots = Array.from({ length: 9 }, (_, i) => {
-    const a = i * 2.4,
-      r = (0.08 + (i / 9) * 0.32) * s,
-      y = top + s * 0.41 * Math.sqrt(1 - (r / (0.45 * s)) ** 2);
-    const spot = ball(
-      (0.035 + roll() * 0.03) * s,
-      pale,
-      x + r * Math.cos(a),
-      y - 0.01,
-      z + r * Math.sin(a),
-    );
-    spot.scale.y = 0.5;
-    return spot;
-  });
-  return [
-    mesh(new THREE.LatheGeometry(cap.reverse(), 18), red, x, top, z),
-    cyl(0.31 * s, 0.03 * s, under, x, top + 0.02 * s, z, 0.1 * s, 16),
-    cyl(0.085 * s, 0.68 * s, pale, x, 0.32 * s, z, 0.15 * s, 10),
-    cyl(0.1 * s, 0.07 * s, pale, x, 0.45 * s, z, 0.17 * s, 10),
-    ...spots,
+  const top = 0.62 * s,
+    wave = roll() * TAU,
+    lean = (roll() - 0.5) * 0.25;
+  const cap = DOME.map(([a, b]) => new THREE.Vector2(a * s, b * s));
+  const gills = new THREE.CylinderGeometry(
+      0.42 * s,
+      0.09 * s,
+      0.09 * s,
+      72,
+      1,
+      true,
+    ),
+    p = gills.attributes.position;
+  for (let i = 0; i < p.count; i++)
+    if (i % 2 && p.getY(i) < 0) p.setY(i, p.getY(i) + 0.05 * s);
+  const parts = [
+    mesh(
+      wavy(new THREE.LatheGeometry(cap, 26), s, wave),
+      CAP,
+      x + lean * s * 0.6,
+      top,
+      z,
+    ),
+    mesh(wavy(gills, s, wave), GILL, x + lean * s * 0.6, top - 0.035 * s, z),
+    cyl(
+      0.07 * s,
+      0.66 * s,
+      PALE,
+      x + lean * s * 0.3,
+      0.31 * s,
+      z,
+      0.12 * s,
+      10,
+    ),
+    cyl(
+      0.1 * s,
+      0.035 * s,
+      PALE,
+      x + lean * s * 0.42,
+      0.47 * s,
+      z,
+      0.14 * s,
+      14,
+    ),
   ];
+  parts[2].rotation.z = -lean;
+  return parts;
 }
+const CAP = paint(0x9c5f3c, "bark"),
+  GILL = paint(0xc9ab84),
+  PALE = paint(0xdccfb4, "plaster");

@@ -16,6 +16,8 @@ import { SkyFillNode } from "./skyfill.js";
 
 import { syncUniforms } from "./uniforms.js";
 import { U_LAMP, glowMats } from "../core/config.js";
+import { fireMat } from "../world/fire.js";
+import { fireTwin } from "./fire.js";
 import { flameMat } from "../world/lamps.js";
 import { FIT, KINDS, NOISE } from "../world/grain.js";
 import { bakedMat, leafMat } from "../world/materials.js";
@@ -120,6 +122,10 @@ export function useNodeShaders() {
   grassRings.forEach(({ mesh }, k) => {
     mesh.userData.ring = GRASS_RINGS[k];
     mesh.material = lawn;
+  });
+  const fire = fireTwin();
+  scene.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material === fireMat) o.material = fire;
   });
   motes.layers.set(1); // the camera draws layer 0 only, whatever sets .visible
   pollen = moteMesh();

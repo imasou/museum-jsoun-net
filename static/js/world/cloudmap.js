@@ -1,15 +1,16 @@
 // @ts-check
 // How much sun gets through the clouds, drawn once a frame into a small map seen
-// from the sun, like the shadow map and over the same square. Every point along
+// from the sun, like the shadow map but over the whole island. Every point along
 // a ray of sunlight has the same cloud above it, so one map serves the ground,
 // the walls and the light shafts.
 import * as THREE from "three";
 import { SHADOW_R, SHADOW_U } from "../core/config.js";
 import { GPU, renderer } from "../core/renderer.js";
 import { CLOUD_GLSL, U_CLOUD } from "./clouds.js";
-import { SHADOW_CENTRE, shadowHalf } from "./light.js";
+import { SHADOW_CENTRE } from "./light.js";
 
-const CLOUD_PX = 256; // about 0.6 m to a pixel: the clouds' edges are metres wide
+const HALF = 235, // metres from the middle to a side: the whole island
+  CLOUD_PX = 512; // about 0.9 m to a pixel: the clouds' edges are metres wide
 // the node version: only the WebGPU build of Three.js has the nodes
 const gpuMap = GPU ? await import("../gpu/cloudmap.js") : null;
 
@@ -49,7 +50,7 @@ function row(
   /** @type {THREE.Vector3} */ side,
 ) {
   const { x, y, z } = side,
-    k = 0.5 / shadowHalf;
+    k = 0.5 / HALF;
   out.set(x * k, y * k, z * k, 0.5 - side.dot(SHADOW_CENTRE) * k);
 }
 
@@ -60,8 +61,8 @@ export function drawCloudMap(/** @type {number} */ now) {
   drawnAt = now;
   row(U_CLOUD.cloudMapX.value, SHADOW_R);
   row(U_CLOUD.cloudMapY.value, SHADOW_U);
-  MAP_FRAME.mapR.value.copy(SHADOW_R).multiplyScalar(shadowHalf);
-  MAP_FRAME.mapU.value.copy(SHADOW_U).multiplyScalar(shadowHalf);
+  MAP_FRAME.mapR.value.copy(SHADOW_R).multiplyScalar(HALF);
+  MAP_FRAME.mapU.value.copy(SHADOW_U).multiplyScalar(HALF);
   if (gpuMap) return gpuMap.drawGpuCloudMap(MAP_FRAME);
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);

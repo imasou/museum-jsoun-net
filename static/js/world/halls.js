@@ -5,7 +5,7 @@ import {
   FLOOR_HEIGHT,
   HALL_HALF,
   HALL_HEIGHT,
-  HALL_SPACING,
+  OCEAN_Y,
   TABLE_HEIGHT,
   U_RAYCOL,
   U_RAYK,
@@ -35,13 +35,15 @@ import { dressUp, doorLamps } from "./castle.js";
 import { GROUND_LAMPS } from "./grounds.js";
 import { buildingLight } from "./lamps.js";
 import { openings, windowParts } from "./windows.js";
-import { DEEP, heightOf, inland } from "./island.js";
+import { groundHeight } from "./island.js";
+import { SITES } from "./sites.js";
 import { signsFor } from "./signs.js";
 import { decorate, dice, lampsOn, paintsFor } from "./decor.js";
 
 // ---- the playground ------------------------------------------------------------------
-// An island in the sea (island.js), level in the middle. Each module is a building in a row along the north edge, one floor (a plain hall
-// with windows) per week, joined by stairs. South of them are the grounds (garden.js).
+// An island in the sea (island.js), level in the middle. Each module is a building (sites.js), one floor (a plain hall
+// with windows) per week, joined by stairs. Round them are the grounds (garden.js). A building is made as if
+// it stood at z = 0 on ground at y = 0, and then moved to its site.
 /**
  * A box (x0, z0, x1, z1) or a circle (cx, cz, r); both have a height range y0..y1.
  * @typedef {{ x0: number, z0: number, x1: number, z1: number, y0: number, y1: number,
@@ -58,9 +60,6 @@ export const isCircle = (o) => o.cx !== undefined; // boxes { x0, z0, x1, z1, y0
  * @type {any[]}
  */
 export const loci = [];
-export const HALL_COUNT = BUILDINGS,
-  hallX = (/** @type {number} */ i) =>
-    (i - (HALL_COUNT - 1) / 2) * HALL_SPACING;
 /** how many floors building b has (an empty module still gets one) */
 export const storeys = (/** @type {number} */ b) =>
   Math.max(1, MODULES[b]?.weeks.length ?? 0);
@@ -69,8 +68,8 @@ export const floorY = (/** @type {number} */ w) => w * FLOOR_HEIGHT;
 export const floorIndex = (/** @type {number} */ b, /** @type {number} */ w) =>
   ROOMS.findIndex((f) => f.module === b && f.week === w);
 export const baseAt = (/** @type {number} */ x, /** @type {number} */ z) => {
-  const d = inland(x, z);
-  return d > DEEP ? heightOf(d) : -Infinity;
+  const y = groundHeight(x, z);
+  return y > OCEAN_Y - 1.3 ? y : -Infinity; // as far out as you can wade
 };
 
 /**
@@ -216,13 +215,15 @@ function spot(/** @type {number} */ k, /** @type {number} */ n) {
 }
 
 // each floor's items are drawn only while you are on that floor or next to it
-/** @type {Map<number, THREE.Group>} */
-const floorItems = new Map();
+/** @type {{ base: number, group: THREE.Group }[]} */
+const floorItems = [];
+/** those of the building being made @type {Map<number, THREE.Group>} */
+const ownItems = new Map();
 function itemsOn(/** @type {number} */ base) {
-  let group = floorItems.get(base);
+  let group = ownItems.get(base);
   if (!group) {
     group = new THREE.Group();
-    floorItems.set(base, group);
+    ownItems.set(base, group);
     scene.add(group);
   }
   return group;
@@ -232,14 +233,11 @@ function itemsOn(/** @type {number} */ base) {
  * unseen boxes to aim at, one round its table and one round the object, so a
  * click beside the object passes by. The boxes stay out of the scene, which
  * would place all of them again every frame.
- * @param {number} hx
  * @param {import("./lamps.js").LampLight} light
  */
-function mergeItems(hx, light) {
-  for (const group of floorItems.values()) {
-    const mine = group.children.filter(
-      (g) => Math.abs(g.position.x - hx) < HALL_HALF && g.userData.locus,
-    );
+function mergeItems(light) {
+  for (const group of ownItems.values()) {
+    const mine = group.children.filter((g) => g.userData.locus);
     if (!mine.length) continue;
     /** @type {THREE.Mesh[]} */
     const parts = [];
@@ -271,8 +269,6 @@ function mergeItems(hx, light) {
     mine.forEach((g, i) => {
       g.clear();
       g.add(...taps[i]);
-      g.updateMatrixWorld(true);
-      taps[i][1].getWorldPosition(g.userData.locus.middle);
     });
     group.add(drawn);
   }
@@ -286,7 +282,7 @@ export function showFloors(y, indoors) {
   const near = FLOOR_HEIGHT * 1.5;
   if (indoors) limitBeams(y - near, y + near);
   else limitBeams(-Infinity, Infinity);
-  for (const [base, group] of floorItems)
+  for (const { base, group } of floorItems)
     group.visible = Math.abs(base - y) < FLOOR_HEIGHT * 1.5;
 }
 
@@ -445,14 +441,19 @@ const SIDES = /** @type {const} */ ([
  * @param {{ main: THREE.Material, cloth: THREE.Material }} paints
  */
 function floorWalls(b, w, paints) {
-  const hx = hallX(b),
+  const site = SITES[b],
+    hx = site.x,
     base = floorY(w),
     t = WALL_THICKNESS;
   const sm = shareCloud(shaftMat.clone());
   sm.uniforms.k = U_RAYK;
   sm.uniforms.col = U_RAYCOL;
-  sm.uniforms.lo.value.set(hx - HALL_INNER, base, -HALL_INNER);
-  sm.uniforms.hi.value.set(hx + HALL_INNER, base + HALL_HEIGHT, HALL_INNER);
+  sm.uniforms.lo.value.set(hx - HALL_INNER, site.y + base, site.z - HALL_INNER);
+  sm.uniforms.hi.value.set(
+    hx + HALL_INNER,
+    site.y + base + HALL_HEIGHT,
+    site.z + HALL_INNER,
+  );
   for (const [side, nx, nz] of SIDES) {
     const list = openings(side, b, w),
       along = nx ? 0 : hx; // where the wall's middle is, along itself
@@ -472,8 +473,8 @@ function floorWalls(b, w, paints) {
     list.forEach((o, i) => {
       const a = holes[i].a,
         y = base + o.y;
-      if (nx) beam(inner, y, a, 0, o.w, o.h, -nx, 0, sm);
-      else beam(a, y, inner, o.w, 0, o.h, 0, -nz, sm);
+      if (nx) beam(inner, site.y + y, site.z + a, 0, o.w, o.h, -nx, 0, sm);
+      else beam(a, site.y + y, site.z + inner, o.w, 0, o.h, 0, -nz, sm);
       const g = new THREE.Group();
       g.add(...windowParts(o, paints, (w + i) % 2 === 0));
       g.position.set(nx ? at : along + o.c, y, nx ? o.c : at);
@@ -582,7 +583,9 @@ function stairs(/** @type {number} */ hx, /** @type {number} */ w) {
 
 /** a whole building: walls, floors, what is in them, and the outside */
 function build(/** @type {number} */ b) {
-  const hx = hallX(b),
+  const site = SITES[b],
+    hx = site.x,
+    first = [solids.length, loci.length, scene.children.length],
     n = storeys(b),
     module = MODULES[b],
     hue = module?.hue ?? 0,
@@ -599,7 +602,7 @@ function build(/** @type {number} */ b) {
   const lamps = [...floors.map(lampsOn), [roofLamp]];
   const light = buildingLight(hx, HALL_INNER, lamps, [
     ...doorLamps(hx),
-    ...GROUND_LAMPS,
+    ...GROUND_LAMPS.map((l) => ({ ...l, y: l.y - site.y, z: l.z - site.z })),
   ]);
   for (let w = 0; w < n; w++) {
     floorWalls(b, w, { main, cloth: pale });
@@ -619,8 +622,14 @@ function build(/** @type {number} */ b) {
     },
   });
   settle(light); // one building at a time, so those out of view are skipped
-  mergeItems(hx, light);
-  if (!module) return;
+  mergeItems(light);
+  if (module) hangSigns(module, floors, light);
+  move(site, first);
+}
+
+/** @type {(module: typeof MODULES[number], floors: import("./decor.js").Floor[], light: import("./lamps.js").LampLight) => void} */
+function hangSigns(module, floors, light) {
+  const { hx } = floors[0];
   // the boards: the module over the door, and each week on its north wall,
   // drawn with the floor's items, so only on the floors next to you
   const sign = signsFor(module);
@@ -631,7 +640,35 @@ function build(/** @type {number} */ b) {
     decorate(group, floor, solid, light);
   }
 }
-for (let b = 0; b < HALL_COUNT; b++) build(b);
+/** move what was made for a building to its site
+ * @param {{ y: number, z: number }} site
+ * @param {number[]} first where its solids, items and meshes start */
+function move({ y, z }, [solid0, locus0, mesh0]) {
+  for (const o of solids.slice(solid0)) {
+    o.y0 += y;
+    o.y1 += y;
+    o.z0 += z;
+    o.z1 += z;
+    if (o.cz !== undefined) o.cz += z;
+  }
+  for (const o of scene.children.slice(mesh0)) {
+    o.position.y += y;
+    o.position.z += z;
+    o.updateMatrixWorld(true);
+  }
+  for (const l of loci.slice(locus0)) {
+    for (const k of ["pz", "sz", "vz"]) l[k] += z;
+    for (const k of ["lvl", "vy"]) l[k] += y;
+    l.g.position.y += y;
+    l.g.position.z += z;
+    l.g.updateMatrixWorld(true);
+    l.g.children[1].getWorldPosition(l.middle);
+  }
+  for (const [base, group] of ownItems)
+    floorItems.push({ base: base + y, group });
+  ownItems.clear();
+}
+for (let b = 0; b < BUILDINGS; b++) build(b);
 settleBeams();
 loci.forEach((l, i) => {
   l.i = i;

@@ -5,7 +5,7 @@
 // objects of the notes have none, so they stand out like toys.
 import * as THREE from "three";
 
-/** @typedef {"none" | "stone" | "wood" | "plaster" | "earth" | "bark" | "cloth"} Grain */
+/** @typedef {"none" | "stone" | "wood" | "plaster" | "earth" | "bark" | "cloth" | "land" | "cliff"} Grain */
 const NAMES = /** @type {Grain[]} */ ([
   "none",
   "stone",
@@ -14,6 +14,8 @@ const NAMES = /** @type {Grain[]} */ ([
   "earth",
   "bark",
   "cloth",
+  "land",
+  "cliff",
 ]);
 /** for each: how often the three sizes repeat (per metre), how strong each is,
  * how rough it feels, and how far its tint wanders from warm to cool
@@ -36,8 +38,17 @@ export const KINDS = [
   { often: [0.05, 0.4, 2.2], strong: [0.5, 0.4, 0.4], rough: 0.02, tint: 0.2 },
   { often: [0.4, 1.4, 3.2], strong: [0.3, 0.7, 0.5], rough: 0.05, tint: 0.12 },
   { often: [0.1, 1.2, 6], strong: [0.12, 0.1, 0.24], rough: 0.004, tint: 0 },
+  {
+    ...{ often: [0.12, 0.9, 5.4], strong: [0.4, 0.34, 0.4] },
+    ...{ rough: 0.02, tint: 0.18 },
+  },
+  {
+    ...{ often: [0.18, 1.05, 3.9], strong: [0.36, 0.5, 0.6] },
+    ...{ rough: 0.08, tint: 0.14 },
+  },
 ];
 const SIZE = 64;
+const SPREAD = ["land", "cliff"]; // so far apart that they are packed at a third of their size
 /** metres that fit into the packed numbers, either side of the middle */
 export const FIT = 110;
 
@@ -110,7 +121,7 @@ export function grainOn(g, grain, out, first, matrix) {
   const kind = NAMES.indexOf(grain),
     { array, count } = g.attributes.position;
   const own = grain === "wood" || grain === "bark",
-    squeeze = [1, 1, 1],
+    squeeze = [1, 1, 1].map((v) => (SPREAD.includes(grain) ? v / 3 : v)),
     shift = own ? (first * 0.618) % 40 : 0;
   if (own) {
     g.computeBoundingBox();
@@ -122,13 +133,20 @@ export function grainOn(g, grain, out, first, matrix) {
   }
   const p = new THREE.Vector3(),
     pack = 32767 / FIT;
+  // a piece far from the middle is counted from a nearer place, so that it fits
+  const far = [0, 0, 0];
+  if (!own && !SPREAD.includes(grain))
+    p.fromArray(array)
+      .applyMatrix4(matrix)
+      .toArray()
+      .forEach((v, k) => (far[k] = 100 * Math.round(v / 100)));
   for (let i = 0; i < count; i++) {
     p.fromArray(array, i * 3);
     if (!own) p.applyMatrix4(matrix);
     const k = (first + i) * 4;
-    out[k] = (p.x * squeeze[0] + shift) * pack;
-    out[k + 1] = p.y * squeeze[1] * pack;
-    out[k + 2] = (p.z * squeeze[2] + shift) * pack;
+    out[k] = ((p.x - far[0]) * squeeze[0] + shift) * pack;
+    out[k + 1] = (p.y - far[1]) * squeeze[1] * pack;
+    out[k + 2] = ((p.z - far[2]) * squeeze[2] + shift) * pack;
     out[k + 3] = (kind / 8) * 32767;
   }
 }

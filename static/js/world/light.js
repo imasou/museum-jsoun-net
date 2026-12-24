@@ -30,12 +30,12 @@ export function fitShadow() {
   SHADOW_U.copy(SUNDIR).cross(SHADOW_R);
   let half = 0;
   const d = new THREE.Vector3();
-  const shy = 14; // the beaches have little to cast a shadow, so sharper ones inland
+  const past = 4; // a little beyond the level ground; further off there are no shadows
   for (const sx of [-1, 1])
-    for (const z of [PLATFORM_NORTH + shy, PLATFORM_SOUTH - shy])
+    for (const z of [PLATFORM_NORTH - past, PLATFORM_SOUTH + past])
       for (const y of [-1, PALACE_TOP]) {
         // the platform's corners, seen from the sun
-        d.set(sx * (PLATFORM_WIDTH / 2 - shy), y, z).sub(SHADOW_CENTRE);
+        d.set(sx * (PLATFORM_WIDTH / 2 + past), y, z).sub(SHADOW_CENTRE);
         half = Math.max(
           half,
           Math.abs(d.dot(SHADOW_R)),

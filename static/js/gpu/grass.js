@@ -41,6 +41,7 @@ import {
   glowMats,
 } from "../core/config.js";
 import { LAMP_MOST, U_GRASS, WIND } from "../grass/mask.js";
+import { LAND } from "../world/island.js";
 import { floorMod, wrappedSin, nodeFn } from "./math.js";
 import { cloudTime } from "./uniforms.js";
 import { trailLookup } from "./trail.js";
@@ -66,8 +67,20 @@ function lawnAt(/** @type {TSLNode} */ xz) {
   const lawn = texture(MASK, at, 0).toVar();
   const free = smoothstep(0.35, 0.65, lawn.r);
   const fan = lawn.gb.mul(255).sub(128).div(127);
-  return select(inside, vec4(free, fan, lawn.a.mul(LAMP_MOST)), vec4(0));
+  return select(
+    inside,
+    vec4(free, fan, lawn.a.mul(LAMP_MOST)),
+    vec4(1, 0, 0, 0),
+  );
 }
+
+// x: how high the ground is; y: how much grass grows there
+const landAt = (/** @type {TSLNode} */ xz) =>
+  texture(
+    U_GRASS.grassLand.value,
+    xz.sub(vec2(LAND.x0 - 0.5, LAND.z0 - 0.5)).div(vec2(LAND.nx, LAND.nz)),
+    0,
+  ).xy;
 
 const ground = new Color(GROUND);
 const GROUND_LIN = vec3(ground.r, ground.g, ground.b);
@@ -148,8 +161,9 @@ function shape() {
     seed.x.mul(17.3).add(seed.y.mul(131.7)).add(seed.w.mul(7.1)),
   );
   const lawn = lawnAt(root).toVar();
+  const land = landAt(root).toVar();
   const live = clamp(ringShare(dist).mul(1.2).sub(own).mul(5), 0, 1).mul(
-    lawn.x,
+    lawn.x.mul(smoothstep(0.3, 0.8, land.y)),
   );
   const widen = dist.mul(0.15).add(1);
   const tall = dist.div(70).add(1); // wider and taller with distance
@@ -187,7 +201,7 @@ function shape() {
     .sub(lean.add(length(trample.xy).mul(0.6)).mul(bend).mul(height).mul(0.3));
   const lamp = lawn.w.mul(t.mul(0.55).add(0.45)); // less of it down among the blades
   return {
-    position: vec3(flat.x, rise, flat.y),
+    position: vec3(flat.x, rise.add(land.x), flat.y),
     dist,
     gust,
     t,

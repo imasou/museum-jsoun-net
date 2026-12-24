@@ -38,8 +38,13 @@ export const shine = (lamps) => (x, y, z, nx, ny, nz) => {
  * @returns {LampLight}
  */
 export function buildingLight(hx, half, floors, outside) {
+  const close = half + REACH + 4; // further lamps light nothing of this building
   const inside = floors.map(shine),
-    round = shine(outside),
+    round = shine(
+      outside.filter(
+        (l) => Math.abs(l.x - hx) < close && Math.abs(l.z) < close,
+      ),
+    ),
     roof = floors.length - 1;
   return (x, y, z, nx, ny, nz) => {
     const floor = Math.min(roof, Math.floor((y + 0.01) / FLOOR_HEIGHT)),

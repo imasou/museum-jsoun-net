@@ -1,6 +1,6 @@
 // @ts-check
 // Sky and sea in node form (the GLSL is in world/sky.js).
-import { MIDDLE, SHAPE } from "../world/island.js";
+import { SHAPE } from "../world/island.js";
 import {
   BackSide,
   Break,
@@ -267,12 +267,17 @@ const swell = (/** @type {TSLNode} */ p) => swellAt(p, cloudTime);
 
 // the twin of SHORE_GLSL in world/island.js
 function inland(/** @type {TSLNode} */ p) {
-  const { HALF_X, HALF_Z, BAYS, POWER } = SHAPE,
+  const { HALF_X, HALF_Z, BAYS, POWER, COVE, MIDDLE } = SHAPE,
     q = p.sub(vec2(0, MIDDLE)),
     r = length(q).add(0.001),
     a = atan2(q.y, q.x);
   const s = pow(q.div(vec2(HALF_X, HALF_Z)).abs(), vec2(POWER));
-  const edge = r.div(max(pow(s.x.add(s.y), 1 / POWER), 0.001));
+  const cove = oneMinus(
+    smoothstep(COVE.from, COVE.to, a.sub(Math.PI / 2).abs()),
+  );
+  const edge = r
+    .div(max(pow(s.x.add(s.y), 1 / POWER), 0.001))
+    .sub(cove.mul(COVE.deep));
   return BAYS.reduce(
     (sum, [n, high, at]) => sum.add(sin(a.mul(n).add(at)).mul(high)),
     /** @type {TSLNode} */ (edge),

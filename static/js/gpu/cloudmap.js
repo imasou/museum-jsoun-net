@@ -30,7 +30,7 @@ import { cloudMapX, cloudMapY, cloudSteps, sunDir } from "./uniforms.js";
 // only loaded with ?webgpu, where the renderer is the WebGPURenderer
 const renderer = /** @type {import("three").WebGPURenderer} */ (gpuRenderer);
 
-const SIZE = 256;
+const SIZE = 512;
 const target = new RenderTarget(SIZE, SIZE, {
   type: UnsignedByteType,
   minFilter: LinearFilter,
