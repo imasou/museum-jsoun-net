@@ -49,7 +49,7 @@ import { Tiles, boards, shades } from "./tiles.js";
 
 const FACE = HALL_HALF + WALL_THICKNESS / 2, // from the middle to the outer wall faces
   TURRET_R = 1.35;
-export const TURRET_AT = 10.6;
+const TURRET_AT = 10.6;
 const DECK = shades(new THREE.Color(0x8d8794), [1, 0.96, 1.03]);
 
 /** a steep roof you cannot stand on: slices that you slide off */

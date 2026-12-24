@@ -61,7 +61,11 @@ export function placeCamera(reading, dt) {
   frameItem(reading, dt);
   followItem(dt);
   const blend = focus * focus * (3 - 2 * focus);
-  const eye = turnBy(stance.q, [0, EYE_HEIGHT + state.stepOff - sunk(), 0]);
+  const eye = turnBy(stance.q, [
+    0,
+    EYE_HEIGHT + state.stepOff + state.knees.y - sunk(),
+    0,
+  ]);
   const at = [player.x + eye[0], player.y + eye[1], player.z + eye[2]];
   camera.position.set(
     at[0] + (inspect.x - at[0]) * blend,

@@ -310,13 +310,12 @@ function notice(p, x, z, facing, { name, hue }) {
 function launcher(p, x, z, other, land, name) {
   const [tx, ty, tz] = surface(other, land.x, land.z),
     at = surface(p, x, z);
-  const far = Math.hypot(tx - at[0], ty - at[1], tz - at[2]);
   place(p, padParts(), {
     ...{ x, z, sunk: 0 },
     solids: [roundSolid(0, 0, 1.6, -1, 0.1)],
   });
   pads.push({
-    ...{ planet: p.i, at, name, high: far * 0.42, time: 3.8 },
+    ...{ planet: p.i, at, name },
     to: { x: tx, y: ty, z: tz, yaw: land.yaw },
   });
 }

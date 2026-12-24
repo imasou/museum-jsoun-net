@@ -3,9 +3,14 @@
 import * as THREE from "three";
 import { scene } from "../core/renderer.js";
 import { U_CLOUD } from "./clouds.js";
+import { GRAVITY } from "../core/orbit.js";
 import { NOISE } from "./grain.js";
 import { footing } from "./place.js";
 
+// deep water waves travel by w^2 = g k: how close together the rings are gives
+// how fast they run
+const RINGS = 9,
+  BEAT = Math.sqrt(GRAVITY * RINGS);
 const waterMat = new THREE.ShaderMaterial({
   uniforms: { cloudTime: U_CLOUD.cloudTime, noise: NOISE },
   vertexShader: `varying vec2 at; varying vec3 toYou;
@@ -18,7 +23,7 @@ const waterMat = new THREE.ShaderMaterial({
     float wave(vec2 p) { return texture(noise, vec3(p * 0.09, cloudTime * 0.02)).r + 0.5 * texture(noise, vec3(p * 0.21 + 0.3, cloudTime * 0.035)).r; }
     void main() {
       float r = length(at), e = 0.03;
-      float rings = 0.05 * sin(r * 9.0 - cloudTime * 2.2) * exp(-r * 0.7);   // spreading from the stone in the middle
+      float rings = 0.05 * sin(r * ${RINGS.toFixed(1)} - cloudTime * ${BEAT.toFixed(3)}) * exp(-r * 0.7);   // spreading from the stone in the middle
       vec2 slope = vec2(wave(at + vec2(e, 0.0)) - wave(at - vec2(e, 0.0)), wave(at + vec2(0.0, e)) - wave(at - vec2(0.0, e))) / e;
       vec3 n = normalize(vec3(-slope.x * 0.25 - rings * at.x / max(r, 0.1) * 6.0, 1.0, -slope.y * 0.25 - rings * at.y / max(r, 0.1) * 6.0));
       vec3 v = normalize(toYou);

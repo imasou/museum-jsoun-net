@@ -2,6 +2,7 @@
 // The materials everything is drawn with, the wind, and the clouds: the same
 // puffs that once drifted over the sea now hang between the stars (sky.js).
 import { U_LAMP } from "../core/config.js";
+import { GRAVITY } from "../core/orbit.js";
 import * as THREE from "three";
 import { GRAIN_GLSL, NOISE } from "./grain.js";
 
@@ -98,6 +99,10 @@ function addWind(sh) {
       }`,
     );
 }
+/** how fast a strand swings, in radians a second: a rope that hangs by one end
+ * goes at 1.2 sqrt(g / length), whatever it weighs */
+const STRAND = 9,
+  SWING = (1.2024 * Math.sqrt(GRAVITY / STRAND)).toFixed(3);
 /** a willow's strands swing from where they hang: `hang` is how far down a
  * corner is, in metres @param {{ uniforms: any, vertexShader: string, fragmentShader: string }} sh */
 function addSwing(sh) {
@@ -112,8 +117,8 @@ function addSwing(sh) {
       `#include <begin_vertex>
       {
         float g = gustAt(position), down = hang * hang / (hang + 5.0), ph = dot(position, vec3(0.21, 0.0, 0.17));
-        vec3 sway = windWay * (0.10 + 0.24 * g + 0.10 * sin(cloudTime * 0.9 + ph - hang * 0.16));
-        sway += vec3(-windWay.z, 0.0, windWay.x) * 0.07 * sin(cloudTime * 0.7 + ph * 1.7 - hang * 0.2);
+        vec3 sway = windWay * (0.10 + 0.24 * g + 0.10 * sin(cloudTime * ${SWING} + ph - hang * 0.16));
+        sway += vec3(-windWay.z, 0.0, windWay.x) * 0.07 * sin(cloudTime * ${SWING} + ph * 1.7 - hang * 0.2);
         transformed += sway * down; transformed.y += dot(sway, sway) * down * 0.4;
         vHang = hang;
       }`,

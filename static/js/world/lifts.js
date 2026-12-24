@@ -1,41 +1,48 @@
 // @ts-check
-// The corner towers carry you up: a launcher at the foot of each one lands you
+// The corner towers carry you up: a launcher beside the foot of each one lands you
 // on the terrace, and another beside its spire brings you down.
 import * as THREE from "three";
 import { FLOOR_HEIGHT } from "../core/config.js";
-import { TURRET_AT } from "./castle.js";
+import { covered, roundSolid } from "./bumps.js";
 import { padParts, pads } from "./launch.js";
 import { DARK } from "./lamps.js";
 import { bake } from "./merge.js";
 
-const FOOT = 13.5, // from the middle of a wing to the launcher outside
-  TOP = 7.9;
+// The places are such that free fall between them passes clear of every roof, the
+// lean of a round planet's pull included. x is to either side of the wing's back.
+const FOOT = 16.1, // from the middle of a wing to the launcher outside
+  TOP = 7.9, // and to the one behind the parapet
+  UP = { from: 6, to: 5.4 },
+  DOWN = 2.3;
 /** @param {{ b: number, k: number, n: number, y: number, group: THREE.Group,
  *   turn: (x: number, z: number) => [number, number] }} wing */
 export function lifts({ b, n, y, group, turn }) {
   const high = n * FLOOR_HEIGHT;
   /** @type {THREE.Object3D[]} */ const parts = [];
   for (const s of [-1, 1]) {
-    const [x0, z0] = turn(s * TURRET_AT, -FOOT),
-      [x1, z1] = turn(s * TOP, -TOP),
-      [u0, v0] = turn(s * TURRET_AT, -FOOT - 2.6),
-      [u1, v1] = turn(s * (TOP - 2.2), -TOP + 1.6);
-    const out = Math.atan2(-(u0 - x0), -(v0 - z0)),
-      into = Math.atan2(-(u1 - x1), -(v1 - z1));
-    const rest = { planet: b + 1, high: 3, time: 2 };
+    const [x0, z0] = turn(s * UP.from, -FOOT),
+      [u1, v1] = turn(s * UP.to, -TOP),
+      [x1, z1] = turn(s * DOWN, -TOP),
+      [u0, v0] = turn(s * DOWN, -FOOT),
+      [outX, outZ] = turn(0, -1),
+      [midX, midZ] = turn(0, 0);
+    // you land looking the way you went
+    const out = Math.atan2(midX - outX, midZ - outZ),
+      into = out + Math.PI;
+    covered[b + 1].push(roundSolid(x0, z0, 1.5, -1, 1));
     pads.push(
       {
-        ...{ ...rest, at: [x0, y, z0], name: "up the tower" },
+        ...{ planet: b + 1, at: [x0, y, z0], name: "up the tower" },
         to: { x: u1, y: y + high, z: v1, yaw: into },
       },
       {
-        ...{ ...rest, at: [x1, y + high, z1], name: "down the tower" },
+        ...{ planet: b + 1, at: [x1, y + high, z1], name: "down the tower" },
         to: { x: u0, y, z: v0, yaw: out },
       },
     );
     for (const [x, h, z] of [
-      [s * TURRET_AT, 0, -FOOT],
-      [s * TOP, high, -TOP],
+      [s * UP.from, 0, -FOOT],
+      [s * DOWN, high, -TOP],
     ]) {
       const g = new THREE.Group();
       g.add(...padParts(0.72, 5));

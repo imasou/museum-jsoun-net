@@ -1,18 +1,24 @@
 // @ts-check
 // Launchers: a carved stone with a shaft of light over it. Step on one and it
-// throws you in an arc to another planet, or up a tower of a castle.
+// throws you to another planet, or up a tower of a castle. It gives you a speed
+// and nothing else: from there on you fall freely (core/orbit.js).
 import * as THREE from "three";
 import { state } from "../core/state.js";
-import { frameAt, turnBack, turnBy } from "../core/planets.js";
+import { BODY_HEIGHT, BODY_RADIUS } from "../core/config.js";
+import { aim, fall, gravityAt, TICK } from "../core/orbit.js";
+import { above, nearest, turnBack } from "../core/planets.js";
 import { player, stance, wrap } from "../player/physics.js";
+import { beside, castles, props } from "./bumps.js";
 import { beamOfLight } from "./fire.js";
 import { glowPaint, paleStoneMat, stoneMat } from "./materials.js";
 import { lathe, round, set } from "./ornament.js";
 import { cyl, mesh, ring, turn } from "./solids.js";
 
 /** @typedef {import("../core/planets.js").Vec} Vec */
-/** `to` is where you land, and which way you look then
- * @typedef {{ planet: number, at: Vec, name: string, high: number, time: number,
+/** @typedef {import("./bumps.js").Solid} Solid */
+/** `to` is where you land, and which way you look then; `plan` the flight there,
+ * worked out the first time
+ * @typedef {{ planet: number, at: Vec, name: string, plan?: { v: Vec, n: number, clear: boolean },
  *   to: { x: number, y: number, z: number, yaw: number } }} Pad */
 /** @type {Pad[]} */
 export const pads = [];
@@ -59,26 +65,88 @@ export function padParts(s = 1, high = 9) {
   ];
 }
 
+/** does a flight touch anything on its way at this point? */
+function blocked(/** @type {Vec} */ [x, y, z]) {
+  const p = nearest(x, y, z);
+  if (Math.hypot(x - p.x, y - p.y, z - p.z) > p.r + 60) return false;
+  if (above(p, x, y, z) < 0.3) return true;
+  const inWay = (/** @type {Solid[]} */ list, /** @type {Vec} */ [u, v, w]) =>
+    list.some(
+      (o) =>
+        o.on &&
+        o.y1 > v - 0.2 &&
+        o.y0 < v + BODY_HEIGHT + 0.2 &&
+        beside(o, u, w) < BODY_RADIUS + 0.2,
+    );
+  if (inWay(castles[p.i], [x, y, z])) return true;
+  return props[p.i].some((o) => {
+    const d = /** @type {Vec} */ ([x - o.at[0], y - o.at[1], z - o.at[2]]);
+    return Math.hypot(...d) < o.reach + 3 && inWay(o.solids, turnBack(o.q, d));
+  });
+}
+/** is the way clear, but for its first and last moments? */
+function clear(
+  /** @type {Vec} */ from,
+  /** @type {Vec} */ v,
+  /** @type {number} */ n,
+) {
+  const one = {
+    at: /** @type {Vec} */ ([...from]),
+    v: /** @type {Vec} */ ([...v]),
+  };
+  const ends = 0.15 / TICK;
+  for (let i = 0; i < n; i++) {
+    fall(one);
+    if (i % 2 === 0 && i > ends && i < n - ends && blocked(one.at))
+      return false;
+  }
+  return true;
+}
+/**
+ * How to throw you from a pad: of all the flights that reach the landing place
+ * without touching anything, the one that needs the least speed, as a rocket's
+ * transfer would. Slower flights go higher, faster ones go flatter.
+ * @returns {{ v: Vec, n: number, clear: boolean }} */
+function plan(/** @type {Vec} */ from, /** @type {Vec} */ to) {
+  const far = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  const [least, most, by] = far > 100 ? [5, 12, 0.5] : [1.2, 5, 0.2];
+  let best = null,
+    cost = Infinity,
+    last = null;
+  for (let time = least; time <= most; time += by) {
+    const n = Math.round(time / TICK),
+      g = gravityAt(...from);
+    /** @type {any} */
+    const straight = from.map((a, k) => (to[k] - a) / time - (g[k] * time) / 2);
+    last = aim(from, to, n, last ?? straight);
+    if (!last) continue;
+    const open = clear(from, last, n),
+      speed = Math.hypot(...last) + (open ? 0 : 1000);
+    if (speed < cost) [best, cost] = [{ v: last, n, clear: open }, speed];
+  }
+  if (!best) throw new Error("no way there");
+  return best;
+}
 /** throw the player to where a pad leads */
 export function launch(/** @type {Pad} */ pad) {
-  const { to, high, time } = pad,
-    from = /** @type {Vec} */ ([player.x, player.y, player.z]);
-  const [a, b] = [stance.q, frameAt(to.x, to.y, to.z).q].map((q) =>
-    turnBy(q, [0, 1, 0]),
-  );
-  const over = [to.x, to.y, to.z].map(
-    (v, k) => (from[k] + v) / 2 + (a[k] + b[k]) * high,
-  );
+  const { to } = pad,
+    from = /** @type {Vec} */ ([player.x, player.y, player.z]),
+    end = /** @type {Vec} */ ([to.x, to.y, to.z]);
+  pad.plan ??= plan(from, end);
+  const { n } = pad.plan;
+  // you never stand on quite the same spot, so correct the speed for it
+  const v = aim(from, end, n, pad.plan.v) ?? pad.plan.v;
   // look where you are going on the way, and to where it says on landing
   const ahead = turnBack(stance.q, [
     to.x - from[0],
     to.y - from[1],
     to.z - from[2],
   ]);
-  if (time > 2.5) player.yaw = Math.atan2(-ahead[0], -ahead[2]);
+  if (n * TICK > 4) player.yaw = Math.atan2(-ahead[0], -ahead[2]);
   Object.assign(state, { tween: null, sitting: null, stepOff: 0 });
   state.flight = {
-    ...{ t: 0, time, from, over, to: [to.x, to.y, to.z] },
+    ...{ t: 0, step: 0, n, time: n * TICK, to: end },
+    ...{ at: from, v: [...v], was: [...from] },
     ...{ q: stance.q, yaw: player.yaw, turn: wrap(to.yaw - player.yaw) },
   };
 }

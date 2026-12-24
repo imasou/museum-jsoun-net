@@ -2,6 +2,7 @@
 // Mutable values shared between files.
 // Values that one file changes and another reads. Imports are read-only, so they live in one object.
 import { ZOOM_STEP } from "./config.js";
+/** @typedef {import("./planets.js").Vec} Vec */
 /**
  * @typedef {{ t: number, x: number, z: number, yaw: number, pitch: number,
  *   dy: number, tp: number, b: any }} Tween
@@ -9,8 +10,10 @@ import { ZOOM_STEP } from "./config.js";
 export const state = {
   /** @type {Tween | null} */
   tween: null,
-  /** a jump from one planet to another, or up a tower: t from 0 to 1 */
-  /** @type {{ t: number, time: number, from: number[], over: number[], to: number[], q: number[], yaw: number, turn: number } | null} */
+  /** a flight from a launcher (world/launch.js): step `step` of n, t seconds in; where
+   * you are and were a step before, how fast you go, and how you stand and look */
+  /** @type {{ t: number, time: number, step: number, n: number, at: Vec, was: Vec, v: Vec,
+   *   to: Vec, q: number[], yaw: number, turn: number } | null} */
   flight: null,
   /** the seat you are on, and where you stood before */
   /** @type {{ before: { x: number, y: number, z: number } } | null} */
@@ -23,6 +26,7 @@ export const state = {
   scripted: false,
   zoom: 1,
   stepOff: 0,
+  knees: { y: 0, v: 0 }, // how far they are bent, in metres, and how fast
   /** @type {{ id: number, x: number, y: number, lx: number, ly: number } | null} */
   drag: null,
   wasGrounded: false,

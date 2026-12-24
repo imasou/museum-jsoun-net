@@ -4,14 +4,14 @@ import {
   ACCEL,
   AIR_CAP,
   FRICTION,
-  GRAVITY,
   JUMP_SPEED,
   MAX_PITCH,
   SPEED,
   START,
   STEP_HEIGHT,
 } from "../core/config.js";
-import { frameAt } from "../core/planets.js";
+import { fall, gravityAt, TICK } from "../core/orbit.js";
+import { frameAt, turnBack } from "../core/planets.js";
 import { state } from "../core/state.js";
 import { keys } from "../player/keyboard.js";
 import {
@@ -30,6 +30,9 @@ import { stick } from "../player/touch.js";
 import * as THREE from "three";
 
 let sinceTrail = 0;
+/** how hard you are pulled down where you are, in m/s^2: every planet has a say in
+ * it, so you are a little lighter on the side that faces another one */
+let pull = 0;
 
 /**
  * @param {{ tilt: number; }} input
@@ -134,7 +137,7 @@ function settleHeight(h) {
     shift(0, -gap, 0);
     gap = 0;
   }
-  player.vy -= GRAVITY * h;
+  player.vy -= pull * h;
   let rise = player.vy * h;
   if (rise > 0) {
     const room = headroom();
@@ -145,27 +148,47 @@ function settleHeight(h) {
   }
   const landed = rise <= -gap;
   shift(0, landed ? -gap : rise, 0);
-  if (landed) player.vy = 0;
+  if (landed) {
+    if (player.vy < -4) state.knees.v += player.vy;
+    player.vy = 0;
+  }
   // too steep to stand on: no footing, only a slide downhill
   if (landed && down) {
-    player.vx += down[0] * GRAVITY * h;
-    player.vz += down[1] * GRAVITY * h;
+    player.vx += down[0] * pull * h;
+    player.vz += down[1] * pull * h;
   }
   state.wasGrounded = landed && !down;
 }
 
 const [from, to] = [new THREE.Quaternion(), new THREE.Quaternion()];
-/** fly from one place to another in an arc (world/launch.js) @param {number} dt */
+/** your knees give way when you land and push you up again: a spring with just
+ * enough damping not to bounce @param {number} dt */
+function bendKnees(dt) {
+  const k = state.knees,
+    stiff = 11;
+  k.v = Math.max(k.v, -18);
+  for (let i = 0, h = dt / 4; i < 4; i++) {
+    k.v -= (stiff * stiff * k.y + 2 * stiff * k.v) * h;
+    k.y += k.v * h;
+  }
+}
+/** free fall between take-off and landing (world/launch.js), in even steps so that
+ * it ends exactly where it was aimed @param {number} dt */
 function fly(dt) {
   const f = state.flight;
   if (!f) return;
-  f.t = Math.min(1, f.t + dt / f.time);
-  const e = f.t * f.t * (3 - 2 * f.t),
-    [a, b, c] = [(1 - e) ** 2, 2 * e * (1 - e), e * e];
-  const at = (/** @type {number} */ k) =>
-    a * f.from[k] + b * f.over[k] + c * f.to[k];
-  Object.assign(player, { x: at(0), y: at(1), z: at(2) });
-  Object.assign(player, { vx: 0, vy: 0, vz: 0 });
+  f.t += dt;
+  while (f.step < f.n && f.step * TICK < f.t) {
+    f.was = [...f.at];
+    fall(f);
+    f.step++;
+  }
+  // between the last two steps
+  const part = f.step < f.n ? 1 - (f.step * TICK - f.t) / TICK : 1;
+  const [x, y, z] = f.was.map((v, k) => v + (f.at[k] - v) * part);
+  Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0 });
+  const s = Math.min(1, f.t / f.time),
+    e = s * s * (3 - 2 * s);
   player.yaw = f.yaw + f.turn * e;
   player.pitch += (0 - player.pitch) * Math.min(1, dt * 1.5);
   from.fromArray(f.q);
@@ -174,8 +197,9 @@ function fly(dt) {
   stance.level = false;
   stance.at = [player.x, player.y, player.z];
   state.wasGrounded = false;
-  if (f.t < 1) return;
+  if (f.step < f.n) return;
   state.flight = null;
+  state.knees.v -= Math.hypot(...f.v);
   put({ ...player, pitch: 0 });
 }
 
@@ -205,9 +229,11 @@ function rememberSpot(grounded, dt) {
  * @param {number} dt
  */
 export function movePlayer(input, dt) {
+  bendKnees(dt);
   if (state.flight) return fly(dt);
   look(input, dt);
   lean();
+  pull = -turnBack(stance.q, gravityAt(player.x, player.y, player.z))[1];
   const { gap, slide: down } = support();
   const grounded = gap <= 0.01 && !down;
   if (state.sitting) {

@@ -28,7 +28,6 @@ export const BODY_RADIUS = 0.4,
   BODY_HEIGHT = 2.1,
   EYE_HEIGHT = 1.7,
   STEP_HEIGHT = 0.45,
-  GRAVITY = 22,
   JUMP_SPEED = 7.0,
   TABLE_HEIGHT = 0.75,
   MAX_PITCH = Math.PI / 2;
