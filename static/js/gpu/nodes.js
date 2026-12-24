@@ -17,7 +17,8 @@ import { SkyFillNode } from "./skyfill.js";
 import { syncUniforms } from "./uniforms.js";
 import { U_LAMP, glowMats } from "../core/config.js";
 import { flameMat } from "../world/lamps.js";
-import { bakedMat } from "../world/materials.js";
+import { FIT, KINDS, NOISE } from "../world/grain.js";
+import { bakedMat, leafMat } from "../world/materials.js";
 export { drawWide } from "./panini.js";
 
 // only loaded with ?webgpu, where the renderer is the WebGPURenderer
@@ -41,13 +42,70 @@ export function syncNodes() {
 function dimGlow() {
   for (const material of [...glowMats, flameMat])
     material.emissiveNode = THREE.materialEmissive;
+  grainTwin();
+  leafMat.normalNode = THREE.transformNormalToView(THREE.normalLocal).mul(
+    THREE.faceDirection,
+  );
   // the twin of addLamplight() in world/clouds.js
   const lamp = THREE.uniform(U_LAMP.value).mul(
     THREE.attribute("lamp", "float"),
   );
-  bakedMat.emissiveNode = THREE.materialEmissive
-    .add(lamp)
-    .mul(THREE.diffuseColor.rgb);
+  for (const material of [bakedMat, leafMat])
+    material.emissiveNode = THREE.materialEmissive
+      .add(lamp)
+      .mul(THREE.diffuseColor.rgb);
+}
+
+// the unevenness of stone and wood: the twin of GRAIN_GLSL in world/grain.js
+function grainTwin() {
+  const grain = THREE.varying(THREE.attribute("grain", "vec4")),
+    kind = THREE.int(grain.w.mul(8).add(0.5));
+  /** one of a list by kind, as a chain of choices */
+  const pick = (/** @type {(k: typeof KINDS[0]) => TSLNode} */ read) =>
+    KINDS.reduce(
+      (rest, k, i) => THREE.select(kind.equal(i), read(k), rest),
+      read(KINDS[0]),
+    );
+  const often = pick((k) => THREE.vec3(...k.often)),
+    strong = pick((k) => THREE.vec3(...k.strong)),
+    rough = pick((k) => THREE.float(k.rough)),
+    tint = pick((k) => THREE.float(k.tint));
+  const p = grain.xyz.mul(FIT),
+    wide = THREE.fwidth(p),
+    most = THREE.max(wide.x, THREE.max(wide.y, wide.z));
+  const seen = THREE.oneMinus(
+    THREE.smoothstep(THREE.vec3(0.02), THREE.vec3(0.09), often.mul(most)),
+  );
+  const at = (/** @type {TSLNode} */ uvw) =>
+    THREE.texture3D(NOISE.value, uvw, THREE.int(0)).r;
+  const n = THREE.vec3(
+    at(p.mul(often.x)),
+    at(p.mul(often.y).add(0.37)),
+    at(p.mul(often.z).add(0.71)),
+  )
+    .sub(0.5)
+    .mul(seen)
+    .toVar();
+  const t = n.x.mul(tint);
+  bakedMat.colorNode = THREE.vec4(
+    THREE.vec3(t, t.mul(0.2), t.negate())
+      .add(1)
+      .mul(THREE.dot(n, strong).add(1)),
+    1,
+  );
+  const high = n.y.mul(0.6).add(n.z.mul(0.5)),
+    view = THREE.normalView,
+    px = THREE.dFdx(THREE.positionView),
+    py = THREE.dFdy(THREE.positionView);
+  const a = THREE.cross(py, view),
+    b = THREE.cross(view, px),
+    det = THREE.dot(px, a).mul(THREE.faceDirection);
+  const tilt = a.mul(THREE.dFdx(high)).add(b.mul(THREE.dFdy(high)));
+  bakedMat.normalNode = THREE.normalize(
+    THREE.abs(det)
+      .mul(view)
+      .sub(tilt.mul(THREE.sign(det)).mul(rough)),
+  );
 }
 
 export function useNodeShaders() {

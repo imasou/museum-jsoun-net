@@ -34,7 +34,7 @@ export const GRASS_RINGS = [
     tile: 60,
     inn: [0, 0],
     out: [10, 28],
-    n: [45000, 110000],
+    n: [60000, 160000],
     verts: 7,
     trail: 1,
   },
@@ -60,8 +60,8 @@ export const GRASS_RINGS = [
  */
 function makeBlade(verts) {
   // 7 vertices (a tapering blade with a pointed tip) or 3 (a plain triangle), 1 unit tall; the shader sizes it
-  const base = new THREE.Color(0x3f7a34),
-    tip = new THREE.Color(0xa2bd62);
+  const base = new THREE.Color(0x35582b),
+    tip = new THREE.Color(0x93ab5c);
   const lv =
       verts === 7
         ? [

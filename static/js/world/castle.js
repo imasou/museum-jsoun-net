@@ -14,13 +14,15 @@ import {
   timberMat,
   woodMat,
 } from "./materials.js";
+import { flatWalls, roundWall } from "./masonry.js";
 import { GREENS, Leaves } from "./foliage.js";
+import { tiledRoof } from "./roof.js";
 import { cone, cyl, ring, turn } from "./solids.js";
 import { Tiles, boards, shades } from "./tiles.js";
 
 /**
  * `put` adds a mesh to the building, `solid` something to bump into.
- * @typedef {{ hx: number, floors: number, tile: THREE.Material,
+ * @typedef {{ b: number, hx: number, floors: number, tile: THREE.MeshBasicMaterial,
  *   roll: () => number, put: (...parts: THREE.Mesh[]) => void,
  *   solid: (o: { x0: number, z0: number, x1: number, z1: number, y0: number, y1: number }) => void,
  *   pillar: (x: number, z: number, r: number, y0: number, y1: number) => void }} Site
@@ -31,44 +33,9 @@ const FACE = HALL_HALF + WALL_THICKNESS / 2, // from the middle to the outer wal
   TURRET_R = 1.25;
 const DECK = shades(new THREE.Color(0xa8865c), [1, 0.96, 1.03]);
 
-/** a roof like a witch's hat: rows of tiles, steep at the top, spreading at
- * the eaves, and a little bent */
-function tiledCone(
-  /** @type {Site} */ { put, tile, roll },
-  /** @type {number} */ x,
-  /** @type {number} */ y,
-  /** @type {number} */ z,
-  /** @type {number} */ r,
-  /** @type {number} */ h,
-  /** @type {number} */ rows,
-  sides = 28,
-  turned = 0,
-) {
-  const wide = (/** @type {number} */ t) =>
-    r * (0.8 * (1 - t) ** 1.25 + 0.2 * (1 - t) ** 6);
-  const [bx, bz] =
-    sides > 4 ? [(roll() - 0.5) * 0.7, (roll() - 0.5) * 0.7] : [0, 0];
-  for (let i = 0; i < rows; i++) {
-    const [t0, t1] = [i / rows, (i + 1) / rows],
-      bend = ((t0 + t1) / 2) ** 3;
-    const row = cyl(
-      wide(t1),
-      h / rows + 0.06,
-      tile,
-      x + bx * bend,
-      y + (h * (i + 0.5)) / rows,
-      z + bz * bend,
-      wide(t0) + 0.07,
-      sides,
-    );
-    row.rotation.y = turned;
-    put(row);
-  }
-}
-
 /** round towers at the corners, with pointed roofs @param {Site} site */
 function turrets(site) {
-  const { hx, floors, put, pillar } = site,
+  const { hx, floors, put, pillar, roll, tile } = site,
     top = floors * FLOOR_HEIGHT + 2.4;
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
@@ -88,6 +55,7 @@ function turrets(site) {
       );
       const out = (/** @type {number} */ a) =>
         new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+      put(roundWall(x, z, TURRET_R + 0.01, 0, tall - 1, roll));
       for (let w = 1; w <= floors; w += 2)
         put(cyl(TURRET_R + 0.12, 0.3, paleStoneMat, x, w * FLOOR_HEIGHT, z));
       // it widens under the roof, on brackets
@@ -107,7 +75,16 @@ function turrets(site) {
         put(m);
       }
       put(cyl(TURRET_R + 0.42, 0.16, paleStoneMat, x, tall + 0.16, z));
-      tiledCone(site, x, tall + 0.24, z, TURRET_R + 0.8, 5, 11);
+      put(
+        ...tiledRoof(
+          {
+            ...{ x, y: tall + 0.24, z, r: TURRET_R + 0.8, h: 5 },
+            ...{ rows: 12, sides: 20, turned: 0 },
+          },
+          tile,
+          roll,
+        ),
+      );
       put(
         cone(0.05, 1.1, ironMat, x, tall + 5.6, z, 6),
         cyl(0.12, 0.12, ironMat, x, tall + 5.25, z, 0.16, 8),
@@ -266,7 +243,7 @@ function terrace(site) {
     [band, hx + inner, 4.6, inner],
   ])
     boards(deck, { x0, x1, z0, z1 }, y + 0.004, DECK);
-  put(deck.mesh());
+  put(deck.mesh(paint(0xffffff, "wood"), 2));
   for (const s of [-1, 1]) {
     put(box(2 * edge, 1, 0.4, stoneMat, hx, y + 0.5, s * edge));
     put(box(0.4, 1, 2 * edge, stoneMat, hx + s * edge, y + 0.5, 0));
@@ -295,6 +272,19 @@ function terrace(site) {
       );
     }
   }
+}
+
+/** its roof, with a point on top */
+function pavilionRoof(
+  /** @type {Site} */ { put, tile, roll },
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ half,
+) {
+  const roof = { x, y: y + 0.2, z: 0, r: (half + 1) * Math.SQRT2, h: 6.4 },
+    square = { rows: 15, sides: 4, turned: Math.PI / 4 };
+  put(...tiledRoof({ ...roof, ...square }, tile, roll));
+  put(cone(0.1, 1.4, ironMat, x, y + 7, 0, 6));
 }
 
 /** a tiled roof on posts, with a lantern over two benches @param {Site} site */
@@ -343,18 +333,7 @@ function pavilion(site) {
   put(
     box(2 * half + 1.1, 0.08, 2 * half + 1.1, floorMat, cx, y + tall + 0.14, 0),
   );
-  tiledCone(
-    site,
-    cx,
-    y + tall + 0.2,
-    0,
-    (half + 1) * Math.SQRT2,
-    6.4,
-    15,
-    4,
-    Math.PI / 4,
-  );
-  put(cone(0.1, 1.4, ironMat, cx, y + tall + 7, 0, 6));
+  pavilionRoof(site, cx, y + tall, half);
 }
 
 /** ivy climbing the front and the sides @param {Site} site */
@@ -448,6 +427,12 @@ function entrance({ hx, put, solid, tile }) {
 /** @param {Site} site */
 export function dressUp(site) {
   turrets(site);
+  site.put(
+    flatWalls({
+      ...site,
+      chimney: { x: site.hx - FACE - 0.4, top: site.floors * FLOOR_HEIGHT + 4 },
+    }),
+  );
   timbers(site);
   chimney(site);
   terrace(site);

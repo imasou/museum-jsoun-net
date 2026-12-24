@@ -28,10 +28,10 @@ import {
   SQUARE,
   fromPath,
 } from "./grounds.js";
+import { BANK, MIDDLE, groundHeight, heightOf, inland } from "./island.js";
 import { hallX, isCircle, solid, solids } from "./halls.js";
 import { flameMat, shine } from "./lamps.js";
 import {
-  GROUND,
   bakedMat,
   box,
   ironMat,
@@ -42,7 +42,7 @@ import {
   timberMat,
   woodMat,
 } from "./materials.js";
-import { merge } from "./merge.js";
+import { bake, merge } from "./merge.js";
 import { cone, cyl, mesh, ring, tongue, turn } from "./solids.js";
 
 const roll = dice(41),
@@ -50,13 +50,12 @@ const roll = dice(41),
 const between = (/** @type {number} */ a, /** @type {number} */ b) =>
   a + (b - a) * roll();
 const WATER = paint(0x3f7f9c),
-  ROOF = paint(0x9a5438);
+  ROOF = paint(0x9a5438, "wood");
 const STONES = [0x9c9484, 0x958d7e, 0xa39b8b, 0x8f8778].map(
   (c) => new THREE.Color(c),
 );
 
 /** @type {THREE.Mesh[]} */ const things = [];
-/** @type {THREE.Mesh[]} */ const flames = [];
 /** stand some parts at (x, z), turned `round` */
 function place(
   /** @type {THREE.Object3D[]} */ parts,
@@ -72,8 +71,7 @@ function place(
   g.scale.setScalar(size);
   g.updateMatrixWorld(true);
   g.traverse((o) => {
-    if (o instanceof THREE.Mesh)
-      (o.material === flameMat ? flames : things).push(o);
+    if (o instanceof THREE.Mesh) things.push(o);
   });
 }
 /** a round thing to bump into */
@@ -83,23 +81,41 @@ function pillar(
   /** @type {number} */ r,
   /** @type {number} */ y1,
 ) {
-  const [x0, x1, z0, z1] = [cx - r, cx + r, cz - r, cz + r];
-  solids.push({ x0, x1, z0, z1, y0: 0, y1, on: true, cx, cz, r });
+  solids.push({ ...circle(cx, cz, r, y1), y0: 0 });
 }
+/** a round solid standing on the sea floor @type {(cx: number, cz: number, r: number, y1: number) => import("./halls.js").Solid} */
+const circle = (cx, cz, r, y1) => ({
+  ...{ x0: cx - r, x1: cx + r, z0: cz - r, z1: cz + r },
+  ...{ y0: -9, y1, on: true, cx, cz, r },
+});
 
 // ---- ground and paths -------------------------------------------------------------------
-/** the lawn's own ground, fine enough for the lamps' pools of light */
-function layLawn() {
-  const [w, d] = [PLATFORM_WIDTH, PLATFORM_SOUTH - PLATFORM_NORTH];
-  const lawn = mesh(
-    new THREE.PlaneGeometry(w, d, Math.ceil(w), Math.ceil(d)),
-    paint(GROUND),
-    0,
-    0,
-    (PLATFORM_NORTH + PLATFORM_SOUTH) / 2,
-  );
-  lawn.rotation.x = -Math.PI / 2;
-  return lawn;
+/** the island: meadow, bank and beach, fine enough for the lamps' pools of light */
+function layLand() {
+  const [w, d] = [PLATFORM_WIDTH + 16, PLATFORM_SOUTH - PLATFORM_NORTH + 16];
+  const geo = new THREE.PlaneGeometry(w, d, Math.ceil(w), Math.ceil(d));
+  geo.rotateX(-Math.PI / 2).translate(0, 0, MIDDLE);
+  const p = geo.attributes.position,
+    color = new Float32Array(p.count * 3);
+  const tones = [0x4a6a34, 0xcbb78e, 0x96845f].map((c) => new THREE.Color(c)),
+    [grass, sand, wet] = tones,
+    { smoothstep } = THREE.MathUtils;
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const [x, z] = [p.getX(i), p.getZ(i)],
+      far = inland(x, z),
+      wave = Math.sin(x * 0.4 + z * 0.23) * Math.sin(z * 0.37 - x * 0.19);
+    // small dunes on the beach, none where it meets the meadow or the water
+    const dune = smoothstep(far, 1, 5) * (1 - smoothstep(far, 9, BANK));
+    p.setY(i, heightOf(far) + 0.16 * wave * dune);
+    c.copy(wet)
+      .lerp(sand, smoothstep(far, 0.4, 3.5))
+      .lerp(grass, smoothstep(far + wave * 1.2, BANK - 2.6, BANK));
+    c.toArray(color, i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(color, 3));
+  geo.computeVertexNormals();
+  return mesh(geo, paint(0xffffff, "earth"));
 }
 
 /** @param {Record<string, number[]>} corners @param {number[]} index */
@@ -108,7 +124,7 @@ function surface(corners, index) {
   for (const [name, list] of Object.entries(corners))
     geo.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
   geo.setIndex(index);
-  return mesh(geo, paint(0xffffff));
+  return mesh(geo, paint(0xffffff, "stone"));
 }
 
 /** uneven cobbles, each with a rounded top, and the grass showing between them */
@@ -161,7 +177,7 @@ function layPaths() {
       index.push(a + 2, first + sides * 3, b + 2);
     }
   };
-  for (let j = 0; 10.8 + j * size * 0.87 < 67.4; j++)
+  for (let j = 0; 10.8 + j * size * 0.87 < 75.6; j++)
     for (let i = 0; x0 + i * size < x1; i++) {
       const x = x0 + (i + (j % 2) / 2 + between(-0.12, 0.12)) * size,
         z = 10.8 + (j * 0.87 + between(-0.12, 0.12)) * size;
@@ -259,7 +275,7 @@ const mushrooms = () =>
 /** a raised bed under the windows, `long` metres of it */
 const bed = (/** @type {number} */ long) => [
   box(long, 0.32, 0.8, timberMat, 0, 0.16, 0),
-  box(long - 0.14, 0.04, 0.66, paint(0x4a3526), 0, 0.33, 0),
+  box(long - 0.14, 0.04, 0.66, paint(0x4a3526, "earth"), 0, 0.33, 0),
   ...Array.from({ length: Math.round(long * 1.7) }, (_, i) => {
     const x = ((i + 0.5) / Math.round(long * 1.7) - 0.5) * (long - 0.4);
     return i % 2
@@ -320,7 +336,7 @@ function isFree(
   /** @type {number} */ r,
   /** @type {number} */ path,
 ) {
-  if (fromPath(x, z) < path) return false;
+  if (fromPath(x, z) < path || inland(x, z) < BANK + r * 0.6) return false;
   return solids.every((s) => {
     if (s.y0 > 6) return true;
     if (isCircle(s)) return Math.hypot(x - s.cx, z - s.cz) > s.r + r;
@@ -345,7 +361,7 @@ function scatter(
   }
 }
 function plant() {
-  scatter(56, 3.6, 3.2, (x, z) => {
+  scatter(78, 3.6, 3.2, (x, z) => {
     place(
       roll() < 0.35 ? firTree(roll) : leafyTree(roll),
       x,
@@ -361,18 +377,42 @@ function plant() {
     place([boulder(r, roll)], x, z, roll() * TAU);
     pillar(x, z, r * 0.8, r * 0.85);
   });
-  scatter(70, 0.8, 0.5, (x, z) => place(flowers(), x, z, roll() * TAU));
+  scatter(95, 0.8, 0.5, (x, z) => place(flowers(), x, z, roll() * TAU));
+}
+
+/** rocks along the shore, and a few standing in the water */
+function rocks() {
+  for (let i = 0, left = 34; left && i < 4000; i++) {
+    const x = between(-1, 1) * (PLATFORM_WIDTH / 2),
+      z = between(PLATFORM_NORTH, PLATFORM_SOUTH),
+      far = inland(x, z);
+    if (far > 6 || far < -9 || Math.abs(x) < 7) continue;
+    left--;
+    const r = far < 0 ? between(1.2, 3.4) : between(0.5, 1.6),
+      y = groundHeight(x, z);
+    for (const [dx, k] of [
+      [0, 1],
+      [r * 1.1, 0.5],
+    ]) {
+      const stone = boulder(r * k, roll);
+      stone.scale.y = between(1, 1.5);
+      stone.position.y += y;
+      place([stone], x + dx, z + dx * 0.4, roll() * TAU);
+      solids.push(circle(x + dx, z + dx * 0.4, r * k * 0.8, y + r * k * 0.95));
+    }
+  }
 }
 
 furnish();
 plant();
+rocks();
 const light = shine([
   ...GROUND_LAMPS,
   ...Array.from({ length: BUILDINGS }, (_, b) => doorLamps(hallX(b))).flat(),
 ]);
-const lawn = merge([layLawn()], bakedMat, light),
+const lawn = merge([layLand()], bakedMat, light, false),
   paths = merge([layPaths()], bakedMat, light);
 lawn.castShadow = paths.castShadow = false;
 lawn.renderOrder = 2; // after the grass, which hides most of it
 scene.add(lawn, paths);
-scene.add(merge(things, bakedMat, light, false), merge(flames, flameMat));
+scene.add(...bake(things, light, false));

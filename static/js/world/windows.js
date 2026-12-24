@@ -4,7 +4,7 @@
 // itself like a block of flats.
 import * as THREE from "three";
 import { box, ironMat, paleStoneMat, timberMat, woodMat } from "./materials.js";
-import { GREENS, Leaves, clump, flower } from "./foliage.js";
+import { GREENS, Sprays, clump, flower } from "./foliage.js";
 import { cone, cyl, mesh, turn } from "./solids.js";
 
 /**
@@ -52,6 +52,32 @@ export function openings(side, b, w) {
   if (side !== "south" || w > 0) return found;
   return [...found.filter((o) => Math.abs(o.c) > 2), DOOR];
 }
+
+/**
+ * What the openings leave free of stones on the wall outside, for courses() in
+ * tiles.js. `way` is -1 where the wall is measured the other way round.
+ * @param {Opening[]} list @param {number} way
+ * @returns {(y0: number, y1: number) => [number, number][]}
+ */
+export const gapsIn = (list, way) => (y0, y1) =>
+  list.flatMap((o) => {
+    const [low, high] = [y0 - o.y, y1 - o.y],
+      r = o.w / 2;
+    if (high < (o.look === "round" ? -0.2 : 0) || low > o.h + 0.2) return [];
+    let half = r;
+    // where the opening is round, the wall comes closer
+    const middle = o.look === "round" ? o.h / 2 : o.h - r;
+    const off =
+      low > middle
+        ? low - middle
+        : o.look === "round"
+          ? Math.max(0, middle - high)
+          : 0;
+    if (o.look !== "wide") half = Math.sqrt(Math.max(0, r * r - off * off));
+    const c = o.c * way,
+      free = half + 0.2;
+    return [/** @type {[number, number]} */ ([c - free, c + free])];
+  });
 
 /** the outline of an opening, `inset` smaller all round @param {Opening} o @param {number} inset */
 function outline({ w, h, look }, inset) {
@@ -208,11 +234,11 @@ function outside({ w, h, look }, main, flowers) {
     );
     const n = Math.round(w * 3.2),
       roll = () => Math.abs(Math.sin((seed += 12.9898) * 43.7585)) % 1;
-    const green = new Leaves();
+    const green = new Sprays();
     for (let i = 0; i < n; i++) {
       const x = ((i + 0.5) / n - 0.5) * w * 0.88;
       const at = new THREE.Vector3(x, 0.02, 0.52);
-      clump(green, at, 0.17, GREENS[i % 3], roll, 0.13, 0.7);
+      clump(green, at, 0.17, GREENS[i % 3], roll, 0.2, 0.7);
       if (i % 3 !== 1)
         for (const part of flower(
           roll,
@@ -226,7 +252,7 @@ function outside({ w, h, look }, main, flowers) {
           parts.push(part);
         }
     }
-    parts.push(green.mesh());
+    parts.push(green.sprays());
   }
   return parts;
 }

@@ -5,16 +5,8 @@
 // module's colour.
 import * as THREE from "three";
 import { flameMat } from "./lamps.js";
-import {
-  bakedMat,
-  box,
-  cloth,
-  ironMat,
-  paint,
-  timberMat,
-  woodMat,
-} from "./materials.js";
-import { merge } from "./merge.js";
+import { box, cloth, ironMat, paint, timberMat, woodMat } from "./materials.js";
+import { bake } from "./merge.js";
 import * as furniture from "./furniture.js";
 import { mesh } from "./solids.js";
 import { Tiles, boards, shades } from "./tiles.js";
@@ -91,7 +83,7 @@ export class Flat {
     set("position", this.position);
     set("color", this.color);
     geo.computeVertexNormals();
-    return mesh(geo, paint(0xffffff));
+    return mesh(geo, paint(0xffffff, "cloth"));
   }
 }
 
@@ -143,14 +135,13 @@ function layFloor({ hue, w, b, hx, base, height, rings, half, east }) {
     colors = [field, new THREE.Color(0xd9cdb4), field, field];
   for (const [x, z] of rings)
     layRug(rugs, hx + x, z, base + 0.03, (w + b) % 2 ? 8 : 40, colors);
-  return [planks.mesh(), rugs.mesh()];
+  return [planks.mesh(paint(0xffffff, "wood"), 2), rugs.mesh()];
 }
 
 // ---- the room ---------------------------------------------------------------------------
-/** puts things on one floor and keeps their meshes, flames apart */
+/** puts things on one floor and keeps their meshes */
 class Room {
   /** @type {THREE.Mesh[]} */ things = [];
-  /** @type {THREE.Mesh[]} */ flames = [];
   /** @param {Floor} floor @param {Block} solid */
   constructor(floor, solid) {
     this.floor = floor;
@@ -164,8 +155,7 @@ class Room {
     g.rotation.y = round;
     g.updateMatrixWorld(true);
     g.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      (o.material === flameMat ? this.flames : this.things).push(o);
+      if (o instanceof THREE.Mesh) this.things.push(o);
     });
   }
   /** you cannot walk through this box round (x, z) */
@@ -341,5 +331,5 @@ export function decorate(group, floor, solid, light) {
   panel(room);
   settleIn(room, paintsFor(floor.hue));
   room.things.push(...layFloor(floor));
-  group.add(merge(room.things, bakedMat, light), merge(room.flames, flameMat));
+  group.add(...bake(room.things, light));
 }

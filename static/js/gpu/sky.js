@@ -1,5 +1,6 @@
 // @ts-check
 // Sky and sea in node form (the GLSL is in world/sky.js).
+import { MIDDLE, SHAPE } from "../world/island.js";
 import {
   BackSide,
   Break,
@@ -36,11 +37,7 @@ import {
   vec4,
 } from "three";
 import { layoutFn } from "./math.js";
-import {
-  PLATFORM_NORTH,
-  PLATFORM_SOUTH,
-  PLATFORM_WIDTH,
-} from "../core/config.js";
+import {} from "../core/config.js";
 import { cloudDensity, cloudSun } from "./cloud.js";
 import {
   bodyUp,
@@ -67,7 +64,7 @@ function cloudLayer(dir, ang, col) {
     const t0 = float(35).sub(cameraPosition.y).div(dir.y);
     const dt = float(60).div(dir.y).div(skySteps);
     const grain = dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715));
-    const jitter = fract(fract(grain).mul(52.9829189));
+    const jitter = fract(fract(grain).mul(52.9829189)).mul(0.5).add(0.25);
     const trans = float(1).toVar();
     const lit = float(0).toVar();
     Loop(12, (/** @type {{ i: TSLNode }} */ { i }) => {
@@ -268,11 +265,19 @@ const swellAt = layoutFn(
 );
 const swell = (/** @type {TSLNode} */ p) => swellAt(p, cloudTime);
 
-const ROCK_C = vec2(0, (PLATFORM_NORTH + PLATFORM_SOUTH) / 2);
-const ROCK_HALF = vec2(
-  PLATFORM_WIDTH / 2,
-  (PLATFORM_SOUTH - PLATFORM_NORTH) / 2,
-);
+// the twin of SHORE_GLSL in world/island.js
+function inland(/** @type {TSLNode} */ p) {
+  const { HALF_X, HALF_Z, BAYS, POWER } = SHAPE,
+    q = p.sub(vec2(0, MIDDLE)),
+    r = length(q).add(0.001),
+    a = atan2(q.y, q.x);
+  const s = pow(q.div(vec2(HALF_X, HALF_Z)).abs(), vec2(POWER));
+  const edge = r.div(max(pow(s.x.add(s.y), 1 / POWER), 0.001));
+  return BAYS.reduce(
+    (sum, [n, high, at]) => sum.add(sin(a.mul(n).add(at)).mul(high)),
+    /** @type {TSLNode} */ (edge),
+  ).sub(r);
+}
 
 const seaColour = Fn(() => {
   // the sea is drawn on a square grid (see nodes.js): cut it back to the round
@@ -295,24 +300,27 @@ const seaColour = Fn(() => {
       .mul(still)
       .negate();
   const n = normalize(vec3(slope(e, 0), 1, slope(0, e)));
-  const qd = vp.xz.sub(ROCK_C).abs().sub(ROCK_HALF);
-  const dr = length(max(qd, 0)); // distance from the foot of the cliff
+  const dr = max(inland(vp.xz).negate(), 0); // distance from the beach
   const patches = fbm2(vp.xz.mul(0.012).add(3));
   const col = mix(
     vec3(0.002, 0.014, 0.085),
     vec3(0.006, 0.07, 0.24),
     smoothstep(0.25, 0.7, patches),
   ).toVar();
-  col.assign(mix(col, vec3(0.02, 0.26, 0.36), exp(dr.mul(-0.05)).mul(0.75)));
+  col.assign(mix(col, vec3(0.03, 0.3, 0.36), exp(dr.mul(-0.06)).mul(0.8)));
   const fres = pow(oneMinus(max(dot(n, V), 0)), 5);
   col.assign(mix(col, vec3(0.62, 0.76, 0.98), clamp(fres.mul(0.8), 0, 1)));
-  const foam = oneMinus(smoothstep(0, 2.5, dr))
+  col.assign(mix(col, vec3(0.5, 0.6, 0.52), exp(dr.mul(-0.45)).mul(0.55)));
+  const wave = dr
+    .add(noise2(vp.xz.mul(0.35).add(cloudTime.mul(0.12))).mul(0.9))
+    .add(sin(cloudTime.mul(0.7).add(noise2(vp.xz.mul(0.12)).mul(6))).mul(0.5));
+  const foam = oneMinus(smoothstep(0.5, 1.7, wave))
+    .add(oneMinus(smoothstep(0, 0.5, wave.sub(3.6).abs())).mul(0.5))
     .mul(
-      noise2(vp.xz.mul(0.8).add(cloudTime.mul(0.3)))
-        .mul(0.5)
-        .add(0.5),
-    )
-    .mul(0.8);
+      noise2(vp.xz.mul(2.2).add(cloudTime.mul(0.3)))
+        .mul(0.55)
+        .add(0.45),
+    );
   col.assign(mix(col, vec3(1), foam));
   const sunny = cloudSun(vp); // 1 in sunlight, less under a cloud
   col.mulAssign(mix(0.6, 1, sunny));

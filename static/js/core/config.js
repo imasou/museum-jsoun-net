@@ -40,9 +40,9 @@ export const BUILDINGS = Math.max(1, MODULES.length),
   FLOOR_HEIGHT = HALL_HEIGHT + 0.4,
   STOREYS = Math.max(1, ...MODULES.map((m) => m.weeks.length)),
   PALACE_TOP = STOREYS * FLOOR_HEIGHT + 11, // the highest roof, with room to spare
-  PLATFORM_WIDTH = BUILDINGS * HALL_SPACING + 40,
-  PLATFORM_NORTH = -24,
-  PLATFORM_SOUTH = 70; // the platform: x within +-PW/2, z from PZ0 to PZ1
+  PLATFORM_WIDTH = BUILDINGS * HALL_SPACING + 80,
+  PLATFORM_NORTH = -48,
+  PLATFORM_SOUTH = 94; // the box the island fits in (world/island.js): x within +-PLATFORM_WIDTH / 2
 export const START = {
   x: 0,
   z: 62,
@@ -60,7 +60,7 @@ export const SPEED = 6.5,
   FOCUS_ZOOM = 0.5,
   ZOOM_STEP = 1.0; // the z key zooms the view in and out (binoculars)
 export const BACKGROUND = 0xffffff;
-export const OCEAN_Y = -1;
+export const OCEAN_Y = -2.4;
 // day and night: the sun goes once round in DAY_LEN seconds (noon to midnight 10 min, midnight to noon 10 min). It rises in the east (+x),
 // stands in the south (+z) at noon and sets in the west. The moon is opposite it. SUNDIR points at whichever of the two is up.
 export const DAY_LEN = 1200,

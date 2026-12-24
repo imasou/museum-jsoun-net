@@ -11,6 +11,7 @@ import {
 import { doorLamps } from "../world/castle.js";
 import { GROUND_LAMPS, PATHS, fromPath } from "../world/grounds.js";
 import { HALL_COUNT, hallX, isCircle, solids } from "../world/halls.js";
+import { BANK, inland } from "../world/island.js";
 import { REACH, shine } from "../world/lamps.js";
 
 // ---- grass and wind -------------------------------------------------------------------
@@ -18,9 +19,9 @@ import { REACH, shine } from "../world/lamps.js";
 // blades out from under halls, blocks and stairs (and right up to their feet). Wind rolls broad gusts downwind (the same way the clouds drift); blades lean
 // and flutter with them, brighten as they bend, and stay flattened behind you for a few seconds. Pale motes drift downwind through the air.
 export const WIND = new THREE.Vector2(-0.95, -0.32); // the way the wind blows (and the clouds go)
-const MPX = 8,
+const MPX = 6,
   MW = Math.ceil(PLATFORM_WIDTH * MPX),
-  MD = Math.ceil((PLATFORM_SOUTH - PLATFORM_NORTH) * MPX); // grass mask: 8 pixels per metre, so grass meets the edge of every object
+  MD = Math.ceil((PLATFORM_SOUTH - PLATFORM_NORTH) * MPX); // grass mask: 6 pixels per metre, so grass meets the edge of every object
 const maskData = new Uint8Array(MW * MD).fill(255);
 const clearRect = (
   /** @type {number} */ x0,
@@ -80,30 +81,14 @@ for (const stretch of PATHS)
     const ragged = 0.1 * Math.sin(x * 3.1 + z * 1.7) * Math.sin(z * 4.3 - x);
     if (fromPath(x, z) < ragged - 0.1) maskData[p] = 0;
   });
-clearRect(
-  -PLATFORM_WIDTH / 2 - 1,
-  PLATFORM_NORTH - 1,
-  PLATFORM_WIDTH / 2 + 1,
-  PLATFORM_NORTH + 0.1,
-);
-clearRect(
-  -PLATFORM_WIDTH / 2 - 1,
-  PLATFORM_SOUTH - 0.1,
-  PLATFORM_WIDTH / 2 + 1,
-  PLATFORM_SOUTH + 1,
-); // a thin bare rim at the edge
-clearRect(
-  -PLATFORM_WIDTH / 2 - 1,
-  PLATFORM_NORTH - 1,
-  -PLATFORM_WIDTH / 2 + 0.1,
-  PLATFORM_SOUTH + 1,
-);
-clearRect(
-  PLATFORM_WIDTH / 2 - 0.1,
-  PLATFORM_NORTH - 1,
-  PLATFORM_WIDTH / 2 + 1,
-  PLATFORM_SOUTH + 1,
-);
+// the bank down to the beach, where the grass thins out in tufts
+for (let j = 0, p = 0; j < MD; j++)
+  for (let i = 0; i < MW; i++, p++) {
+    const x = (i + 0.5) / MPX - PLATFORM_WIDTH / 2,
+      z = (j + 0.5) / MPX + PLATFORM_NORTH;
+    const ragged = Math.sin(x * 0.9 + z * 0.5) * Math.sin(z * 1.1 - x * 0.4);
+    if (inland(x, z) < BANK - 0.4 + ragged * 0.9) maskData[p] = 0;
+  }
 // Beside the mask, which way blades fan out near an object: how much freer the
 // lawn is 0.3 m to one side than to the other. Worked out once here, it costs a
 // blade one lookup instead of five.

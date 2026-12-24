@@ -26,7 +26,7 @@ const dice = (seed) => () =>
 
 const cream = paint(0xf3e6c8),
   brass = paint(0xb08a42),
-  clay = paint(0x9a5a40);
+  clay = paint(0x9a5a40, "stone");
 const SPINES = [
   0x7d3a34, 0x3c566c, 0x4d6240, 0x9c7a3c, 0x5c4663, 0xc4b491, 0x453830,
 ].map((c) => paint(c));

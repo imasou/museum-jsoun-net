@@ -6,9 +6,6 @@ import {
   HALL_HALF,
   HALL_HEIGHT,
   HALL_SPACING,
-  PLATFORM_NORTH,
-  PLATFORM_SOUTH,
-  PLATFORM_WIDTH,
   TABLE_HEIGHT,
   U_RAYCOL,
   U_RAYK,
@@ -18,7 +15,6 @@ import {
   bakedMat,
   blockMat,
   box,
-  cliffMat,
   floorMat,
   paint,
   stoneMat,
@@ -31,19 +27,20 @@ import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
 import { beam, limitBeams, settleBeams, shaftMat } from "./shafts.js";
 import * as THREE from "three";
-import { cone, mesh, turned } from "./solids.js";
+import { cone, turned } from "./solids.js";
 import { makeObj } from "./items.js";
-import { merge } from "./merge.js";
+import { bake, merge } from "./merge.js";
 import { shareCloud } from "./clouds.js";
 import { dressUp, doorLamps } from "./castle.js";
 import { GROUND_LAMPS } from "./grounds.js";
-import { buildingLight, flameMat } from "./lamps.js";
+import { buildingLight } from "./lamps.js";
 import { openings, windowParts } from "./windows.js";
+import { DEEP, heightOf, inland } from "./island.js";
 import { signsFor } from "./signs.js";
 import { decorate, dice, lampsOn, paintsFor } from "./decor.js";
 
 // ---- the playground ------------------------------------------------------------------
-// One flat platform in the sea. Each module is a building in a row along the north edge, one floor (a plain hall
+// An island in the sea (island.js), level in the middle. Each module is a building in a row along the north edge, one floor (a plain hall
 // with windows) per week, joined by stairs. South of them are the grounds (garden.js).
 /**
  * A box (x0, z0, x1, z1) or a circle (cx, cz, r); both have a height range y0..y1.
@@ -71,12 +68,10 @@ export const floorY = (/** @type {number} */ w) => w * FLOOR_HEIGHT;
 /** the floor (index into ROOMS) of building b, week w, or -1 */
 export const floorIndex = (/** @type {number} */ b, /** @type {number} */ w) =>
   ROOMS.findIndex((f) => f.module === b && f.week === w);
-export const baseAt = (/** @type {number} */ x, /** @type {number} */ z) =>
-  Math.abs(x) <= PLATFORM_WIDTH / 2 &&
-  z >= PLATFORM_NORTH &&
-  z <= PLATFORM_SOUTH
-    ? 0
-    : -Infinity;
+export const baseAt = (/** @type {number} */ x, /** @type {number} */ z) => {
+  const d = inland(x, z);
+  return d > DEEP ? heightOf(d) : -Infinity;
+};
 
 /**
  * @param {number} x0
@@ -97,10 +92,7 @@ const still = [];
 /** put the blocks and stairs made so far in the scene as one mesh, and any flames as another
  * @param {import("./lamps.js").LampLight} light */
 function settle(light) {
-  const flames = still.filter((m) => m.material === flameMat),
-    rest = still.filter((m) => m.material !== flameMat);
-  scene.add(merge(rest, bakedMat, light));
-  if (flames.length) scene.add(merge(flames, flameMat));
+  scene.add(...bake(still, light));
   still.length = 0;
 }
 const pieces = (/** @type {number} */ metres) =>
@@ -159,21 +151,6 @@ function wall(axis, f, a0, a1, y0, y1, t, ops = [], mat = wallMat) {
     });
   put(cur, a1, y0, y1);
 }
-
-const platform = mesh(
-  new THREE.BoxGeometry(PLATFORM_WIDTH, 16, PLATFORM_SOUTH - PLATFORM_NORTH),
-  cliffMat,
-  0,
-  -8,
-  (PLATFORM_NORTH + PLATFORM_SOUTH) / 2,
-); // the platform: pale stone down the sides; its top, the lawn, is in garden.js
-platform.geometry.clearGroups();
-platform.geometry.setIndex(
-  [...(platform.geometry.index?.array ?? [])].filter(
-    (_, i) => i < 12 || i > 17,
-  ),
-);
-scene.add(platform);
 
 // -- the halls
 export const HALL_INNER = HALL_HALF - WALL_THICKNESS / 2; // distance from a hall's centre to its inner wall faces
@@ -633,7 +610,7 @@ function build(/** @type {number} */ b) {
   const span = 2 * HALL_HALF + WALL_THICKNESS;
   still.push(box(span, 0.02, span, floorMat, hx, 0, 0)); // the ground floor, 1 cm proud of the lawn (visual only)
   dressUp({
-    ...{ hx, floors: n, tile: paint(tile), roll: dice(b + 7) },
+    ...{ b, hx, floors: n, tile: paint(tile, "wood"), roll: dice(b + 7) },
     put: (...parts) => still.push(...parts),
     solid: (o) => solid(o.x0, o.z0, o.x1, o.z1, o.y0, o.y1),
     pillar: (cx, cz, r, y0, y1) => {

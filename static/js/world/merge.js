@@ -3,6 +3,9 @@
 // shadows), so whatever never moves is baked into one mesh per material.
 import * as THREE from "three";
 import { FLOOR_HEIGHT } from "../core/config.js";
+import { grainOn } from "./grain.js";
+import { flameMat } from "./lamps.js";
+import { bakedMat, leafMat } from "./materials.js";
 
 /** darker where walls and furniture meet the floor or the ceiling
  * @param {number} y @param {number} up how far the surface faces up
@@ -45,6 +48,7 @@ function lightUp(
  * @param {boolean} [indoors] whether there are ceilings to be darker under
  */
 export function merge(meshes, material, light = null, indoors = true) {
+  const leafy = material === leafMat;
   let vertices = 0,
     corners = 0;
   for (const { geometry: g } of meshes) {
@@ -55,12 +59,19 @@ export function merge(meshes, material, light = null, indoors = true) {
     normal = new Float32Array(vertices * 3),
     color = light ? new Float32Array(vertices * 3) : null,
     lamp = new Float32Array(light ? vertices : 0),
+    grain = new Int16Array(light && !leafy ? vertices * 4 : 0),
+    uv = new Float32Array(leafy ? vertices * 2 : 0),
     index = new Uint32Array(corners);
   let v = 0,
     c = 0;
   for (const mesh of meshes) {
     const g = mesh.geometry;
     mesh.updateWorldMatrix(true, false);
+    if (grain.length) {
+      const made = /** @type {THREE.Material} */ (mesh.material).userData.grain;
+      grainOn(g, made ?? "none", grain, v, mesh.matrixWorld);
+    }
+    if (leafy) uv.set(g.attributes.uv.array, v * 2);
     g.applyMatrix4(mesh.matrixWorld); // each solid has a geometry of its own
     const n = g.attributes.position.count;
     position.set(g.attributes.position.array, v * 3);
@@ -84,8 +95,27 @@ export function merge(meshes, material, light = null, indoors = true) {
   geo.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
   if (color) geo.setAttribute("color", new THREE.BufferAttribute(color, 3));
   if (light) geo.setAttribute("lamp", new THREE.BufferAttribute(lamp, 1));
+  if (grain.length)
+    geo.setAttribute("grain", new THREE.BufferAttribute(grain, 4, true));
+  if (leafy) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   const out = new THREE.Mesh(geo, material);
   out.castShadow = out.receiveShadow = true;
   return out;
+}
+
+/** merge everything in one place: a mesh of solids, one of leaves, one of flames
+ * @param {THREE.Mesh[]} meshes @param {import("./lamps.js").LampLight} light */
+export function bake(meshes, light, indoors = true) {
+  const of = (/** @type {THREE.Material} */ m) =>
+    meshes.filter((o) => o.material === m);
+  const [leaves, flames] = [of(leafMat), of(flameMat)],
+    solids = meshes.filter(
+      (o) => o.material !== leafMat && o.material !== flameMat,
+    );
+  const baked = [];
+  if (solids.length) baked.push(merge(solids, bakedMat, light, indoors));
+  if (leaves.length) baked.push(merge(leaves, leafMat, light, indoors));
+  if (flames.length) baked.push(merge(flames, flameMat));
+  return baked;
 }

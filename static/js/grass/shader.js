@@ -24,11 +24,12 @@ export const VERTEX_BODY = `#include <begin_vertex>
           vec4 lawn = lawnAt(root);
           vLamp = lawn.w * (0.45 + 0.55 * position.y);   // lamplight, less of it down among the blades
           float live = clamp((f * 1.2 - r) * 5.0, 0.0, 1.0) * lawn.x;   // and none under objects: grass runs right up to their feet
-          float wS = 1.0 + dist * 0.1, hS = 1.0 + dist / 70.0;   // blades get wider and taller with distance, the same for every ring, so coverage holds up
+          float wS = 1.0 + dist * 0.15, hS = 1.0 + dist / 70.0;   // blades get wider and taller with distance, the same for every ring, so coverage holds up
           vec2 ep = gTrail > 0.5 ? lawn.yz : vec2(0.0);   // near an object, blades fan away from it instead of poking through it
           vec4 tv = gTrail > 0.5 ? texture2D(grassTrail, root / 64.0) : vec4(0.0);   // trampled? (xy: pushed away from your path, z: how flat)
           float t = position.y;
-          float H0 = (0.3 + 0.45 * seed.z) * hS * live;
+          float patchy = 0.5 + 0.5 * sin(root.x * 0.31 + 2.0 * sin(root.y * 0.17)) * sin(root.y * 0.27 + 1.3);   // longer, drier grass grows in patches
+          float H0 = (0.26 + 0.3 * seed.z + 0.34 * seed.w * seed.w * patchy) * hS * live;
           float H = H0 * (1.0 - 0.8 * tv.z);
           float yaw = fract(seed.z * 91.7 + seed.w * 13.1) * 6.2832;
           vec2 across = vec2(cos(yaw), sin(yaw));
@@ -39,10 +40,12 @@ export const VERTEX_BODY = `#include <begin_vertex>
           float flutter = 0.07 * sin(ph * 0.9 + seed.w * 40.0 + cloudTime * 2.0);
           float bend = t * t;
           vec3 p = vec3(root.x, 0.0, root.y);
-          p.xz += across * position.x * (0.075 + 0.04 * seed.w) * wS * live;
+          p.xz += across * position.x * (0.042 + 0.034 * seed.w) * wS * live;
           p.xz += (wd * (lean + flutter) * H + tv.xy * H0 * 0.7 + ep * H0 * 0.9) * bend;
           p.y = t * H - (lean + length(tv.xy) * 0.6) * bend * H * 0.3;
           transformed = p;
+          float dry = smoothstep(0.62, 1.0, seed.w * 0.55 + patchy * 0.5);
+          vColor = mix(vColor, vec3(0.42, 0.33, 0.13) * (0.35 + t), dry * 0.75) * (0.78 + 0.44 * r);   // no two blades quite alike
           vColor = mix(vColor, vec3(${GROUND_LIN}), smoothstep(20.0, 110.0, dist) * 0.65);   // far blades melt into the lawn colour
           vColor *= 1.0 + 0.5 * (gust - 0.35) * t;   // blades brighten as a gust bends them: the wind shows as light rolling over the lawn
         }`;

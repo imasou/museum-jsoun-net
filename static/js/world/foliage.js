@@ -2,7 +2,7 @@
 // Leaves, and what is made of them: bushes, trees, ivy and flowers. A leaf is a
 // folded diamond, dark at its stalk and bright at its tip, like the grass.
 import * as THREE from "three";
-import { paint } from "./materials.js";
+import { leafMat, paint } from "./materials.js";
 import { ball, cyl, mesh } from "./solids.js";
 import { Gather } from "./tiles.js";
 
@@ -10,9 +10,9 @@ const TAU = Math.PI * 2;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** @typedef {[THREE.ColorRepresentation, THREE.ColorRepresentation]} Shades dark and bright */
 export const GREENS = /** @type {Shades[]} */ ([
-  [0x35502c, 0x8faa58],
-  [0x3a5a30, 0x83a352],
-  [0x47592b, 0xa9b163],
+  [0x48683a, 0xa9c46a],
+  [0x4b7039, 0x9cbd62],
+  [0x5a6f38, 0xbcc474],
 ]);
 export const FIR = /** @type {Shades} */ ([0x2a5f48, 0x8cc47c]);
 const PETALS = /** @type {Shades[]} */ ([
@@ -21,8 +21,8 @@ const PETALS = /** @type {Shades[]} */ ([
   [0xc9bfd6, 0xf6f2e6],
   [0x5c4590, 0xa98fd0],
 ]);
-const bark = paint(0x67503f),
-  rock = paint(0x857d70),
+const bark = paint(0x6b5a4a, "bark"),
+  rock = paint(0x8a8276, "stone"),
   stalk = paint(0x4f7a35),
   pollen = paint(0xf0b83c);
 
@@ -57,76 +57,75 @@ export class Leaves extends Gather {
   }
 }
 
-/** a round clump of leaves: a lumpy green ball, and leaves growing out of it that
- * lie over each other like feathers, all brighter towards the top
- * @param {Leaves} leaves @param {THREE.Vector3} middle @param {number} r
- * @param {Shades} shades @param {() => number} roll */
-export function clump(leaves, middle, r, shades, roll, leaf = 0.42, thick = 1) {
-  const n = Math.round((thick * 9 * r * r) / (leaf * leaf));
+/** sprays of leaves: each a flat picture of a twig (leaves-map.js) */
+export class Sprays extends Gather {
+  /** @type {number[]} */ uv = [];
+  /**
+   * @param {THREE.Vector3} at where the stem starts
+   * @param {THREE.Vector3} along which way it grows, as long as the spray
+   * @param {THREE.Vector3} side to its right, half its width
+   * @param {THREE.Vector3} face the way it looks, for the light
+   * @param {THREE.Color} root @param {THREE.Color} tip
+   */
+  add(at, along, side, face, root, tip, fir = false) {
+    const n = this.count,
+      left = fir ? 0.5 : 0;
+    for (const [s, t] of [
+      [-1, 0],
+      [1, 0],
+      [-1, 1],
+      [1, 1],
+    ]) {
+      const p = at.clone().addScaledVector(side, s).addScaledVector(along, t);
+      this.corner(p, face, t ? tip : root);
+      this.uv.push(left + (s < 0 ? 0.002 : 0.498), t);
+    }
+    this.index.push(n, n + 1, n + 3, n, n + 3, n + 2);
+  }
+  sprays() {
+    const m = this.mesh(leafMat);
+    m.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
+    return m;
+  }
+}
+
+/** a head of leaves: twigs growing outwards from all through it, darker inside
+ * and below @param {Sprays} leaves @param {THREE.Vector3} middle @param {number} r
+ * @param {Shades} shades @param {() => number} roll @param {number} long of a twig */
+export function clump(leaves, middle, r, shades, roll, long, thick = 1) {
+  const n = Math.round((thick * 26 * r * r) / (long * long)) + 4;
   const [dark, bright] = shades.map((c) => new THREE.Color(c));
-  const sunny = (/** @type {number} */ y) =>
-    0.38 + 0.5 * Math.max(0, 0.45 + 0.55 * y);
-  const deep = (/** @type {number} */ y) =>
-    dark
-      .clone()
-      .multiplyScalar(0.8)
-      .lerp(bright, 0.5 * sunny(y));
-  ballOf(leaves, middle, r, deep);
   for (let i = 0; i < n; i++) {
     const y = 1 - (2 * (i + 0.5)) / n,
-      a = i * 2.39996 + roll() * 0.6,
+      a = i * 2.39996 + roll() * 0.9,
       s = Math.sqrt(1 - y * y);
-    const out = V(s * Math.cos(a), y, s * Math.sin(a));
-    // the stalk is inside the ball; the leaf lies down its side, its tip lifting
-    const at = middle.clone().addScaledVector(out, r * 0.84);
-    const along = V((roll() - 0.5) * 0.9, -0.8, (roll() - 0.5) * 0.9);
-    along
-      .addScaledVector(out, -along.dot(out))
-      .setLength(1)
-      .addScaledVector(out, 0.5 + roll() * 0.3)
-      .setLength(leaf * (0.85 + roll() * 0.45));
-    const sun = sunny(y) + roll() * 0.2;
+    const out = V(s * Math.cos(a), y, s * Math.sin(a)),
+      deep = 0.15 + 0.85 * Math.sqrt(roll()); // how near the outside it ends
+    const along = out
+      .clone()
+      .add(V((roll() - 0.5) * 1.5, (roll() - 0.3) * 0.9, (roll() - 0.5) * 1.5))
+      .setLength(long * (0.8 + roll() * 0.4));
+    const at = middle
+      .clone()
+      .addScaledVector(out, r * deep * 0.95)
+      .addScaledVector(along, -0.55);
+    const side = V(roll() - 0.5, roll() - 0.5, roll() - 0.5)
+      .cross(along)
+      .setLength(long * 0.5);
+    const sun = (0.25 + 0.75 * deep) * (0.6 + 0.4 * y) * (0.75 + roll() * 0.4);
+    const face = out
+      .clone()
+      .add(V(0, 0.45, 0))
+      .normalize();
     leaves.add(
       at,
       along,
-      out,
-      leaf * (0.62 + roll() * 0.25),
-      deep(y), // it grows out of the ball, so starts in its colour
-      deep(y).lerp(bright, Math.min(1, sun * sun)),
+      side,
+      face,
+      dark.clone().multiplyScalar(0.5 + 0.4 * sun),
+      dark.clone().lerp(bright, Math.max(0, Math.min(1, sun * 1.1))),
     );
   }
-}
-/** the ball a clump grows on
- * @param {Leaves} leaves @param {THREE.Vector3} middle @param {number} r
- * @param {(y: number) => THREE.Color} tone */
-function ballOf(leaves, middle, r, tone) {
-  const [round, high] = r > 0.6 ? [14, 9] : [8, 5],
-    first = leaves.count;
-  for (let j = 0; j <= high; j++)
-    for (let i = 0; i <= round; i++) {
-      const [t, a] = [(j / high) * Math.PI, (i / round) * TAU];
-      const out = V(
-        Math.sin(t) * Math.cos(a),
-        Math.cos(t),
-        Math.sin(t) * Math.sin(a),
-      );
-      const lump = 0.9 + 0.045 * Math.sin(a * 5 + j * 2.4) * Math.sin(t);
-      leaves.corner(
-        middle.clone().addScaledVector(out, r * lump),
-        out,
-        tone(out.y),
-      );
-      if (!i || !j) continue;
-      const k = first + j * (round + 1) + i;
-      leaves.index.push(
-        k,
-        k - round - 2,
-        k - 1,
-        k,
-        k - round - 1,
-        k - round - 2,
-      );
-    }
 }
 
 /** a small bush, for pots and flower beds */
@@ -138,11 +137,11 @@ export function bush(
   z = 0,
   kind = 0,
 ) {
-  const leaves = new Leaves(),
+  const leaves = new Sprays(),
     at = V(x, y, z),
     shades = GREENS[kind % GREENS.length];
-  clump(leaves, at, r, shades, roll, Math.max(0.1, r * 0.42), 0.8);
-  return [leaves.mesh()];
+  clump(leaves, at, r * 0.85, shades, roll, Math.max(0.16, r * 0.75), 1.4);
+  return [leaves.sprays()];
 }
 
 /** a trunk that leans a little, with roots spreading at its foot */
@@ -189,7 +188,7 @@ export function leafyTree(roll) {
   const tall = 2.7 + roll() * 0.9,
     lean = V((roll() - 0.5) * 1.1, 0, (roll() - 0.5) * 1.1),
     shades = GREENS[Math.floor(roll() * GREENS.length)];
-  const leaves = new Leaves(),
+  const leaves = new Sprays(),
     top = V(lean.x, tall, lean.z);
   /** @type {THREE.Object3D[]} */
   const parts = [trunk(0.34, tall + 0.7, lean)];
@@ -225,10 +224,10 @@ export function leafyTree(roll) {
           V((roll() - 0.5) * 1.7, 0.15 + roll() * 0.5, (roll() - 0.5) * 1.7),
         );
       parts.push(branch(elbow, twig, 0.05));
-      clump(leaves, twig, 0.42 + roll() * 0.2, shades, roll, 0.22, 0.62);
+      clump(leaves, twig, 0.42 + roll() * 0.2, shades, roll, 0.75, 1.7);
     }
   }
-  return [...parts, leaves.mesh()];
+  return [...parts, leaves.sprays()];
 }
 
 /** a weathered boulder: a ball worn down by a dozen flat faces @param {() => number} roll */
@@ -261,12 +260,12 @@ export function boulder(/** @type {number} */ r, roll) {
 
 /** a fir: rows of drooping boughs @param {() => number} roll */
 export function firTree(roll) {
-  const leaves = new Leaves(),
+  const leaves = new Sprays(),
     high = 6.3 + roll() * 1.6,
-    rows = 11;
+    rows = 14;
   const [dark, bright] = FIR.map((c) => new THREE.Color(c));
   /** @type {THREE.Object3D[]} */
-  const parts = [trunk(0.27, high * 0.6, V())];
+  const parts = [trunk(0.27, high * 0.8, V())];
   for (let k = 0; k < rows; k++) {
     const t = k / rows,
       r = 2.05 * (1 - t) ** 0.85 + 0.12,
@@ -287,24 +286,26 @@ export function firTree(roll) {
         .add(V(0, -0.42 * long - 0.1, 0));
       const face = V(out.x * 0.6, 0.85, out.z * 0.6).normalize();
       const tone = 0.75 + roll() * 0.35;
+      const wide = 0.24 + long * 0.26;
       leaves.add(
         at,
-        along,
+        along.multiplyScalar(1.08),
+        V(-out.z * wide, 0, out.x * wide),
         face,
-        0.3 + r * 0.24,
-        dark.clone().multiplyScalar(0.7),
-        dark.clone().lerp(bright, (0.45 + 0.5 * t) * tone),
+        dark.clone().multiplyScalar(0.55),
+        dark.clone().lerp(bright, (0.4 + 0.5 * t) * tone),
+        true,
       );
     }
   }
   const core = mesh(
-    new THREE.ConeGeometry(1.0, high - 2, 9),
-    paint(FIR[0]),
+    new THREE.ConeGeometry(0.5, high - 2.4, 9),
+    paint(0x1d3b2e),
     0,
-    high / 2 + 1.2,
+    high / 2 + 1.3,
     0,
   );
-  return [...parts, core, leaves.mesh()];
+  return [...parts, core, leaves.sprays()];
 }
 
 /** a flower with petals and two leaves, its head at height `tall` */

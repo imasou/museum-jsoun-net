@@ -2,6 +2,7 @@
 // The cloud field shared by sky, ground, sea and shafts.
 import { SUNDIR, U_LAMP, glowMats } from "../core/config.js";
 import * as THREE from "three";
+import { GRAIN_GLSL, NOISE } from "./grain.js";
 
 // ---- the cloud field, shared by everything that has to agree about it: the sky draws the clouds, and the ground, the sea and the light shafts
 // ask the same function how much cloud sits between a point and the sun. Positions are world positions, so a cloud overhead really shades what is under it.
@@ -76,12 +77,51 @@ function addLamplight(sh) {
       "#include <emissivemap_fragment>\ntotalEmissiveRadiance = diffuseColor.rgb * (totalEmissiveRadiance + lampColor * vLamp);",
     );
 }
+/** the unevenness of stone, wood and earth (world/grain.js)
+ * @param {{ uniforms: any, vertexShader: string, fragmentShader: string }} sh */
+function addGrain(sh) {
+  sh.uniforms.noise = NOISE;
+  sh.vertexShader = sh.vertexShader
+    .replace(
+      "#include <common>",
+      "#include <common>\nattribute vec4 grain; varying vec4 vGrain;",
+    )
+    .replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvGrain = grain;",
+    );
+  sh.fragmentShader = sh.fragmentShader
+    .replace("#include <common>", "#include <common>\n" + GRAIN_GLSL)
+    .replace(
+      "#include <color_fragment>",
+      "#include <color_fragment>\ndiffuseColor.rgb *= grainTone();",
+    )
+    .replace(
+      "#include <normal_fragment_maps>",
+      "#include <normal_fragment_maps>\nnormal = grainBump(normal, -vViewPosition, faceDirection);",
+    );
+}
+/** leaves are lit by the side of the tree they are on, whichever face you see
+ * @param {{ fragmentShader: string }} sh */
+function addLeafLight(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace(
+    "#include <normal_fragment_begin>",
+    "#include <normal_fragment_begin>\nnormal = normalize(vNormal);",
+  );
+}
+/** @type {Record<string, ((sh: any) => void)[]>} */
+const BAKED = {
+  std: [],
+  solid: [addLamplight, addGrain],
+  leaf: [addLamplight, addLeafLight],
+};
+/** `kind`: a baked mesh (world/merge.js) of solids or of leaves has more to it */
 export const std = (
   /** @type {THREE.ColorRepresentation} */ c,
   /** @type {number} */ rough,
   glow = 0,
   emissive = 0xffffff,
-  lamplit = false,
+  /** @type {"std" | "solid" | "leaf"} */ kind = "std",
 ) => {
   const m = new THREE.MeshStandardMaterial({
     color: c,
@@ -108,9 +148,9 @@ export const std = (
         "#include <lights_fragment_begin>",
         "#include <lights_fragment_begin>\n{ float cs = mix(0.15, 1.0, cloudOver(vCW)); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }",
       );
-    if (lamplit) addLamplight(sh);
+    BAKED[kind].forEach((add) => add(sh));
   };
-  m.customProgramCacheKey = () => (lamplit ? "lamplit" : "std");
+  m.customProgramCacheKey = () => kind;
   if (glow) glowMats.push(m);
   return m;
 };

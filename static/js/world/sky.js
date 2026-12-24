@@ -1,12 +1,8 @@
 // @ts-check
 // Sky, sea and distant land.
 import * as THREE from "three";
-import {
-  PLATFORM_NORTH,
-  PLATFORM_SOUTH,
-  PLATFORM_WIDTH,
-  U_DAY,
-} from "../core/config.js";
+import { SHORE_GLSL } from "./island.js";
+import { U_DAY } from "../core/config.js";
 import { CLOUD_GLSL, U_CLOUD } from "./clouds.js";
 import { scene } from "../core/renderer.js";
 
@@ -42,7 +38,7 @@ export const skyMat = new THREE.ShaderMaterial({
       float cover = 0.0;
       if (steps > 0.5 && dir.y > 0.04) {
         float t0 = (35.0 - cameraPosition.y) / dir.y, dt = (60.0 / dir.y) / steps;   // clouds sit at fixed world heights, so walking about moves you under them
-        float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // evenly spread, so the edges of the clouds are smooth, not speckled
+        float jit = 0.25 + 0.5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // evenly spread, so the edges of the clouds are smooth, not speckled
         float T = 1.0, lit = 0.0;
         for (int i = 0; i < 12; i++) {
           if (float(i) >= steps || T < 0.02) break;
@@ -86,18 +82,10 @@ export const oceanMat = new THREE.ShaderMaterial({
     cloudTime: U_CLOUD.cloudTime,
     cloudSteps: U_CLOUD.cloudSteps,
     sunDir: U_CLOUD.sunDir,
-    rockC: {
-      value: new THREE.Vector2(0, (PLATFORM_NORTH + PLATFORM_SOUTH) / 2),
-    },
-    rockHalf: {
-      value: new THREE.Vector2(
-        PLATFORM_WIDTH / 2,
-        (PLATFORM_SOUTH - PLATFORM_NORTH) / 2,
-      ),
-    },
   },
   vertexShader: outer,
-  fragmentShader: `varying vec3 vP; uniform float time, night, moon, bodyUp; uniform vec2 rockC, rockHalf;
+  fragmentShader: `varying vec3 vP; uniform float time, night, moon, bodyUp;
+    ${SHORE_GLSL}
     ${CLOUD_GLSL}
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -114,14 +102,15 @@ export const oceanMat = new THREE.ShaderMaterial({
       float still = 1.0 - smoothstep(60.0, 500.0, dist);   // far water goes glassy, no shimmer
       float e = 0.35, h0 = height(vP.xz);
       vec3 n = normalize(vec3(-(height(vP.xz + vec2(e, 0.0)) - h0) / e * 0.35 * still, 1.0, -(height(vP.xz + vec2(0.0, e)) - h0) / e * 0.35 * still));
-      vec2 qd = abs(vP.xz - rockC) - rockHalf;
-      float dr = length(max(qd, 0.0));                      // distance from the foot of the cliff
+      float dr = max(-inland(vP.xz), 0.0);                  // distance from the beach
       float swell = fbm(vP.xz * 0.012 + 3.0);               // slow big patches, lighter and darker, so no two stretches look alike
       vec3 col = mix(vec3(0.002, 0.014, 0.085), vec3(0.006, 0.07, 0.24), smoothstep(0.25, 0.7, swell));
-      col = mix(col, vec3(0.02, 0.26, 0.36), exp(-dr * 0.05) * 0.75);   // shallow, turquoise water under the cliff, deep navy further out
+      col = mix(col, vec3(0.03, 0.3, 0.36), exp(-dr * 0.06) * 0.8);   // shallow, turquoise water by the beach, deep navy further out
       float f = pow(1.0 - max(dot(n, V), 0.0), 5.0);
       col = mix(col, vec3(0.62, 0.76, 0.98), clamp(f * 0.8, 0.0, 1.0));   // sky at grazing angles, blue-tinted so the water stays deep
-      col = mix(col, vec3(1.0), smoothstep(2.5, 0.0, dr) * (0.5 + 0.5 * noise(vP.xz * 0.8 + time * 0.3)) * 0.8);   // foam at the cliff foot
+      col = mix(col, vec3(0.5, 0.6, 0.52), exp(-dr * 0.45) * 0.55);   // sand seen through the first metres
+      float wave = dr + 0.9 * noise(vP.xz * 0.35 + time * 0.12) + 0.5 * sin(time * 0.7 + noise(vP.xz * 0.12) * 6.0);
+      col = mix(col, vec3(1.0), (smoothstep(1.7, 0.5, wave) + 0.5 * smoothstep(0.5, 0.0, abs(wave - 3.6))) * (0.45 + 0.55 * noise(vP.xz * 2.2 + time * 0.3)));   // foam running up and back
       float sunny = cloudT(vP);                             // 1 in sunlight, less under a cloud
       col *= mix(0.6, 1.0, sunny);                         // cloud shadows drift over the water
       col *= mix(vec3(1.0), vec3(0.08, 0.11, 0.22), night);

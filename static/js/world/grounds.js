@@ -24,7 +24,7 @@ const path = (
 ) => ({ x0, z0, x1, z1, r });
 /** @type {Stretch[]} */
 export const PATHS = [
-  path(0, 66, 0, STREET),
+  path(0, 70, 0, STREET),
   path(DOORS[0], STREET, DOORS[DOORS.length - 1], STREET),
   ...DOORS.map((x) => path(x, STREET, x, 11.4)),
   path(SQUARE.x, SQUARE.z, SQUARE.x, SQUARE.z, SQUARE.r),

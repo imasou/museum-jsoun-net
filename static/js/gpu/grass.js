@@ -151,19 +151,30 @@ function shape() {
   const live = clamp(ringShare(dist).mul(1.2).sub(own).mul(5), 0, 1).mul(
     lawn.x,
   );
-  const widen = dist.mul(0.1).add(1);
+  const widen = dist.mul(0.15).add(1);
   const tall = dist.div(70).add(1); // wider and taller with distance
   // the inner ring only: near an object, blades fan away from it
   const away = select(trailed.greaterThan(0.5), lawn.yz, vec2(0));
   const trample = trampled(root);
   const t = local.y;
-  const base = seed.z.mul(0.45).add(0.3).mul(tall).mul(live);
+  // longer, drier grass grows in patches
+  const patchy = sin(root.x.mul(0.31).add(sin(root.y.mul(0.17)).mul(2)))
+    .mul(sin(root.y.mul(0.27).add(1.3)))
+    .mul(0.5)
+    .add(0.5);
+  const base = seed.z
+    .mul(0.3)
+    .add(0.26)
+    .add(seed.w.mul(seed.w).mul(patchy).mul(0.34))
+    .mul(tall)
+    .mul(live);
+  const dry = smoothstep(0.62, 1, seed.w.mul(0.55).add(patchy.mul(0.5)));
   const height = base.mul(float(1).sub(trample.z.mul(0.8)));
   const yaw = fract(seed.z.mul(91.7).add(seed.w.mul(13.1))).mul(6.2832);
   const across = vec2(cos(yaw), sin(yaw));
   const { gust, lean, flutter } = windAt(root, seed);
   const bend = t.mul(t);
-  const spread = local.x.mul(seed.w.mul(0.04).add(0.075)).mul(widen).mul(live);
+  const spread = local.x.mul(seed.w.mul(0.034).add(0.042)).mul(widen).mul(live);
   const sway = wind
     .mul(lean.add(flutter))
     .mul(height)
@@ -175,12 +186,23 @@ function shape() {
     .mul(height)
     .sub(lean.add(length(trample.xy).mul(0.6)).mul(bend).mul(height).mul(0.3));
   const lamp = lawn.w.mul(t.mul(0.55).add(0.45)); // less of it down among the blades
-  return { position: vec3(flat.x, rise, flat.y), dist, gust, t, lamp };
+  return {
+    position: vec3(flat.x, rise, flat.y),
+    dist,
+    gust,
+    t,
+    lamp,
+    dry,
+    own,
+  };
 }
 
 export function grassMaterial() {
-  const { position, dist, gust, t, lamp } = shape();
-  const tint = attribute("color", "vec3");
+  const { position, dist, gust, t, lamp, dry, own } = shape();
+  const straw = vec3(0.42, 0.33, 0.13).mul(t.add(0.35));
+  const tint = mix(attribute("color", "vec3"), straw, dry.mul(0.75)).mul(
+    own.mul(0.44).add(0.78),
+  ); // no two blades quite alike
   const far = mix(tint, GROUND_LIN, smoothstep(20, 110, dist).mul(0.65)); // far blades melt into the lawn
   const lit = far.mul(gust.sub(0.35).mul(t).mul(0.5).add(1)); // a gust makes blades brighten
   const material = new MeshStandardNodeMaterial({

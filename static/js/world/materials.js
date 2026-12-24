@@ -2,35 +2,46 @@
 // Matte materials and the box helper.
 import { std } from "./clouds.js";
 import * as THREE from "three";
+import { leafMap } from "./leaves-map.js";
 
 // matte, like a clean unfinished model: plaster-white surfaces, depth comes from shadow and occlusion
 export const GLOW = 0.12; // the same everywhere: a shadow is the same grey on a wall, a floor or a table
-export const GROUND = 0x6d9a4a; // meadow green; it glows its own green (not white), so shade keeps the hue
-export const cliffMat = std(0xd8cdbb, 1, GLOW);
+export const GROUND = 0x64843f; // meadow green; it glows its own green (not white), so shade keeps the hue
 export const pageMat = std(0xffffff, 1, GLOW);
 // Buildings, furniture and items are baked into big meshes that share this one:
 // each corner has its own colour and share of the lamplight.
 /** @type {any} its WebGPU twin gets an emissiveNode (gpu/nodes.js) */
-export const bakedMat = std(0xffffff, 0.85, GLOW, 0xffffff, true);
+export const bakedMat = std(0xffffff, 0.85, GLOW, 0xffffff, "solid");
 bakedMat.vertexColors = true;
-/** a colour to bake; it is never drawn as itself
- * @param {THREE.ColorRepresentation} color */
-export const paint = (color) => new THREE.MeshBasicMaterial({ color });
+/** sprays of leaves @type {any} */
+export const leafMat = std(0xffffff, 0.9, GLOW, 0xffffff, "leaf");
+Object.assign(leafMat, {
+  ...{ vertexColors: true, map: leafMap, alphaTest: 0.4 },
+  ...{ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide },
+});
+/** a colour to bake, and what it is made of; it is never drawn as itself
+ * @param {THREE.ColorRepresentation} color
+ * @param {import("./grain.js").Grain} [grain] */
+export const paint = (color, grain = "none") => {
+  const m = new THREE.MeshBasicMaterial({ color });
+  m.userData.grain = grain;
+  return m;
+};
 /** a colour for cushions and curtains: boxes of it are stuffed, so rounder
  * @param {THREE.ColorRepresentation} color */
 export const cloth = (color) => {
-  const m = paint(color);
+  const m = paint(color, "cloth");
   m.userData.stuffed = true;
   return m;
 };
-export const wallMat = paint(0xe2d3b4),
-  stoneMat = paint(0xaca08a),
-  rockMat = paint(0x928b7e),
-  paleStoneMat = paint(0xcdc2aa),
-  timberMat = paint(0x59402c),
-  floorMat = paint(0xa8865c),
-  blockMat = paint(0x8a6544), // stairs, rails and blocks: lighter wood
-  woodMat = paint(0x85603c),
+export const wallMat = paint(0xe2d3b4, "plaster"),
+  stoneMat = paint(0xaca08a, "stone"),
+  rockMat = paint(0x928b7e, "stone"),
+  paleStoneMat = paint(0xcdc2aa, "stone"),
+  timberMat = paint(0x59402c, "wood"),
+  floorMat = paint(0xa8865c, "wood"),
+  blockMat = paint(0x8a6544, "wood"), // stairs, rails and blocks: lighter wood
+  woodMat = paint(0x85603c, "wood"),
   ironMat = paint(0x3d3a3c);
 
 /** the corners and triangles of a box with its edges taken off: each face is
