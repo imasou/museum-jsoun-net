@@ -12,11 +12,13 @@ import {
   cameraPosition,
   clamp,
   cos,
+  diffuseColor,
   dot,
   faceDirection,
   float,
   fract,
   length,
+  materialEmissive,
   mix,
   positionGeometry,
   select,
@@ -35,9 +37,10 @@ import {
   PLATFORM_NORTH,
   PLATFORM_SOUTH,
   PLATFORM_WIDTH,
+  U_LAMP,
   glowMats,
 } from "../core/config.js";
-import { U_GRASS, WIND } from "../grass/mask.js";
+import { LAMP_MOST, U_GRASS, WIND } from "../grass/mask.js";
 import { floorMod, wrappedSin, nodeFn } from "./math.js";
 import { cloudTime } from "./uniforms.js";
 import { trailLookup } from "./trail.js";
@@ -49,7 +52,7 @@ const WIDTH = PLATFORM_WIDTH;
 const DEPTH = PLATFORM_SOUTH - PLATFORM_NORTH;
 
 // x: 1 where grass may grow, 0 under objects, with a crisp edge; yz: which way
-// blades fan out near an object
+// blades fan out near an object; w: lamplight
 function lawnAt(/** @type {TSLNode} */ xz) {
   const at = vec2(
     xz.x.add(WIDTH / 2).div(WIDTH),
@@ -63,7 +66,7 @@ function lawnAt(/** @type {TSLNode} */ xz) {
   const lawn = texture(MASK, at, 0).toVar();
   const free = smoothstep(0.35, 0.65, lawn.r);
   const fan = lawn.gb.mul(255).sub(128).div(127);
-  return select(inside, vec3(free, fan), vec3(0));
+  return select(inside, vec4(free, fan, lawn.a.mul(LAMP_MOST)), vec4(0));
 }
 
 const ground = new Color(GROUND);
@@ -171,11 +174,12 @@ function shape() {
   const rise = t
     .mul(height)
     .sub(lean.add(length(trample.xy).mul(0.6)).mul(bend).mul(height).mul(0.3));
-  return { position: vec3(flat.x, rise, flat.y), dist, gust, t };
+  const lamp = lawn.w.mul(t.mul(0.55).add(0.45)); // less of it down among the blades
+  return { position: vec3(flat.x, rise, flat.y), dist, gust, t, lamp };
 }
 
 export function grassMaterial() {
-  const { position, dist, gust, t } = shape();
+  const { position, dist, gust, t, lamp } = shape();
   const tint = attribute("color", "vec3");
   const far = mix(tint, GROUND_LIN, smoothstep(20, 110, dist).mul(0.65)); // far blades melt into the lawn
   const lit = far.mul(gust.sub(0.35).mul(t).mul(0.5).add(1)); // a gust makes blades brighten
@@ -190,6 +194,9 @@ export function grassMaterial() {
   // blades are lit like the ground, whichever face you see: Three turns the
   // normal round on a back face, so turn it round once more
   material.normalNode = transformNormalToView(vec3(0, 1, 0)).mul(faceDirection);
+  material.emissiveNode = materialEmissive.add(
+    diffuseColor.rgb.mul(uniform(U_LAMP.value)).mul(varying(lamp)),
+  );
   glowMats.push(material);
   return material;
 }

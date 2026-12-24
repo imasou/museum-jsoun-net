@@ -66,7 +66,7 @@ export const lampsOn = ({ hx, base, rings, half }) => [
 
 // ---- flat shapes lying on the floor -----------------------------------------------------
 /** many flat coloured polygons gathered into one mesh */
-class Flat {
+export class Flat {
   /** @type {number[]} */ position = [];
   /** @type {number[]} */ color = [];
   /** @param {Point[]} points convex, in (x, z) @param {number} y @param {THREE.Color} c */

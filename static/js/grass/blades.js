@@ -5,8 +5,15 @@ import { GLOW, GROUND } from "../world/materials.js";
 import { std } from "../world/clouds.js";
 import { U_GRASS } from "./mask.js";
 import { U_TRAIL } from "./trail.js";
+import { U_LAMP } from "../core/config.js";
 import { scene } from "../core/renderer.js";
-import { FRAGMENT_NORMAL, VERTEX_BODY, VERTEX_DECLARATIONS } from "./shader.js";
+import {
+  FRAGMENT_DECLARATIONS,
+  FRAGMENT_LAMPLIGHT,
+  FRAGMENT_NORMAL,
+  VERTEX_BODY,
+  VERTEX_DECLARATIONS,
+} from "./shader.js";
 
 // the lawn, in three rings so it reaches the horizon: a dense ring of detailed blades around you, then thinner rings of simpler blades. Blade size depends
 // only on distance (so a ring's blades match its neighbour's where they overlap), and rings blend by thinning out blade by blade, not by shrinking, so there is
@@ -132,15 +139,18 @@ function ringMaterial(ring) {
   // identical text for every ring (only uniforms differ): one shared program
   mat.onBeforeCompile = (shader, renderer) => {
     lighting(shader, renderer);
-    Object.assign(shader.uniforms, U_GRASS, U_TRAIL, uniforms);
+    Object.assign(shader.uniforms, U_GRASS, U_TRAIL, uniforms, {
+      lampColor: U_LAMP,
+    });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", VERTEX_DECLARATIONS)
       .replace("#include <begin_vertex>", VERTEX_BODY);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <normal_fragment_begin>",
-      FRAGMENT_NORMAL,
-    );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", FRAGMENT_DECLARATIONS)
+      .replace("#include <emissivemap_fragment>", FRAGMENT_LAMPLIGHT)
+      .replace("#include <normal_fragment_begin>", FRAGMENT_NORMAL);
   };
+  mat.customProgramCacheKey = () => "grass";
   return mat;
 }
 

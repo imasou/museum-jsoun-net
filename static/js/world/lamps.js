@@ -9,9 +9,9 @@ import { FLOOR_HEIGHT, U_LAMP } from "../core/config.js";
 /** the light at a point of a surface facing (nx, ny, nz)
  * @typedef {(x: number, y: number, z: number, nx: number, ny: number, nz: number) => number} LampLight */
 
-const REACH = 10; // metres
+export const REACH = 10; // metres
 /** @param {Lamp[]} lamps @returns {LampLight} */
-const shine = (lamps) => (x, y, z, nx, ny, nz) => {
+export const shine = (lamps) => (x, y, z, nx, ny, nz) => {
   let light = 0;
   for (const l of lamps) {
     const dx = l.x - x,

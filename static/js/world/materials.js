@@ -6,8 +6,7 @@ import * as THREE from "three";
 // matte, like a clean unfinished model: plaster-white surfaces, depth comes from shadow and occlusion
 export const GLOW = 0.25; // the same everywhere: a shadow is the same grey on a wall, a floor or a table
 export const GROUND = 0x86c26a; // meadow green; it glows its own green (not white), so shade keeps the hue
-export const groundMat = std(GROUND, 1, GLOW, GROUND),
-  cliffMat = std(0xd8cdbb, 1, GLOW);
+export const cliffMat = std(0xd8cdbb, 1, GLOW);
 export const pageMat = std(0xffffff, 1, GLOW);
 // Buildings, furniture and items are baked into big meshes that share this one:
 // each corner has its own colour and its own share of the lamplight.

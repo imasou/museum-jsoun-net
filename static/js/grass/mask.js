@@ -8,7 +8,10 @@ import {
   PLATFORM_WIDTH,
   WALL_THICKNESS,
 } from "../core/config.js";
+import { doorLamps } from "../world/castle.js";
+import { GROUND_LAMPS, PATHS, fromPath } from "../world/grounds.js";
 import { HALL_COUNT, hallX, isCircle, solids } from "../world/halls.js";
+import { REACH, shine } from "../world/lamps.js";
 
 // ---- grass and wind -------------------------------------------------------------------
 // Every blade is placed on the GPU from a fixed seed, wrapped around you, so the lawn is always under your feet and costs nothing to move. A mask keeps
@@ -50,6 +53,31 @@ solids.forEach((o) => {
   if (!isCircle(o) && o.y0 < 0.1 && o.y1 > 0.1)
     clearRect(o.x0, o.z0, o.x1, o.z1);
 }); // under blocks, stairs, pillars, walls: grass grows right up to their feet
+/** run through the pixels within `r` of the box from (x0, z0) to (x1, z1) */
+function eachPixel(
+  /** @type {{ x0: number, z0: number, x1: number, z1: number, r: number }} */ o,
+  /** @type {(p: number, x: number, z: number) => void} */ visit,
+) {
+  const at = (/** @type {number} */ v, /** @type {number} */ most) =>
+    Math.max(0, Math.min(most, Math.floor(v * MPX)));
+  const i0 = at(Math.min(o.x0, o.x1) - o.r + PLATFORM_WIDTH / 2, MW),
+    i1 = at(Math.max(o.x0, o.x1) + o.r + PLATFORM_WIDTH / 2, MW),
+    j0 = at(Math.min(o.z0, o.z1) - o.r - PLATFORM_NORTH, MD),
+    j1 = at(Math.max(o.z0, o.z1) + o.r - PLATFORM_NORTH, MD);
+  for (let j = j0; j < j1; j++)
+    for (let i = i0; i < i1; i++)
+      visit(
+        j * MW + i,
+        (i + 0.5) / MPX - PLATFORM_WIDTH / 2,
+        (j + 0.5) / MPX + PLATFORM_NORTH,
+      );
+}
+// the paths, with a slightly ragged edge
+for (const stretch of PATHS)
+  eachPixel(stretch, (p, x, z) => {
+    const ragged = 0.1 * Math.sin(x * 3.1 + z * 1.7) * Math.sin(z * 4.3 - x);
+    if (fromPath(x, z) < ragged - 0.1) maskData[p] = 0;
+  });
 clearRect(
   -PLATFORM_WIDTH / 2 - 1,
   PLATFORM_NORTH - 1,
@@ -91,15 +119,30 @@ function freeAt(/** @type {number} */ x, /** @type {number} */ y) {
     (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
   return THREE.MathUtils.smoothstep(free, 0.35, 0.65);
 }
+// the lamplight on the lawn, for the blades
+export const LAMP_MOST = 2; // what the texture's 1 stands for
+const lampData = new Float32Array(MW * MD);
+const lamps = [
+  ...GROUND_LAMPS,
+  ...Array.from({ length: HALL_COUNT }, (_, b) => doorLamps(hallX(b))).flat(),
+];
+for (const lamp of lamps) {
+  const light = shine([lamp]),
+    { x, z } = lamp;
+  eachPixel({ x0: x, x1: x, z0: z, z1: z, r: REACH }, (p, px, pz) => {
+    lampData[p] += light(px, 0.3, pz, 0, 1, 0);
+  });
+}
 const lawnData = new Uint8Array(MW * MD * 4);
 for (let j = 0; j < MD; j++)
   for (let i = 0; i < MW; i++) {
     const p = j * MW + i;
     const awayX = freeAt(i + FAN, j) - freeAt(i - FAN, j),
       awayZ = freeAt(i, j + FAN) - freeAt(i, j - FAN);
-    // red: the mask; green and blue: the fan, with 128 for none
+    const lamp = Math.min(1, lampData[p] / LAMP_MOST);
+    // red: the mask; green and blue: the fan, with 128 for none; alpha: lamplight
     lawnData.set(
-      [maskData[p], 128 + 127 * awayX, 128 + 127 * awayZ, 255],
+      [maskData[p], 128 + 127 * awayX, 128 + 127 * awayZ, 255 * lamp],
       p * 4,
     );
   }
@@ -113,11 +156,11 @@ const maskTex = new THREE.DataTexture(
 maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter;
 maskTex.needsUpdate = true;
 export const GRASS_MASK_GLSL = `uniform sampler2D grassMask;
-  vec3 lawnAt(vec2 xz) {   // x: 1 where grass may grow, 0 under objects, with a crisp edge; yz: which way blades fan out near an object
+  vec4 lawnAt(vec2 xz) {   // w: lamplight; x: 1 where grass may grow, 0 under objects, with a crisp edge; yz: which way blades fan out near an object
     vec2 uv = vec2((xz.x + ${(PLATFORM_WIDTH / 2).toFixed(2)}) / ${PLATFORM_WIDTH.toFixed(2)}, (xz.y - ${PLATFORM_NORTH.toFixed(2)}) / ${(PLATFORM_SOUTH - PLATFORM_NORTH).toFixed(2)});
-    if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) return vec3(0.0);
-    vec3 lawn = texture2D(grassMask, uv).rgb;
-    return vec3(smoothstep(0.35, 0.65, lawn.r), (lawn.gb * 255.0 - 128.0) / 127.0);
+    if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) return vec4(0.0);
+    vec4 lawn = texture2D(grassMask, uv);
+    return vec4(smoothstep(0.35, 0.65, lawn.r), (lawn.gb * 255.0 - 128.0) / 127.0, lawn.a * ${LAMP_MOST.toFixed(1)});
   }
   float grassOk(vec2 xz) { return lawnAt(xz).x; }`;
 export const U_GRASS = { grassMask: { value: maskTex } };

@@ -1,6 +1,8 @@
 // @ts-check
 // Jump blocks, stairs and obstacles for movement.
 import { block, flight, settle, slab } from "./halls.js";
+import { GROUND_LAMPS } from "./grounds.js";
+import { shine } from "./lamps.js";
 import { blockMat } from "./materials.js";
 
 // jump blocks: 0.2 and 0.45 are walked up, the rest need a jump
@@ -36,4 +38,4 @@ slab(27, 21, 3.2, 0.6, 3);
 slab(12.4, 24, 0.4, 8, 2.3);
 slab(15.6, 24, 0.4, 8, 2.3);
 block(12.2, 20, 15.8, 28, 2.25, 2.7, blockMat); // the roof sinks 5 cm into the walls, so no seam lets light through
-settle();
+settle(shine(GROUND_LAMPS));

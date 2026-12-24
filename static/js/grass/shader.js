@@ -10,7 +10,7 @@ const GROUND_LIN = (() => {
 })(); // the lawn colour in the shader's linear space
 
 export const VERTEX_DECLARATIONS = `#include <common>
-        attribute vec4 seed; uniform float cloudTime, gTile, gTrail; uniform vec2 gIn, gOut; uniform sampler2D grassTrail;
+        attribute vec4 seed; uniform float cloudTime, gTile, gTrail; uniform vec2 gIn, gOut; uniform sampler2D grassTrail; varying float vLamp;
         ${GRASS_MASK_GLSL}`;
 
 export const VERTEX_BODY = `#include <begin_vertex>
@@ -21,7 +21,8 @@ export const VERTEX_BODY = `#include <begin_vertex>
           float dist = length(off);
           float f = (gOut.y > gOut.x ? 1.0 - smoothstep(gOut.x, gOut.y, dist) : 1.0) * (gIn.y > gIn.x ? smoothstep(gIn.x, gIn.y, dist) : 1.0);   // how much of this ring is here
           float r = fract(seed.x * 17.3 + seed.y * 131.7 + seed.w * 7.1);   // this blade's own threshold: rings blend by thinning out, blade by blade
-          vec3 lawn = lawnAt(root);
+          vec4 lawn = lawnAt(root);
+          vLamp = lawn.w * (0.45 + 0.55 * position.y);   // lamplight, less of it down among the blades
           float live = clamp((f * 1.2 - r) * 5.0, 0.0, 1.0) * lawn.x;   // and none under objects: grass runs right up to their feet
           float wS = 1.0 + dist * 0.1, hS = 1.0 + dist / 70.0;   // blades get wider and taller with distance, the same for every ring, so coverage holds up
           vec2 ep = gTrail > 0.5 ? lawn.yz : vec2(0.0);   // near an object, blades fan away from it instead of poking through it
@@ -45,6 +46,11 @@ export const VERTEX_BODY = `#include <begin_vertex>
           vColor = mix(vColor, vec3(${GROUND_LIN}), smoothstep(20.0, 110.0, dist) * 0.65);   // far blades melt into the lawn colour
           vColor *= 1.0 + 0.5 * (gust - 0.35) * t;   // blades brighten as a gust bends them: the wind shows as light rolling over the lawn
         }`;
+
+export const FRAGMENT_DECLARATIONS =
+  "#include <common>\nuniform vec3 lampColor; varying float vLamp;";
+export const FRAGMENT_LAMPLIGHT =
+  "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * lampColor * vLamp;";
 
 export const FRAGMENT_NORMAL =
   "#include <normal_fragment_begin>\n  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // blades are lit like the ground, whichever face you see";

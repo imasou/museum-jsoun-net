@@ -20,7 +20,6 @@ import {
   box,
   cliffMat,
   floorMat,
-  groundMat,
   stoneMat,
   timberMat,
   wallMat,
@@ -35,6 +34,7 @@ import { makeObj } from "./items.js";
 import { merge } from "./merge.js";
 import { shareCloud } from "./clouds.js";
 import { dressUp, doorLamps } from "./castle.js";
+import { GROUND_LAMPS } from "./grounds.js";
 import { buildingLight, flameMat } from "./lamps.js";
 import { openings, windowParts } from "./windows.js";
 import { signsFor } from "./signs.js";
@@ -164,12 +164,17 @@ const platform = box(
   PLATFORM_WIDTH,
   16,
   PLATFORM_SOUTH - PLATFORM_NORTH,
-  [cliffMat, cliffMat, groundMat, cliffMat, cliffMat, cliffMat],
+  cliffMat,
   0,
   -8,
   (PLATFORM_NORTH + PLATFORM_SOUTH) / 2,
-); // the platform: green on top (y = 0), pale stone down the sides
-platform.renderOrder = 2; // after the lawn, which hides most of it
+); // the platform: pale stone down the sides; its top, the lawn, is in garden.js
+platform.geometry.clearGroups();
+platform.geometry.setIndex(
+  [...(platform.geometry.index?.array ?? [])].filter(
+    (_, i) => i < 12 || i > 17,
+  ),
+);
 scene.add(platform);
 
 // -- the halls
@@ -551,7 +556,10 @@ function build(/** @type {number} */ b) {
   }));
   const roofLamp = { x: hx - 1.8, y: floorY(n) + 2.8, z: 0, power: 3 };
   const lamps = [...floors.map(lampsOn), [roofLamp]];
-  const light = buildingLight(hx, HALL_INNER, lamps, doorLamps(hx));
+  const light = buildingLight(hx, HALL_INNER, lamps, [
+    ...doorLamps(hx),
+    ...GROUND_LAMPS,
+  ]);
   for (let w = 0; w < n; w++) {
     floorWalls(b, w, { main, cloth: pale });
     ceiling(hx, w);
