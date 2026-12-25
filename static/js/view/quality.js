@@ -5,7 +5,6 @@ import { state } from "../core/state.js";
 import { camera, renderer } from "../core/renderer.js";
 import { post, renderTarget } from "./panini.js";
 import { sun } from "../world/light.js";
-import { paintSky } from "../world/sky.js";
 import { showGrass, thicken } from "../grass/blades.js";
 import { moteGeo, motes } from "../grass/motes.js";
 
@@ -13,9 +12,9 @@ import { moteGeo, motes } from "../grass/motes.js";
 const STEPS = [
   { scale: 0.85 },
   { scale: 0.7, shadows: 1 },
-  { clouds: 1, grass: 1 },
+  { grass: 1 },
   { scale: 0.6 },
-  { clouds: 0, grass: 0 },
+  { grass: 0 },
   { scale: 0.5, shadows: 0 },
 ];
 export let drawn = { ...settings };
@@ -96,7 +95,6 @@ export function applySettings() {
       sun.shadow.map = null;
     }
   }
-  paintSky(drawn.clouds);
   showGrass(drawn.grass > 0);
   thicken(drawn.grass > 1 ? 1 : 0);
   motes.visible = drawn.grass > 0;

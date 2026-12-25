@@ -10,10 +10,10 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - First-person walking and jumping, with a card for each item and a set route through them
 - Newtonian gravity towards the planets: walk all the way round one, and fly between them in free fall; walking, bumping and hits are forces and impulses on the same body
 - Press `v` and click to go to a spot, through floors and ceilings too; click a seat to sit on it
-- A starry sky with nebulae; castles and nebulae stand at random places and angles, the same for everyone (seeded in `core/planets.js` and `world/sky.js`); the planets turn slowly by the shared clock
+- A starry sky; castles stand at random places and angles, the same for everyone (seeded in `core/planets.js`); the planets turn slowly by the shared clock
 - Touch controls on phones, played in landscape
 - Graphics that step down by themselves when frames are slow
-- Settings for sensitivity, field of view, shadows, nebulae and grass
+- Settings for sensitivity, field of view, shadows and grass, and light or dark menus
 - Three.js and fonts are bundled
 - **Multiplayer** — shared palace via WebSocket (Durable Object), 32 players, 50 Hz sync
 - **End-to-end encrypted chat** — ECDH + AES-GCM, server relays ciphertext only

@@ -56,7 +56,7 @@ export const SPEED = 6.5,
   AIR_CAP = 0.9,
   FOCUS_ZOOM = 0.5,
   ZOOM_STEP = 1.0; // the z key zooms the view in and out (binoculars)
-export const BACKGROUND = 0x05060f;
+export const BACKGROUND = 0x010103;
 /** how far the lamps have come alight, 0 to 1: they go out as you leave a planet
  * and light up one after another when you land on one */
 export const U_WAKE = { value: 0 };
@@ -70,12 +70,11 @@ export const settings = {
   bright: 1,
   scale: 1,
   shadows: 2,
-  clouds: 2,
+  dark: 2, // the menus: 0 light, 1 dark, 2 as the device has it
   grass: 2,
   auto: true,
 };
-if (IS_TOUCH)
-  Object.assign(settings, { scale: 0.75, shadows: 1, clouds: 1, grass: 1 });
+if (IS_TOUCH) Object.assign(settings, { scale: 0.75, shadows: 1, grass: 1 });
 try {
   Object.assign(
     settings,

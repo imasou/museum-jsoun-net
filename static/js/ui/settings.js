@@ -3,11 +3,18 @@
 import { select, settings } from "../core/config.js";
 import { state } from "../core/state.js";
 import { applySettings } from "../view/quality.js";
+import { applyTheme } from "./theme.js";
 
 // ---- settings ------------------------------------------------------------------------
 /** @type {any[][]} */
 const OPTS = [
   // key, label, what it does, then min / max / step for a slider, a list for a menu, or nothing for a switch
+  [
+    "dark",
+    "menus",
+    "light or dark menus, or whichever your device uses",
+    ["light", "dark", "same as device"],
+  ],
   [
     "auto",
     "lower graphics when slow",
@@ -40,7 +47,6 @@ const OPTS = [
     0.05,
   ],
   ["shadows", "shadows", "quality of the shadows", ["off", "low", "high"]],
-  ["clouds", "nebulae", "detail of the nebulae", ["off", "low", "high"]],
   [
     "grass",
     "grass and wind",
@@ -78,6 +84,7 @@ OPTS.forEach(([key, label, what, a, b, step]) => {
     try {
       localStorage.setItem("palace-settings", JSON.stringify(settings));
     } catch (e) {}
+    if (key === "dark") return applyTheme();
     state.tier = 0;
     applySettings();
   };
