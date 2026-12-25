@@ -16,4 +16,6 @@ addEventListener("keydown", (e) => {
   letGo();
   if (settingsOpen()) select("#close-settings").click();
   for (const id of PANELS) select(id).hidden = true;
+  // without a name yet, the welcome menu is the only way in
+  if (select("#join").hidden) select("#welcome").hidden = true;
 });

@@ -2,6 +2,8 @@
 // The hint line and the open button for whatever you are facing.
 import { IS_TOUCH, select } from "../core/config.js";
 import { locked } from "../player/mouse.js";
+import { state } from "../core/state.js";
+import { padNear } from "../world/launch.js";
 import { openBtn } from "../player/touch.js";
 import { roomOf } from "../player/physics.js";
 import { target } from "../ui/aim.js";
@@ -20,9 +22,13 @@ function hintFor(item, reading) {
     const what = carryHint(item);
     return IS_TOUCH || !what ? what : `click · ${what}`;
   }
-  if (item) return IS_TOUCH ? item.title : `click · ${item.title}`;
-  if (document.body.classList.contains("sit")) return "click · sit down";
-  return locked() || IS_TOUCH ? "" : "click to focus";
+  if (item) return IS_TOUCH ? item.title : `click to read · ${item.title}`;
+  if (document.body.classList.contains("sit"))
+    return IS_TOUCH ? "tap to sit down" : "click to sit down";
+  if (state.sitting) return "walk to get up";
+  const pad = padNear();
+  if (pad) return `step on it · ${pad.name}`;
+  return locked() || IS_TOUCH ? "" : "click to look around";
 }
 
 /**

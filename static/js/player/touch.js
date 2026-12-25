@@ -141,6 +141,7 @@ if (IS_TOUCH) {
   const menu = select("#menu"),
     menuButton = select("#open-menu");
   menu.append(
+    select("#open-welcome"),
     select("#open-travel"),
     select("#open-move"),
     select("#open-study"),
@@ -157,6 +158,7 @@ if (IS_TOUCH) {
   menuButton.onclick = () => showMenu(menu.hidden);
   menu.addEventListener("click", () => showMenu(false)); // each choice closes it
   canvas.addEventListener("pointerdown", () => showMenu(false));
+  select("#open-welcome").textContent = "guide";
   select("#open-editor").textContent = "edit"; // no keys to name on a phone
   select("#open-rooms").textContent = "rooms";
   select("#open-study").textContent = "study";
