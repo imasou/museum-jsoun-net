@@ -113,6 +113,7 @@ The `title` can hold LaTeX too. A new cue object is a builder in `static/js/worl
 | click                   | look around (esc releases the cursor; esc again closes any open panel)                                                                            |
 | `w a s d` or arrows     | walk and turn                                                                                                                                     |
 | `,` `.`                 | strafe                                                                                                                                            |
+| look at an item for 3 s | walk over to it (can be switched off in the settings)                                                                                             |
 | page up, page down, end | look up, down, centre                                                                                                                             |
 | space                   | jump                                                                                                                                              |
 | left click              | open the item you face, or sit down                                                                                                               |

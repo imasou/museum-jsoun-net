@@ -34,6 +34,7 @@ import "./ui/settings.js";
 import { renderer, scene, camera } from "./core/renderer.js";
 import { state } from "./core/state.js";
 import { updateTrail } from "./grass/trail.js";
+import { approach } from "./loop/approach.js";
 import { placeCamera } from "./loop/camera.js";
 import { updateHint } from "./loop/hud.js";
 import { readInput } from "./loop/input.js";
@@ -186,7 +187,7 @@ function frame(now) {
   if (last) watchSpeed(now - last);
   last = now;
   const reading = card.classList.contains("on");
-  const input = readInput();
+  const input = approach(readInput(), reading, dt);
   const seq = predict(input, dt); // client-side prediction
   stepOn();
   putDownIfMoved(input, reading);

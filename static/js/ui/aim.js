@@ -31,9 +31,9 @@ const SLACK = 0.09; // radians: a click this close beside an object still counts
 /**
  * The item in this room that a ray points at: the first one it meets, or else
  * the one it only just misses.
- * @param {THREE.Raycaster} ray
+ * @param {THREE.Raycaster} ray @param {number} [slack]
  */
-export function pick(ray) {
+export function pick(ray, slack = SLACK) {
   const here = roomOf();
   if (here < 0) return null;
   const near = loci.filter((l) => l.roomIndex === here);
@@ -43,7 +43,7 @@ export function pick(ray) {
   )[0];
   if (hit) return hit.object.parent?.userData.locus ?? null;
   let best = null,
-    least = SLACK;
+    least = slack;
   for (const l of near) {
     toItem.subVectors(l.middle, ray.ray.origin);
     if (toItem.length() > ray.far) continue;
@@ -59,7 +59,6 @@ const toItem = new THREE.Vector3();
 
 const REACH = 6; // metres
 const sight = new THREE.Raycaster();
-sight.far = REACH;
 
 // Nothing under the crosshair, as when you walk up to a table looking straight
 // ahead: the item in front of you, where a near one beats a far one behind it.
@@ -86,14 +85,19 @@ function facing() {
   return best;
 }
 
-/** the item under the crosshair, or else the one in front of you */
-export function target() {
+/** look along the crosshair, so far */
+function lookAlong(/** @type {number} */ far) {
   const { x, y, z, yaw, pitch } = player;
+  sight.far = far;
   sight.ray.origin.set(x, y + EYE_HEIGHT, z);
   sight.ray.direction.set(
     -Math.sin(yaw) * Math.cos(pitch),
     Math.sin(pitch),
     -Math.cos(yaw) * Math.cos(pitch),
   );
-  return pick(sight) ?? facing();
+  return sight;
 }
+/** the item under the crosshair, or else the one in front of you */
+export const target = () => pick(lookAlong(REACH)) ?? facing();
+/** the item you are looking straight at, from anywhere in the room */
+export const watched = () => pick(lookAlong(40), 0.03);

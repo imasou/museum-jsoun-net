@@ -497,6 +497,10 @@ function settleItems(
     l.yaw += (quarter * Math.PI) / 2;
     l.lvl += y;
     l.vy += y;
+    // its two boxes to aim at are not part of the castle, so they are moved here
+    l.g.position.set(l.px, l.lvl, l.pz);
+    l.g.rotation.y += (quarter * Math.PI) / 2;
+    l.g.updateMatrixWorld(true);
     l.g.children[1].getWorldPosition(l.middle);
   }
 }

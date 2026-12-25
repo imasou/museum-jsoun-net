@@ -28,6 +28,11 @@ const OPTS = [
     3,
     0.01,
   ],
+  [
+    "approach",
+    "walk to what you look at",
+    "keep looking at a note for 3 seconds and you walk over to it",
+  ],
   ["fov", "field of view", "how wide you see, in degrees", 70, 110, 1],
   [
     "panini",
@@ -85,6 +90,7 @@ OPTS.forEach(([key, label, what, a, b, step]) => {
       localStorage.setItem("palace-settings", JSON.stringify(settings));
     } catch (e) {}
     if (key === "dark") return applyTheme();
+    if (key === "approach") return;
     state.tier = 0;
     applySettings();
   };
