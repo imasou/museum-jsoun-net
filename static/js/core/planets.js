@@ -119,6 +119,8 @@ for (let i = 1; i <= MOST; i++) {
   PLANETS.push(p);
 }
 export const HOME = PLANETS[0];
+/** how many of them there are: the rest wait for a module (set in core/orbit.js) */
+export const present = { count: PLANETS.length };
 /** the planet of module b */
 export const planetOf = (/** @type {number} */ b) => PLANETS[b + 1];
 
@@ -299,6 +301,7 @@ export function nearest(
   let best = HOME,
     least = Infinity;
   for (const p of PLANETS) {
+    if (p.i >= present.count) break; // no module, so nothing is there
     const far = Math.hypot(x - p.x, y - p.y, z - p.z) - p.r;
     if (far < least) [best, least] = [p, far];
   }

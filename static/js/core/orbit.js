@@ -11,15 +11,16 @@
 // turn makes no difference to their pull.
 // Flights are free fall: nothing but this acts on you between take-off and
 // landing. Numbers only.
-import { PLANETS } from "./planets.js";
+import { PLANETS, present } from "./planets.js";
 import { MODULES } from "../../data.js";
 
 /** @typedef {import("./planets.js").Vec} Vec */
 /** @typedef {{ at: Vec, v: Vec }} Moving */
 
 export const GRAVITY = 22; // m/s^2 on the ground of a planet
+present.count = MODULES.length + 1;
 /** the planets there are, with their G M @type {{ x: number, y: number, z: number, r: number, gm: number }[]} */
-const BODIES = PLANETS.slice(0, MODULES.length + 1).map(({ x, y, z, r }) => ({
+const BODIES = PLANETS.slice(0, present.count).map(({ x, y, z, r }) => ({
   ...{ x, y, z, r },
   gm: GRAVITY * r * r,
 }));
