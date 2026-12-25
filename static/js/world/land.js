@@ -73,15 +73,19 @@ const maps = new Map();
 /** the map of planet p's ground, or nothing until it is made */
 export const landMap = (/** @type {Planet} */ p) => maps.get(p.i);
 
-const index = (() => {
+/** the triangles of a side, from every corner or one in `s` */
+const triangles = (/** @type {number} */ s) => {
   const list = [];
-  for (let j = 0; j < CELLS; j++)
-    for (let i = 0; i < CELLS; i++) {
-      const k = j * N + i;
-      list.push(k, k + 1, k + N, k + 1, k + N + 1, k + N);
+  for (let j = 0; j < CELLS; j += s)
+    for (let i = 0; i < CELLS; i += s) {
+      const k = j * N + i,
+        n = N * s;
+      list.push(k, k + s, k + n, k + s, k + n + s, k + n);
     }
   return new THREE.BufferAttribute(new Uint16Array(list), 1);
-})();
+};
+const index = triangles(1),
+  fewer = triangles(2);
 /** lay one side of a planet, and fill in its part of the map
  * @param {Planet} p @param {number} face @param {Uint16Array} map */
 function laySide(p, face, map) {
@@ -135,6 +139,7 @@ function laySide(p, face, map) {
   geo.setAttribute("lamp", new THREE.BufferAttribute(lamp, 1));
   geo.setAttribute("grain", new THREE.BufferAttribute(grain, 4, true));
   geo.setIndex(index);
+  geo.userData.fewer = fewer; // from another planet (world/cull.js)
   const ground = new THREE.Mesh(geo, bakedMat);
   ground.position.set(p.x, p.y, p.z);
   ground.receiveShadow = true;

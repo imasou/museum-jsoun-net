@@ -13,6 +13,7 @@ import "./world/items.js";
 import { sun } from "./world/light.js";
 import { catchUp, later } from "./core/later.js";
 import { BUILDINGS, REDUCED_MOTION } from "./core/config.js";
+import { cull } from "./world/cull.js";
 import { turnWorlds } from "./world/place.js";
 import { nearest } from "./core/planets.js";
 import { growGrass } from "./grass/blades.js";
@@ -95,8 +96,9 @@ function refreshShadows(
   /** @type {boolean} */ changed,
 ) {
   const moving =
-      hasPeers() || Math.hypot(player.vx, player.vz, player.vy) > 0.05,
-    wait = moving ? 15 : 100;
+      hasPeers() ||
+      (!state.flight && Math.hypot(player.vx, player.vz, player.vy) > 0.05),
+    wait = moving ? 30 : 100;
   if (!changed && now - shadowAt < wait) return;
   shadowAt = now;
   sun.shadow.needsUpdate = true;
@@ -192,6 +194,7 @@ function frame(now) {
   moveGhost(dt);
   const moved = updateScenery(dt);
   showFloors(player.y, stance.p.i - 1);
+  cull(camera.position); // after showFloors
   growGrass(stance.p);
   aimMark(locked() && !reading && !carrying() && !target());
   updateHint(reading);

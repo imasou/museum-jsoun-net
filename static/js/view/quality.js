@@ -33,7 +33,7 @@ let slowT = 0,
  * @param {number} ms
  */
 export function watchSpeed(ms) {
-  if (!drawn.auto || document.hidden || ms > 1500) return; // a stall or a background tab says nothing about speed
+  if (!drawn.auto || document.hidden || ms > 400) return; // a stall or a background tab says nothing about speed
   if (settle > 0) {
     settle -= ms;
     return;

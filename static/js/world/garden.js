@@ -588,14 +588,15 @@ function plant(/** @type {Planet} */ p) {
 export function groundsOf(/** @type {number} */ i) {
   const p = PLANETS[i],
     mine = outside[i];
-  /** draw what was placed, a mesh for each part of the ball */
-  const draw = () => {
+  /** draw what was placed, a mesh for each part of the ball, so that only what is
+   * in view has to be drawn; `wide`: how wide a part is, for a ball of radius 1 */
+  const draw = (/** @type {number} */ wide) => {
     const light = mine.lamps.length ? shine(mine.lamps) : DARK,
       parts = new Map();
     for (const o of mine.things.splice(0)) {
       const [x, y, z] = o.userData.foot.at.map(
         (/** @type {number} */ v, /** @type {number} */ k) =>
-          Math.round((v - [p.x, p.y, p.z][k]) / p.r / 1.2),
+          Math.round((v - [p.x, p.y, p.z][k]) / p.r / wide),
       );
       const key = `${x} ${y} ${z}`;
       parts.set(key, [...(parts.get(key) ?? []), o]);
@@ -616,9 +617,9 @@ export function groundsOf(/** @type {number} */ i) {
       paths.castShadow = false;
       worlds[i].add(paths);
     },
-    () => draw().forEach((job) => job()),
+    () => draw(0.6).forEach((job) => job()),
     // the woods can come a little later
     () => later(() => plant(p)),
-    () => later(() => draw().forEach(later)),
+    () => later(() => draw(0.9).forEach(later)),
   ];
 }

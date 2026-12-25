@@ -256,6 +256,7 @@ const glow = (/** @type {THREE.BufferGeometry} */ geo, opacity = 0.9) => {
     }),
   );
   m.renderOrder = 20;
+  m.userData.moves = true;
   mark.add(m);
   return m;
 };

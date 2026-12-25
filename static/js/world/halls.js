@@ -233,6 +233,7 @@ function mergeItems(light) {
         const tap = box(size.x, size.y, size.z, woodMat);
         b.getCenter(tap.position);
         tap.visible = false;
+        tap.userData.moves = true; // never drawn
         return tap;
       });
       g.rotation.y = turn;
@@ -456,6 +457,7 @@ function finish(spot, light) {
   mergeItems(light);
   for (const [base, items] of ownItems) {
     group.add(items);
+    items.userData.floor = true;
     floorItems.push({ b, base: base + y, group: items });
   }
   ownItems.clear();
