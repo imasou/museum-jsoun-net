@@ -136,7 +136,31 @@ function receivePeerPublicKey(fromId, hexKey) {
 }
 
 const HISTORY = "\u0001history:";
+// The server passes on at most 1500 bytes at a time, 16 of them the cipher's
+// own, so the history goes in parts with this much room for lines.
+const PART = 1400;
 let historyTaken = false;
+/** the parts that have come so far, in their places @type {unknown[][]} */
+let parts = [];
+let partsOf = ""; // whose they are, and how many
+
+/** share lines out over as few parts as they fit in @param {unknown[]} lines */
+function inParts(lines) {
+  /** @type {unknown[][]} */
+  const out = [];
+  let room = 0;
+  for (const line of lines) {
+    const size = new TextEncoder().encode(JSON.stringify(line)).length + 1; // and a comma
+    if (size > PART) continue;
+    if (size > room) {
+      out.push([]);
+      room = PART;
+    }
+    out[out.length - 1].push(line);
+    room -= size;
+  }
+  return out;
+}
 
 // The oldest player in the room hands a newcomer the recent chat, encrypted
 // like any message. It goes to the scrollback, not up as new messages.
@@ -146,19 +170,20 @@ let historyTaken = false;
 async function sendHistoryIfOldest(newId) {
   const mine = Number(myId);
   if (Number(newId) < mine || peerIds().some((id) => Number(id) < mine)) return;
-  const recent = chatLines().slice(-50);
-  if (!recent.length) return;
-  const encrypted = await encryptForPeer(
-    newId,
-    HISTORY + JSON.stringify(recent),
-  );
-  if (!encrypted) return;
-  send({
-    type: "e2e_chat",
-    to: newId,
-    ciphertext: bytesToHex(encrypted.ciphertext),
-    iv: bytesToHex(encrypted.iv),
-  });
+  const all = inParts(chatLines().slice(-50));
+  for (const [part, lines] of all.entries()) {
+    const encrypted = await encryptForPeer(
+      newId,
+      HISTORY + JSON.stringify({ part, of: all.length, lines }),
+    );
+    if (!encrypted) return;
+    send({
+      type: "e2e_chat",
+      to: newId,
+      ciphertext: bytesToHex(encrypted.ciphertext),
+      iv: bytesToHex(encrypted.iv),
+    });
+  }
 }
 
 // accepted once, and only from the oldest player here
@@ -169,9 +194,16 @@ async function sendHistoryIfOldest(newId) {
 function takeHistory(fromId, plaintext) {
   const oldest = Math.min(...peerIds().map(Number));
   if (historyTaken || Number(fromId) !== oldest) return;
-  historyTaken = true;
   try {
-    recordHistory(JSON.parse(plaintext.slice(HISTORY.length)));
+    const { part, of, lines } = JSON.parse(plaintext.slice(HISTORY.length));
+    if (!(part >= 0 && part < of && of <= 50 && Array.isArray(lines))) return;
+    const source = `${fromId} ${of}`;
+    if (source !== partsOf) parts = []; // someone else took over halfway
+    partsOf = source;
+    parts[part] = lines;
+    if (Object.keys(parts).length < of) return;
+    historyTaken = true;
+    recordHistory(parts.flat());
   } catch (e) {
     console.warn("[e2e] ignored a malformed history");
   }
