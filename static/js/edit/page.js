@@ -1,5 +1,6 @@
 // @ts-check
 // The edit page: the whole palace as an outline, or as text, saved in one go.
+import { VERSION } from "../../data.js";
 import { select } from "../core/config.js";
 import { SHAPES, fixColours, hueFor } from "../../modules.js";
 import { fromText, toText } from "../net/format.js";
@@ -166,6 +167,8 @@ field.mode.addEventListener("click", () => {
 });
 field.palace.addEventListener("input", () => (draft.dirty = true));
 
+/** the palace this draft started from; each save starts a new one */
+let version = VERSION;
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!readText()) return;
@@ -174,10 +177,15 @@ form.addEventListener("submit", async (e) => {
   try {
     const reply = await fetch("/api/palace", {
       method: "PUT",
-      body: JSON.stringify({ key: field.key.value, modules: draft.modules }),
+      body: JSON.stringify({
+        key: field.key.value,
+        version,
+        modules: draft.modules,
+      }),
     });
     note.textContent = await reply.text();
     if (!reply.ok) return;
+    version = reply.headers.get("Palace-Version") ?? "";
     draft.dirty = false;
     for (const m of draft.modules) {
       m.was = m.name; // what the server now knows them by

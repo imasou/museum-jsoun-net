@@ -1,7 +1,7 @@
 // @ts-check
 // The command line: press / (or t) to type a command or chat, /help lists them.
 import { START, select } from "../core/config.js";
-import { ROOMS } from "../../data.js";
+import { ROOMS, VERSION } from "../../data.js";
 import { peerIds, peerList, peerName, peerNames } from "../net/peers.js";
 import { myName, send, setName } from "../net/live.js";
 import { roomOf } from "../player/physics.js";
@@ -80,7 +80,14 @@ function addItem(words) {
   if (!title) return say("usage: add <title> | <shape> | <#colour>");
   const locus = { title, shape, color, image: "", recall: "" };
   const room = Math.max(0, roomOf());
-  send({ type: "edit", key: key(), room, index: -1, locus });
+  send({
+    type: "edit",
+    key: key(),
+    version: VERSION,
+    room,
+    index: -1,
+    locus,
+  });
   say(`adding "${title}" to ${ROOMS[room].name}...`);
 }
 
@@ -91,7 +98,14 @@ function addItem(words) {
  */
 function roomOp(op, words) {
   const room = Math.max(0, roomOf());
-  send({ type: "room", op, key: key(), room, name: words });
+  send({
+    type: "room",
+    op,
+    key: key(),
+    version: VERSION,
+    room,
+    name: words,
+  });
   say(`${op}...`);
 }
 
@@ -193,13 +207,7 @@ input.addEventListener("keydown", (e) => {
   run(input.value);
   close();
 });
-addEventListener("palace:refused", (e) =>
-  say(
-    e.detail?.keySet === false
-      ? "refused: the server has no EDIT_KEY (add it as a runtime secret)"
-      : "refused: wrong key, or a limit was reached",
-  ),
-);
+addEventListener("palace:refused", (e) => say(`refused: ${e.detail.why}`));
 addEventListener("palace:chat", (e) => {
   const { name, message } = e.detail;
   say(`${name}: ${message}`, "chat");

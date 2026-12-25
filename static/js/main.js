@@ -48,7 +48,7 @@ import { applySettings, drawn, watchSpeed } from "./view/quality.js";
 
 import { hasPeers, movePeers, updatePeerTrails } from "./net/peers.js";
 import { predict } from "./net/prediction.js";
-import { send } from "./net/live.js";
+import { getMyId, send } from "./net/live.js";
 import { player, stance } from "./player/physics.js";
 import { buildNext, done, showFloors } from "./world/halls.js";
 import { moveGhost } from "./ui/ghost.js";
@@ -108,23 +108,56 @@ function draw() {
   renderer.render(postScene, postCam);
 }
 
-// at most 20 updates a second go to the server, whatever the frame rate
-let lastSent = 0;
+const REST_GAP = 1000; // ms between updates while nothing changes
+const SETTLE = 5; // updates sent in a row once we stop, so that others see it
+let lastSent = 0,
+  lastKey = "",
+  repeats = 0; // how often the last position was sent again
+/** @type {Extract<import("../../types/protocol").ClientMessage, { type: "move" }> | null} */
+let lastMove = null;
 /**
+ * At most 25 updates a second go to the server, whatever the frame rate, and
+ * one a second while you stand still.
  * @param {number} now
  * @param {number} seq
  */
 function sendState(now, seq) {
   if (now - lastSent < 40) return; // a hidden tab's timer is 50 ms, give or take
-  lastSent = now;
   const { x, y, z, yaw, pitch } = player;
   const grounded = state.wasGrounded;
   const zoom = state.zoom;
   const sit = state.sitting?.high ?? 0;
-  send({
-    ...{ type: "move", x, y, z, yaw, pitch, zoom, grounded },
-    ...{ sit, on: stance.p.i, seq, t: now },
-  });
+  const on = stance.p.i;
+  // a new connection has a new id, and needs to hear where we are at once
+  const key = [getMyId(), x, y, z, yaw, pitch, zoom, grounded, sit, on].join();
+  const same = key === lastKey;
+  if (same && repeats >= SETTLE && now - lastSent < REST_GAP) return;
+  if (!same && repeats >= SETTLE && lastMove) {
+    // after a rest, first say that we stood here until now, or the others
+    // would draw this first step as spread over the whole rest
+    repeats = 0;
+    lastSent = now;
+    send({ ...lastMove, t: now });
+    return;
+  }
+  repeats = same ? repeats + 1 : 0;
+  lastKey = key;
+  lastSent = now;
+  lastMove = {
+    type: "move",
+    x,
+    y,
+    z,
+    yaw,
+    pitch,
+    zoom,
+    grounded,
+    sit,
+    on,
+    seq,
+    t: now,
+  };
+  send(lastMove);
 }
 
 /**

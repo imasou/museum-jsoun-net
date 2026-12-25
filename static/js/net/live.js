@@ -68,7 +68,7 @@ export function send(message) {
 }
 
 // come back to the same spot after the palace is rebuilt
-/** back from a reload after a saved edit: stay where we were */
+/** back from a reload after a saved edit, or from a lost connection: stay where we were */
 let returning = false;
 function reload() {
   sessionStorage.setItem("palace-spot", JSON.stringify(player));
@@ -141,6 +141,7 @@ function receive(message) {
       const { x, y, z, yaw, pitch } = you;
       put({ x, y, z, yaw, pitch });
     }
+    returning = true; // if the connection drops, the next welcome moves nobody
     if (message.others) {
       const here = new Set(message.others.map((p) => p.id));
       for (const id of peerIds()) if (!here.has(id)) removePeer(scene, id);
@@ -157,20 +158,16 @@ function receive(message) {
   if (message.type === "leave") removePeer(scene, message.id);
   if (message.type === "join") {
     // only someone arriving now: the people already here send nothing
-    dispatchEvent(
-      new CustomEvent("palace:chat", {
-        detail: { name: "system", message: `${message.name} joined` },
-      }),
-    );
+    note(`${message.name} joined`);
   }
   if (message.type === "time") steerClock(message.now - Date.now());
   // plaintext chat removed; E2E only
   if (message.type === "changed") reload();
   if (message.type === "refused") {
     dispatchEvent(
-      new CustomEvent("palace:refused", { detail: { keySet: message.keySet } }),
+      new CustomEvent("palace:refused", { detail: { why: message.why } }),
     );
-    const why = "not saved: check the key or the limits";
+    const why = `not saved: ${message.why}`;
     select("#edit-note").textContent = why;
     select("#rooms-note").textContent = why;
   }
@@ -214,7 +211,7 @@ function connect(name) {
   socket.addEventListener("close", (e) => {
     console.warn("[live] WebSocket closed:", e.code, e.reason);
     connected = false;
-    if (!leaving) setTimeout(() => connect(name), 3000);
+    if (!leaving) setTimeout(() => connect(current), 3000);
   });
 }
 
