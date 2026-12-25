@@ -9,15 +9,8 @@ import {
   START,
   STEP_HEIGHT,
 } from "../core/config.js";
-import { fall, gravityAt, TICK } from "../core/orbit.js";
-import {
-  both,
-  fromSpace,
-  nearest,
-  toSpace,
-  turnAt,
-  turnBack,
-} from "../core/planets.js";
+import { gravityAt } from "../core/orbit.js";
+import { indoors, toSpace, turnBack } from "../core/planets.js";
 import { state } from "../core/state.js";
 import { keys } from "../player/keyboard.js";
 import {
@@ -33,12 +26,14 @@ import {
   unembed,
 } from "../player/physics.js";
 import { stick } from "../player/touch.js";
-import * as THREE from "three";
+import { fly, soar, turnFlight } from "./flight.js";
 
 let sinceTrail = 0;
 /** how hard you are pulled down where you are, in m/s^2: every planet has a say in
  * it, so you are a little lighter on the side that faces another one */
 let pull = 0;
+/** how hard you came down in the last step, in m/s */
+let impact = 0;
 
 /**
  * @param {{ tilt: number; }} input
@@ -89,11 +84,13 @@ function walk(input, grounded, dt) {
   if (grounded && player.vy <= 0) {
     // Your shoes push the ground back and it pushes you on, at most as hard as
     // friction allows (Coulomb's law: grip x weight). The same force speeds you
-    // up, turns you, stops you, and brakes you after somebody's blow.
+    // up, turns you, stops you, and brakes you after somebody's blow. The harder
+    // you land, the harder they grip at that moment.
     const go = forward || strafe ? SPEED * gait : 0,
       [x, z] = [wx * go - player.vx, wz * go - player.vz],
       need = Math.hypot(x, z),
-      k = Math.min(1, (GRIP * pull * dt) / (need || 1));
+      k = Math.min(1, (GRIP * (pull * dt + impact)) / (need || 1));
+    impact = 0;
     player.vx += x * k;
     player.vz += z * k;
     return;
@@ -143,8 +140,8 @@ function settleHeight(h) {
     shift(0, -gap, 0);
     gap = 0;
   }
+  let rise = player.vy * h - (pull * h * h) / 2;
   player.vy -= pull * h;
-  let rise = player.vy * h;
   if (rise > 0) {
     const room = headroom();
     if (rise > room) {
@@ -156,6 +153,7 @@ function settleHeight(h) {
   shift(0, landed ? -gap : rise, 0);
   if (landed) {
     if (player.vy < -4) state.knees.v += player.vy;
+    impact = state.wasGrounded ? 0 : Math.max(0, -player.vy);
     player.vy = 0;
   }
   // too steep to stand on: no footing, only a slide downhill
@@ -166,7 +164,6 @@ function settleHeight(h) {
   state.wasGrounded = landed && !down;
 }
 
-const [from, to] = [new THREE.Quaternion(), new THREE.Quaternion()];
 /** your knees give way when you land and push you up again: a spring with just
  * enough damping not to bounce @param {number} dt */
 function bendKnees(dt) {
@@ -178,71 +175,6 @@ function bendKnees(dt) {
     k.y += k.v * h;
   }
 }
-/** free fall between take-off and landing (world/launch.js), in even steps so that
- * it ends exactly where it was aimed @param {number} dt */
-function fly(dt) {
-  const f = state.flight;
-  if (!f) return;
-  f.t += dt;
-  while (f.step < f.n && f.step * TICK < f.t) {
-    f.was = [...f.at];
-    fall(f);
-    f.step++;
-  }
-  // between the last two steps
-  const part = f.step < f.n ? 1 - (f.step * TICK - f.t) / TICK : 1;
-  const [u, v, w] = f.was.map((o, k) => o + (f.at[k] - o) * part);
-  // where the planet is by the time of the flight, which is what it was aimed by
-  const p = f.step < f.n ? nearest(u, v, w) : f.over,
-    turn = turnAt(p, f.since + Math.min(f.t, f.time)),
-    [x, y, z] = fromSpace(p, u, v, w, turn);
-  Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0 });
-  turnWithPull(f, [u, v, w], dt);
-  const [a, b, c, d] = turn;
-  stance.p = p;
-  stance.q = both([-a, -b, -c, d], /** @type {any} */ (f.q));
-  stance.level = false;
-  // a hair off, so that on landing your heading is carried over to the ground
-  stance.at = [player.x + 1e-4, player.y, player.z];
-  state.wasGrounded = false;
-  if (f.step < f.n) return;
-  state.flight = null;
-  state.knees.v -= Math.hypot(...f.v);
-  lean();
-}
-/** In flight "up" is away from the pull of gravity, and follows it at an easy
- * pace; in the last moments it goes over to the way up where you land, and gets
- * there just as you do. Where you look is left to you.
- * @param {NonNullable<typeof state.flight>} f @param {import("../core/planets.js").Vec} at @param {number} dt */
-function turnWithPull(f, at, dt) {
-  const left = Math.max(0, f.time - f.t);
-  from.fromArray(f.q);
-  landing.set(0, 1, 0).applyQuaternion(to.fromArray(f.to));
-  above
-    .fromArray(gravityAt(...at))
-    .normalize()
-    .negate();
-  // up a tower you stay upright; on a longer way the ground takes over near the end
-  const near = f.time < 4 ? 1 : THREE.MathUtils.smoothstep(3 - left, 0, 2.5);
-  above.lerp(landing, near).normalize();
-  now.set(0, 1, 0).applyQuaternion(from);
-  const angle = now.angleTo(above);
-  if (angle > 1e-5) {
-    const share = Math.max(
-      Math.min(1 - Math.exp(-2 * dt), (1.1 * dt) / angle),
-      left < 1.5 ? Math.min(1, (2.5 * dt) / Math.max(left, dt)) : 0,
-    );
-    axis.crossVectors(now, above);
-    if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0).applyQuaternion(from);
-    from.premultiply(to.setFromAxisAngle(axis.normalize(), angle * share));
-  }
-  f.q = from.normalize().toArray();
-}
-const [now, above, landing, axis] = Array.from(
-  { length: 4 },
-  () => new THREE.Vector3(),
-);
-
 // remember free standing spots, at least 1.5 m apart, for "unstuck"
 /**
  * @param {boolean} grounded
@@ -276,17 +208,16 @@ export function movePlayer(input, dt) {
     return fly(dt);
   }
   lean();
-  const { p, q } = stance,
-    g = gravityAt(...toSpace(p, player.x, player.y, player.z));
-  pull = -turnBack(q, turnBack(p.q, g))[1];
   const { gap, slide: down } = support();
   const grounded = gap <= 0.01 && !down;
+  feelPull(grounded, dt);
   if (state.sitting) {
     // a push of any key gets you up again
     if (input.forward || input.strafe || keys[" "]) standUp();
     else return;
   }
   if (keys[" "] && grounded) player.vy = JUMP_SPEED;
+  if (!grounded) impact = 0;
   if (state.tween) travel(dt);
   else walk(input, grounded, dt);
   // move in small sub-steps so fast movement cannot pass through things
@@ -303,7 +234,46 @@ export function movePlayer(input, dt) {
   // lost in space or under the ground: back to the start
   if (support().gap > 400 || !Number.isFinite(player.y)) put(START);
   rememberSpot(grounded, dt);
+  if (!state.wasGrounded) soar(support().gap);
 }
+/** What pulls sideways, the other planets, moves you only in the air: on the ground
+ * your shoes hold. A castle has its own floors, and in there you fall straight down.
+ * @param {boolean} grounded @param {number} dt */
+function feelPull(grounded, dt) {
+  const { p, q } = stance,
+    { x, y, z } = player;
+  const g = turnBack(q, turnBack(p.q, gravityAt(...toSpace(p, x, y, z))));
+  pull = -g[1];
+  if (grounded || state.tween || indoors(p, x - p.x, y - p.y, z - p.z)) return;
+  player.vx += g[0] * dt;
+  player.vz += g[2] * dt;
+}
+let blownAt = 0;
+/** An impulse: it changes your speed by so much, whatever you were doing.
+ * @param {{ vx: number, vz: number, vy: number }} push along the axes of someone upright */
+export function shove({ vx, vy, vz }) {
+  if (state.sitting) {
+    if (vy <= 0) return; // the seat holds you, unless it is a blow
+    standUp();
+  }
+  state.tween = null;
+  if (vy > 0) {
+    // Blows are half a second apart. If the page was frozen and gets several at
+    // once, each still takes its course before the next, so they don't add up.
+    const now = performance.now(),
+      late = now - blownAt < 200;
+    blownAt = now;
+    for (let i = 0; late && i < 10; i++) movePlayer(still, 0.05);
+  }
+  if (state.flight) return turnFlight(state.flight, [vx, vy, vz]);
+  player.vx += vx;
+  player.vz += vz;
+  // the ground takes a push downwards
+  if (vy < 0 && state.wasGrounded) return;
+  player.vy += vy;
+  if (vy > 0) state.wasGrounded = false;
+}
+const still = { forward: 0, strafe: 0, turn: 0, tilt: 0 };
 function standUp() {
   const seat = state.sitting;
   state.sitting = null;

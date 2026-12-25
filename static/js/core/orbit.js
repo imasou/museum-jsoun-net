@@ -6,19 +6,21 @@
 //   a = sum of -G M d / |d|^3      G M = g r^2, g the pull at the ground
 //
 // Inside a planet only the ball below you pulls (the shell theorem), so the pull
-// falls to nothing in its middle. The planets themselves stay where they are, and
-// how they turn makes no difference to their pull.
+// falls to nothing in its middle. The planets themselves are held where they are: left
+// to their own pull they would fall into each other within a minute. How they
+// turn makes no difference to their pull.
 // Flights are free fall: nothing but this acts on you between take-off and
 // landing. Numbers only.
-import { PLANETS } from "./planets.js";
+import { PLANETS, present } from "./planets.js";
 import { MODULES } from "../../data.js";
 
 /** @typedef {import("./planets.js").Vec} Vec */
 /** @typedef {{ at: Vec, v: Vec }} Moving */
 
 export const GRAVITY = 22; // m/s^2 on the ground of a planet
+present.count = MODULES.length + 1;
 /** the planets there are, with their G M @type {{ x: number, y: number, z: number, r: number, gm: number }[]} */
-const BODIES = PLANETS.slice(0, MODULES.length + 1).map(({ x, y, z, r }) => ({
+const BODIES = PLANETS.slice(0, present.count).map(({ x, y, z, r }) => ({
   ...{ x, y, z, r },
   gm: GRAVITY * r * r,
 }));
@@ -48,6 +50,17 @@ export function fall(/** @type {Moving} */ { at, v }, h = TICK) {
   for (let k = 0; k < 3; k++) at[k] += v[k] * h + (a[k] * h * h) / 2;
   const b = gravityAt(at[0], at[1], at[2]);
   for (let k = 0; k < 3; k++) v[k] += ((a[k] + b[k]) * h) / 2;
+}
+/** Too fast ever to come back, and far enough from every planet to see it: moving
+ * energy more than the pull of all of them can take up. */
+export function escaping(/** @type {Moving} */ { at, v }) {
+  let energy = (v[0] ** 2 + v[1] ** 2 + v[2] ** 2) / 2;
+  for (const { x, y, z, r, gm } of BODIES) {
+    const d = Math.hypot(at[0] - x, at[1] - y, at[2] - z);
+    if (d < r + 400) return false;
+    energy -= gm / d;
+  }
+  return energy >= 0 || Math.max(...at.map(Math.abs)) > 950; // the server's limit
 }
 /** where you are after n steps @returns {Vec} */
 function after(

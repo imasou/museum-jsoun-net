@@ -7,7 +7,7 @@ import {
   NARROW_SCREEN,
 } from "../core/config.js";
 import * as THREE from "three";
-import { toSpace, turnBy } from "../core/planets.js";
+import { toSpace, turnBack, turnBy } from "../core/planets.js";
 import { settle, withYou } from "../world/place.js";
 import { camera } from "../core/renderer.js";
 import { state } from "../core/state.js";
@@ -19,17 +19,31 @@ let focus = 0;
 /** the way up as it is shown: over a ledge it follows yours in a moment */
 const shown = { up: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() },
   yours = new THREE.Vector3(),
+  here = new THREE.Vector3(),
+  round = new THREE.Vector3(),
   behind = new THREE.Quaternion();
 /** how far the view still is behind your way up @param {number} dt */
 function trailUp(dt) {
-  yours.set(0, 1, 0).applyQuaternion(up);
-  const { x, y, z } = player;
-  const far = Math.hypot(shown.at.x - x, shown.at.y - y, shown.at.z - z);
-  shown.at.set(x, y, z);
-  // put somewhere else, or in flight, where it turns slowly as it is
-  if (far > 2 || state.flight) shown.up.copy(yours);
-  else shown.up.lerp(yours, 1 - Math.exp(-9 * dt)).normalize();
-  return behind.setFromUnitVectors(yours, shown.up);
+  // both as space has them, so that it can go on from one planet to the next
+  const { p } = stance,
+    { x, y, z } = player;
+  yours.fromArray(turnBy(p.q, turnBy(stance.q, [0, 1, 0])));
+  here.fromArray(toSpace(p, x, y, z));
+  const far = shown.at.distanceTo(here);
+  shown.at.copy(here);
+  if (far > 5)
+    shown.up.copy(yours); // put somewhere else
+  else {
+    const angle = shown.up.angleTo(yours),
+      turn = Math.min(angle * (1 - Math.exp(-9 * dt)), 4 * dt);
+    round.crossVectors(shown.up, yours);
+    if (round.lengthSq() > 1e-12)
+      shown.up.applyAxisAngle(round.normalize(), turn).normalize();
+  }
+  return behind.setFromUnitVectors(
+    yours.set(0, 1, 0).applyQuaternion(up),
+    round.fromArray(turnBack(p.q, shown.up.toArray())),
+  );
 }
 const up = new THREE.Quaternion(),
   turned = new THREE.Euler(0, 0, 0, "YXZ");
