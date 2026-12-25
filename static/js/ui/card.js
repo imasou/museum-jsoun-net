@@ -1,41 +1,27 @@
 // @ts-check
 // The item card and travel between items.
-import { inspect, player, put, roomOf, wrap } from "../player/physics.js";
-import { EYE_HEIGHT, REDUCED_MOTION, select } from "../core/config.js";
+import { inspect, player, put } from "../player/physics.js";
+import { EYE_HEIGHT, select } from "../core/config.js";
 import { card, fade, panel } from "./elements.js";
+import { ROOMS } from "../../data.js";
+import { insideCastle } from "../player/route.js";
+import { hallOf } from "../world/halls.js";
 import { state } from "../core/state.js";
 import { lockIn, unlock } from "../player/mouse.js";
 import { typeset } from "./tex.js";
 import { dueNow, grade, inRoute, preview, saveScope, scope } from "./study.js";
 
 // ---- maths: $…$ inline and $$…$$ on its own line, drawn by KaTeX ----------------------
-const GLIDE = 24; // m/s^2: how hard you speed up and brake on the way to a note
 // ---- card, travel --------------------------------------------------------------------
-/**
- * @param {any} l
- */
-function go(l) {
-  if (l.roomIndex !== roomOf() || REDUCED_MOTION) {
-    fade.classList.add("on");
-    setTimeout(() => {
-      put({ x: l.sx, z: l.sz, y: l.lvl, yaw: l.yaw });
-      Object.assign(state, { tween: null, flight: null, sitting: null });
-      fade.classList.remove("on");
-    }, 230);
-    return;
-  }
-  const far = Math.hypot(l.sx - player.x, l.sz - player.z);
-  state.tween = {
-    t: 0,
-    time: Math.max(0.5, 2 * Math.sqrt(far / GLIDE)),
-    x: player.x,
-    z: player.z,
-    yaw: player.yaw,
-    pitch: player.pitch,
-    dy: wrap(l.yaw - player.yaw),
-    tp: 0,
-    b: l,
-  };
+/** come in at the gate of the castle an item is in: from there you walk to it
+ * (loop/approach.js) @param {number} b */
+function enter(b) {
+  fade.classList.add("on");
+  setTimeout(() => {
+    put(hallOf(b).gate);
+    Object.assign(state, { tween: null, flight: null, sitting: null });
+    fade.classList.remove("on");
+  }, 230);
 }
 /**
  * @param {{ room: any; k: any; of: any; title: any; image: any; recall: any; roomIndex: number; }} l
@@ -61,7 +47,8 @@ export function open(l, travel) {
       yaw: player.yaw,
       pitch: player.pitch,
     });
-  if (travel && l.roomIndex !== roomOf()) go(l);
+  const { module } = ROOMS[l.roomIndex];
+  if (travel && !insideCastle(module)) enter(module);
 }
 export function close() {
   card.classList.remove("on");

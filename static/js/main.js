@@ -187,8 +187,8 @@ function frame(now) {
   if (last) watchSpeed(now - last);
   last = now;
   const reading = card.classList.contains("on");
-  const input = approach(readInput(), reading, dt);
-  const seq = predict(input, dt); // client-side prediction
+  const input = readInput();
+  const seq = predict(approach(input, reading, dt), dt); // client-side prediction
   stepOn();
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);

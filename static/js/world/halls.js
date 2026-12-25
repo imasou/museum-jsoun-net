@@ -637,6 +637,26 @@ function stairBand(/** @type {number} */ w) {
     x0 = w % 2 === 0 ? wall : wall + STAIR_WIDTH + SPINE;
   return { x0, x1: x0 + STAIR_WIDTH, dir: w % 2 === 0 ? -1 : 1 };
 }
+/** the hall of stairs of castle b, inside its walls, and just inside its gate */
+export function hallOf(/** @type {number} */ b) {
+  const { x, y, z, h } = planetOf(b),
+    [wide, deep] = [HUB - WALL_THICKNESS / 2, HALL_INNER];
+  return {
+    ...{ x0: x - wide, x1: x + wide, z0: z - deep, z1: z + deep, y: y + h },
+    gate: { x, y: y + h, z: z + deep - 1.2, yaw: 0 },
+  };
+}
+/** where you stand before the stairs from floor w up, and when you come off them
+ * @returns {{ foot: [number, number], top: [number, number] }} */
+export function stairsOf(/** @type {number} */ b, /** @type {number} */ w) {
+  const { x, z } = planetOf(b),
+    { x0, x1, dir } = stairBand(w),
+    [at, off] = [x + (x0 + x1) / 2, dir * (HALF_RUN + 0.65)];
+  return {
+    foot: [at, z + STAIRS_Z - off],
+    top: [at, z + STAIRS_Z + off],
+  };
+}
 /** the ceiling over floor w, with a hole for its stairs and a rail round the hole */
 function hubCeiling(/** @type {number} */ w) {
   const t = WALL_THICKNESS / 2,
