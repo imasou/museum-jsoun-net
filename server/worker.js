@@ -2,15 +2,24 @@
 // One shared palace: saved content, edits, and everyone's positions.
 import { MODULES } from "../static/content.js";
 import { asModules } from "../static/modules.js";
-import { change, replace, text } from "./content.js";
+import { change, replace, text, versionOf } from "./content.js";
 
 // Simple in-memory rate limiter (per Durable Object instance)
 class RateLimiter {
   constructor() {
-    this.requests = new Map(); // ip -> { count, windowStart }
+    this.requests = new Map(); // ip or socket -> { count, windowStart }
+  }
+  /** whether the limit is used up, without counting @param {string} ip */
+  full(ip, maxRequests = 30, windowMs = 60000) {
+    const entry = this.requests.get(ip);
+    return Boolean(
+      entry &&
+        Date.now() - entry.windowStart <= windowMs &&
+        entry.count >= maxRequests,
+    );
   }
   /**
-   * @param {string} ip
+   * @param {string | WebSocket} ip
    */
   check(ip, maxRequests = 30, windowMs = 60000) {
     const now = Date.now();
@@ -43,6 +52,10 @@ class RateLimiter {
  */
 
 const MAX_PER_IP = 3;
+// a page sends about 25 messages a second at most; the rest is room for chat
+const MAX_MESSAGES = 600; // from one connection
+const MESSAGES_MS = 10000; // in this long
+const MAX_WRONG_KEYS = 10; // from one address, a minute
 /** @type {import("../types/protocol").Device[]} */
 const DEVICES = ["phone", "tablet", "laptop", "desktop"];
 const IDLE_MS = 120000; // silent this long: the page is frozen or gone
@@ -108,6 +121,8 @@ export class Palace {
     this.nextId = 1;
     this.timeShift = 0; // seconds: a time command moves the shared clock
     this.rateLimiter = new RateLimiter();
+    this.messages = new RateLimiter(); // by socket
+    this.wrongKeys = new RateLimiter(); // by address
     this.publicKeys = new Map(); // player id -> hex public key
     state.blockConcurrencyWhile(async () => {
       this.timeShift = (await state.storage.get("timeShift")) ?? 0;
@@ -121,6 +136,12 @@ export class Palace {
     const saved =
       (await storage.get("modules")) ?? asModules(await storage.get("rooms"));
     return saved ?? structuredClone(MODULES);
+  }
+
+  async palace() {
+    const rooms = await this.rooms();
+    const headers = { "Palace-Version": versionOf(rooms) };
+    return Response.json(rooms, { headers });
   }
 
   now() {
@@ -147,9 +168,7 @@ export class Palace {
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/api/palace")
-      return request.method === "PUT"
-        ? this.put(request)
-        : Response.json(await this.rooms());
+      return request.method === "PUT" ? this.put(request) : this.palace();
     const wrong = request.headers.get("Upgrade") !== "websocket";
     if (wrong || this.players.size >= 32)
       return new Response("unavailable", { status: 426 });
@@ -182,6 +201,8 @@ export class Palace {
    * @param {Request} request
    */
   join(socket, request) {
+    this.rateLimiter.cleanup();
+    this.wrongKeys.cleanup();
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     this.ips.set(socket, ip);
     this.ipCounts.set(ip, (this.ipCounts.get(ip) ?? 0) + 1);
@@ -237,6 +258,7 @@ export class Palace {
     const ip = this.ips.get(socket);
     this.ipCounts.set(ip, Math.max(0, (this.ipCounts.get(ip) ?? 1) - 1));
     this.ips.delete(socket);
+    this.messages.requests.delete(socket);
     this.publicKeys.delete(player.id);
     this.players.delete(socket);
     for (const key of [...this.touched.keys()])
@@ -311,16 +333,18 @@ export class Palace {
   }
 
   /**
+   * @param {WebSocket} socket
    * @param {Player} player
    * @param {Record<string, any>} message
    */
-  async setTime(player, message) {
+  async setTime(socket, player, message) {
     const sec = Number(message.sec);
-    if (!finite(sec) || !this.allowed(message.key)) return false;
+    if (!finite(sec)) return;
+    const why = this.keyProblem(message.key, this.ips.get(socket));
+    if (why) return this.refused(socket, why);
     this.timeShift = sec - Date.now() / 1000;
     await this.state.storage.put("timeShift", this.timeShift);
     this.send({ type: "time", now: this.now(), by: player.name });
-    return true;
   }
 
   /**
@@ -356,6 +380,10 @@ export class Palace {
   async receive(socket, data) {
     const player = this.players.get(socket);
     if (!player) return; // a message that arrives after the connection closed
+    if (!this.messages.check(socket, MAX_MESSAGES, MESSAGES_MS)) {
+      socket.close(1008, "too many messages");
+      return this.drop(socket);
+    }
     player.seen = Date.now();
     this.sweep();
     // untrusted: it has the shape of a ClientMessage only if the sender is honest
@@ -372,8 +400,7 @@ export class Palace {
       name: () => this.rename(socket, player, message.name, message.device),
       device: () => this.setDevice(player, message.device),
       move: () => this.move(socket, player, message),
-      time: async () =>
-        !(await this.setTime(player, message)) && this.refused(socket),
+      time: () => this.setTime(socket, player, message),
       e2e_key: () => this.relayKey(socket, player, message),
       e2e_chat: () => this.relayChat(socket, player, message),
       hit: () => this.hit(socket, player, message),
@@ -608,21 +635,29 @@ export class Palace {
     this.send({ type: "hurt", id: best.b.id }); // everyone sees the red flash
   }
 
+  // Why this key may not edit, or null if it may. After too many wrong keys
+  // the right one waits too, so guessing tells nothing.
   /**
-   * @param {string} key
+   * @param {unknown} key
+   * @param {string} ip
    */
-  allowed(key) {
+  keyProblem(key, ip) {
     const wanted = String(this.env.EDIT_KEY ?? "").trim();
-    return wanted !== "" && typeof key === "string" && key.trim() === wanted;
+    if (!wanted)
+      return "the server has no EDIT_KEY (add it as a runtime secret)";
+    if (this.wrongKeys.full(ip, MAX_WRONG_KEYS))
+      return "too many wrong keys, wait a minute";
+    if (typeof key === "string" && key.trim() === wanted) return null;
+    this.wrongKeys.check(ip, MAX_WRONG_KEYS);
+    return "wrong key";
   }
 
-  // says why, so a missing secret is not mistaken for a mistyped key
   /**
    * @param {WebSocket} socket
+   * @param {string} why
    */
-  refused(socket) {
-    const set = String(this.env.EDIT_KEY ?? "").trim() !== "";
-    socket.send(JSON.stringify({ type: "refused", keySet: set }));
+  refused(socket, why) {
+    socket.send(JSON.stringify({ type: "refused", why }));
   }
 
   /**
@@ -638,11 +673,14 @@ export class Palace {
    * @param {Record<string, any>} message
    */
   async save(socket, message) {
-    const rooms = this.allowed(message.key)
-      ? change(await this.rooms(), message)
-      : null;
+    const why = this.keyProblem(message.key, this.ips.get(socket));
+    if (why) return this.refused(socket, why);
+    const now = await this.rooms();
+    if (message.version !== versionOf(now))
+      return this.refused(socket, "the palace has changed, reload the page");
+    const rooms = change(now, message);
     if (rooms) await this.store(rooms);
-    else this.refused(socket);
+    else this.refused(socket, "a limit was reached, or a name is missing");
   }
 
   /**
@@ -657,13 +695,20 @@ export class Palace {
     } catch (e) {
       return new Response("not JSON", { status: 400 });
     }
-    if (!this.allowed(message?.key))
-      return new Response("wrong key", { status: 403 });
-    const wanted = message.modules ?? message.rooms; // rooms: an older edit page
-    const rooms = replace(await this.rooms(), wanted);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const why = this.keyProblem(message?.key, ip);
+    if (why) return new Response(why, { status: 403 });
+    const now = await this.rooms();
+    if (message.version !== versionOf(now))
+      return new Response(
+        "not saved: the palace has changed since you opened this page. Copy your changes (edit as text), then reload",
+        { status: 409 },
+      );
+    const rooms = replace(now, message.modules);
     if (!rooms) return new Response("nothing to save", { status: 400 });
     await this.store(rooms);
-    return new Response("saved");
+    const headers = { "Palace-Version": versionOf(rooms) };
+    return new Response("saved", { headers });
   }
 }
 

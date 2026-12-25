@@ -41,11 +41,11 @@ export type ClientMessage =
   | { type: "e2e_chat"; to: number; ciphertext: string; iv: string }
   | { type: "hit"; yaw: number; pitch: number }
   | { type: "ping"; t: number; ms: number | null }
-  /** room: the floor (index into the flat list of every week of every module) */
-  | { type: "edit"; key: string; room: number; index: number; locus: unknown }
+  /** version: the palace the page holds (see data.js); room: the floor (index into the flat list of every week of every module) */
+  | { type: "edit"; key: string; version: string; room: number; index: number; locus: unknown }
   /** toIndex: swap with that item, or -1 to go last on the floor */
-  | { type: "place"; key: string; room: number; index: number; toRoom: number; toIndex: number }
-  | { type: "room"; key: string; op: RoomOp; room: number; name?: string };
+  | { type: "place"; key: string; version: string; room: number; index: number; toRoom: number; toIndex: number }
+  | { type: "room"; key: string; version: string; op: RoomOp; room: number; name?: string };
 
 /** what the rooms panel and commands can do, from the floor you are on */
 export type RoomOp = "module" | "week" | "renamemodule" | "renameweek" | "removeweek";
@@ -67,6 +67,6 @@ export type ServerMessage =
   | { type: "pong"; t: number }
   | { type: "time"; now: number; by?: string }
   | { type: "changed" }
-  | { type: "refused"; keySet: boolean }
+  | { type: "refused"; why: string }
   | { type: "e2e_key"; from: number; key: string }
   | { type: "e2e_chat"; from: number; ciphertext: string; iv: string };

@@ -187,9 +187,9 @@ function receive(message) {
   if (message.type === "changed") reload();
   if (message.type === "refused") {
     dispatchEvent(
-      new CustomEvent("palace:refused", { detail: { keySet: message.keySet } }),
+      new CustomEvent("palace:refused", { detail: { why: message.why } }),
     );
-    const why = "not saved: check the key or the limits";
+    const why = `not saved: ${message.why}`;
     select("#edit-note").textContent = why;
     select("#rooms-note").textContent = why;
   }

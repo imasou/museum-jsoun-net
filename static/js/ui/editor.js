@@ -13,7 +13,7 @@ import { dropGhost, showGhost } from "./ghost.js";
 import { showRooms } from "./rooms.js";
 import { fillShapes, stepShape } from "./shapes.js";
 import { typeset } from "./tex.js";
-import { ROOMS } from "../../data.js";
+import { ROOMS, VERSION } from "../../data.js";
 import { PALETTE, SHAPES } from "../../modules.js";
 
 const form = /** @type {HTMLFormElement} */ (select("#editor"));
@@ -72,7 +72,7 @@ function save(locus) {
   localStorage.setItem("palace-key", key);
   const room = Number(field.room.value),
     index = item ? item.k - 1 : -1;
-  if (!send({ type: "edit", key, room, index, locus }))
+  if (!send({ type: "edit", key, version: VERSION, room, index, locus }))
     select("#edit-note").textContent = "not connected";
 }
 
@@ -112,7 +112,8 @@ field.move.addEventListener("click", () => {
 field.cancel.addEventListener("click", hide);
 addEventListener("palace:place", (e) => {
   const key = localStorage.getItem("palace-key") ?? "";
-  send({ type: "place", key, .../** @type {CustomEvent} */ (e).detail });
+  const { detail } = /** @type {CustomEvent} */ (e);
+  send({ type: "place", key, version: VERSION, ...detail });
 });
 select("#open-editor").addEventListener("click", show);
 

@@ -171,7 +171,7 @@ Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
 
 ## Multiplayer and editing
 
-Everyone joins one palace with a username. Press `i` (or `edit`) facing an item to change it, or in a hall to add one; the object floats beside the form and changes as you type. Press `g` facing an item to pick it up, walk anywhere in the palace, and click another item to swap the two, or an empty spot to put it last on that floor. Press `r` (or `rooms`) to add, rename or remove modules and weeks. Saving needs the edit key.
+Everyone joins one palace with a username. Press `i` (or `edit`) facing an item to change it, or in a hall to add one; the object floats beside the form and changes as you type. Press `g` facing an item to pick it up, walk anywhere in the palace, and click another item to swap the two, or an empty spot to put it last on that floor. Press `r` (or `rooms`) to add, rename or remove modules and weeks. Saving needs the edit key; after ten wrong keys in a minute, an address has to wait. An edit made from an older copy of the palace is refused, so two people cannot undo each other's changes unseen.
 
 Other players are drawn 100 ms in the past, blended between their updates (`static/js/net/smoothing.js`), so they move evenly however the network bunches the updates. Each update carries the sender's clock for this. A player who stands still sends one update a second. Because of that delay, the server checks a swing against where the target was over the last moment (your ping plus 200 ms, at most 600 ms), and uses the direction you were looking when you swung (`hitAlong` in `server/worker.js`).
 
