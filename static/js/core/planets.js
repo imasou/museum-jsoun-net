@@ -227,8 +227,21 @@ export function turnAt(/** @type {Planet} */ p, /** @type {number} */ time) {
     [x, y, z] = p.axis;
   return both([x * s, y * s, z * s, Math.cos(half)], p.rest);
 }
-/** the time the planets are at */
-export const turned = { at: 0 };
+/** the time the planets are at, and whether they turn at all */
+export const turned = { at: 0, still: false };
+/** the time they will be at so many seconds from now */
+export const timeIn = (/** @type {number} */ after) =>
+  turned.at + (turned.still ? 0 : after);
+/** how fast the turning ground of planet p goes by at a point in space @returns {Vec} */
+export function groundSpeed(
+  /** @type {Planet} */ p,
+  /** @type {Vec} */ [x, y, z],
+) {
+  const w = turned.still ? 0 : p.rate,
+    [a, b, c] = p.axis,
+    [dx, dy, dz] = [x - p.x, y - p.y, z - p.z];
+  return [w * (b * dz - c * dy), w * (c * dx - a * dz), w * (a * dy - b * dx)];
+}
 /** turn all of them to where they are at a time */
 export function turnPlanets(/** @type {number} */ time) {
   turned.at = time;

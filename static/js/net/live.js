@@ -5,9 +5,9 @@ import { myDevice } from "../ui/devices.js";
 import { player, put } from "../player/physics.js";
 import { select } from "../core/config.js";
 import { addPeer, peerCount, peerIds, removePeer } from "./peers.js";
-import { state } from "../core/state.js";
 import { handleE2EMessage, setMyId } from "./e2e.js";
 import { reconcile } from "./prediction.js";
+import { shove } from "../loop/movement.js";
 
 /**
  * @type {WebSocket}
@@ -75,19 +75,6 @@ function reload() {
   location.reload();
 }
 
-// The server tells us how hard we were shoved or hit; our own physics, with
-// its friction and gravity, then carries it out, so it looks like real motion.
-/** an impulse: it changes your speed by so much, whatever you were doing
- * @param {{ vx: number, vz: number, vy: number }} push */
-function applyPush({ vx, vz, vy }) {
-  player.vx += vx;
-  player.vz += vz;
-  // the ground takes a push downwards
-  if (vy < 0 && state.wasGrounded) return;
-  player.vy += vy;
-  if (vy > 0) state.wasGrounded = false;
-}
-
 const note = (/** @type {string} */ message) =>
   dispatchEvent(
     new CustomEvent("palace:chat", { detail: { name: "system", message } }),
@@ -116,7 +103,8 @@ function simple(message) {
   if (message.type === "hurt") announce(message);
   else if (message.type === "pong")
     myPing = Math.round(performance.now() - message.t);
-  else if (message.type === "push") applyPush(message);
+  else if (message.type === "push")
+    shove(message); // our own physics carries it out
   else if (message.type === "e2e_key" || message.type === "e2e_chat")
     handleE2EMessage(message);
   else if (message.type === "reconciled") reconcile(message, message.seq);

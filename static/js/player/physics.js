@@ -21,6 +21,7 @@ import { beside, castles, edgeOf, isCircle, props } from "../world/bumps.js";
 import { rooms } from "../world/halls.js";
 
 import { withYou } from "../world/place.js";
+import { state } from "../core/state.js";
 /** @typedef {import("../core/planets.js").Vec} Vec */
 /** @typedef {import("../core/planets.js").Quat} Quat */
 /** @typedef {import("../world/bumps.js").Solid} Solid */
@@ -43,21 +44,29 @@ export const stance = {
 export const wrap = (/** @type {number} */ a) =>
   ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
 /** lean with the ground. What was straight ahead stays straight ahead, unless
- * you were put somewhere else altogether. */
+ * you were put somewhere else altogether. In the air you keep your speed as space
+ * has it; on the ground your feet turn it along with you. */
 export function lean() {
   const { x, y, z } = player,
     was = stance.q,
     [a, b, c] = stance.at;
   const moved = Math.hypot(x - a, y - b, z - c);
-  Object.assign(stance, frameAt(x, y, z), { at: [x, y, z] });
-  if (moved > 2 || moved === 0) return;
+  const put = moved > 50;
+  Object.assign(stance, frameAt(x, y, z, put ? undefined : stance.p));
+  stance.at = [x, y, z];
+  if (put || moved === 0) return;
   const ahead = turnBack(
     stance.q,
     turnBy(was, [-Math.sin(player.yaw), 0, -Math.cos(player.yaw)]),
   );
   const turned = wrap(Math.atan2(-ahead[0], -ahead[2]) - player.yaw);
+  if (!state.wasGrounded) {
+    const v = turnBy(was, [player.vx, player.vy, player.vz]);
+    [player.vx, player.vy, player.vz] = turnBack(stance.q, v);
+  }
   if (Math.abs(turned) < 1e-7) return;
   player.yaw += turned;
+  if (!state.wasGrounded) return;
   const [s, k] = [Math.sin(turned), Math.cos(turned)],
     { vx, vz } = player;
   player.vx = vx * k + vz * s;
@@ -88,11 +97,10 @@ export const body = new THREE.Mesh(
 body.castShadow = true;
 withYou.add(body);
 
-/** everything near you: solids, where you are among them, and the way back out
+/** everything near you, or near another place: solids, where you are among them,
+ * and the way back out
  * @param {(list: Solid[], x: number, y: number, z: number, q: Quat) => void} visit */
-function near(visit) {
-  const { x, y, z } = player,
-    { p } = stance;
+function near(visit, { x, y, z } = player, { p } = stance) {
   if (y > p.y && Math.hypot(x - p.x, z - p.z) < p.wide)
     visit(castles[p.i], x, y, z, UPRIGHT);
   for (const o of props[p.i]) {
@@ -116,6 +124,32 @@ export function free() {
     );
   });
   return clear;
+}
+/** would the body touch the ground or anything on planet p there, or come closer
+ * than `room` to it? */
+export function touching(
+  /** @type {import("../core/planets.js").Planet} */ p,
+  /** @type {Vec} */ [x, y, z],
+  room = 0,
+) {
+  if (above(p, x, y, z) < room) return true;
+  let hit = false;
+  const visit = (
+    /** @type {Solid[]} */ list,
+    /** @type {number} */ u,
+    /** @type {number} */ v,
+    /** @type {number} */ w,
+  ) => {
+    hit ||= list.some(
+      (o) =>
+        o.on &&
+        o.y1 > v - room &&
+        o.y0 < v + BODY_HEIGHT + room &&
+        beside(o, u, w) < BODY_RADIUS + room,
+    );
+  };
+  near(visit, { ...player, x, y, z }, { ...stance, p });
+  return hit;
 }
 /** the way out of one solid, as a step in x and z @returns {[number, number] | null} */
 function wayOut(

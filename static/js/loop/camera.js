@@ -19,6 +19,7 @@ let focus = 0;
 /** the way up as it is shown: over a ledge it follows yours in a moment */
 const shown = { up: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() },
   yours = new THREE.Vector3(),
+  round = new THREE.Vector3(),
   behind = new THREE.Quaternion();
 /** how far the view still is behind your way up @param {number} dt */
 function trailUp(dt) {
@@ -27,8 +28,14 @@ function trailUp(dt) {
   const far = Math.hypot(shown.at.x - x, shown.at.y - y, shown.at.z - z);
   shown.at.set(x, y, z);
   // put somewhere else, or in flight, where it turns slowly as it is
-  if (far > 2 || state.flight) shown.up.copy(yours);
-  else shown.up.lerp(yours, 1 - Math.exp(-9 * dt)).normalize();
+  if (far > 5 || state.flight) shown.up.copy(yours);
+  else {
+    const angle = shown.up.angleTo(yours),
+      turn = Math.min(angle * (1 - Math.exp(-9 * dt)), 4 * dt);
+    round.crossVectors(shown.up, yours);
+    if (round.lengthSq() > 1e-12)
+      shown.up.applyAxisAngle(round.normalize(), turn);
+  }
   return behind.setFromUnitVectors(yours, shown.up);
 }
 const up = new THREE.Quaternion(),

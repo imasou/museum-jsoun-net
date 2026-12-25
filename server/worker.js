@@ -4,6 +4,7 @@ import { MODULES } from "../static/content.js";
 import { asModules } from "../static/modules.js";
 import {
   HOME,
+  PLANETS,
   frameAt,
   surface,
   turnBack,
@@ -111,8 +112,9 @@ const number = (/** @type {any} */ n, /** @type {number} */ fallback) =>
 
 // The ground curves, so everyone measures from their own way up. Client speeds
 // are in that same frame.
-/** @typedef {{ x: number, y: number, z: number }} Point */
-const upright = (/** @type {Point} */ { x, y, z }) => frameAt(x, y, z).q;
+/** `on`: whose axes the place is in @typedef {{ x: number, y: number, z: number, on?: number }} Point */
+const upright = (/** @type {Point} */ { x, y, z, on }) =>
+  frameAt(x, y, z, PLANETS[on ?? -1]).q;
 /** a step from \`from\` to \`to\`, as someone standing at \`at\` sees it */
 function step(
   /** @type {Point} */ at,
@@ -341,13 +343,16 @@ export class Palace {
     const { x, y, z, yaw, pitch, zoom, seq } = message;
     if (![x, y, z, yaw].every(finite)) return;
     if ([x, y, z].some((v) => Math.abs(v) > 1000)) return;
+    const on = number(message.on, 0);
+    // gone over to another planet: the old places are in that one's axes
+    if (on !== player.on)
+      Object.assign(player, { at: undefined, past: [], on });
     this.track(player, x, y, z);
     this.remember(player, x, y, z);
     Object.assign(player, { x, y, z, yaw });
     player.grounded = message.grounded !== false;
     player.pitch = number(pitch, 0);
     player.zoom = number(zoom, 1);
-    player.on = number(message.on, 0);
     player.sit = Math.max(0, Math.min(1, number(message.sit, 0)));
     // Position is the client's; the server decides who pushes whom (collide).
     const own = { x, y, z, yaw, pitch: player.pitch, zoom: player.zoom };
@@ -530,7 +535,7 @@ export class Palace {
   collide(socket, a) {
     const now = Date.now();
     for (const [other, b] of this.players) {
-      if (other === socket || !b.named || !a.named) continue;
+      if (other === socket || !b.named || !a.named || a.on !== b.on) continue;
       const apart = step(a, b, a); // from them to you
       const d = Math.hypot(apart.x, apart.z);
       if (d >= BODY * 2 || Math.abs(apart.y) > 1.5) continue;
@@ -655,7 +660,7 @@ export class Palace {
     const back = Math.min(LOOK_BACK, (a.ping ?? 0) + DRAWN_BEHIND + SLACK);
     let best = null;
     for (const [other, b] of this.players) {
-      if (other === socket || !b.named) continue;
+      if (other === socket || !b.named || a.on !== b.on) continue;
       const t = this.hitAlong(a, eye, dir, b, back);
       if (t !== null && t <= HIT_REACH && (!best || t < best.t))
         best = { other, b, t };

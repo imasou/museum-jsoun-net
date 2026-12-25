@@ -15,7 +15,7 @@ import { catchUp, later } from "./core/later.js";
 import { BUILDINGS, REDUCED_MOTION } from "./core/config.js";
 import { cull } from "./world/cull.js";
 import { turnWorlds } from "./world/place.js";
-import { nearest } from "./core/planets.js";
+import { nearest, turned } from "./core/planets.js";
 import { growGrass } from "./grass/blades.js";
 import { groundsOf } from "./world/garden.js";
 import { stepOn } from "./world/launch.js";
@@ -175,21 +175,37 @@ function growTrails(dt) {
 }
 
 /** the planets to where they are by the shared clock */
+turned.still = REDUCED_MOTION;
 const turn = () => turnWorlds(REDUCED_MOTION ? 0 : currentTime());
+
+let steppedAt = 0;
+/** move the player on to this moment, by at most so many seconds
+ * @param {number} now @param {number} most */
+function advance(now, most) {
+  turn();
+  const reading = card.classList.contains("on"),
+    input = readInput();
+  let left = Math.max(0, Math.min(most, (now - (steppedAt || now)) / 1000)),
+    seq = 0;
+  steppedAt = now;
+  do {
+    const dt = Math.min(0.05, left);
+    seq = predict(approach(input, reading, dt), dt); // client-side prediction
+    stepOn();
+    left -= dt;
+  } while (left > 1e-3);
+  return { reading, input, seq };
+}
 
 // Errors are left to surface: a swallowed error is what hid a NaN camera.
 /**
  * @param {number} now
  */
 function frame(now) {
-  turn();
   const dt = Math.min(0.05, (now - last) / 1000);
   if (last) watchSpeed(now - last);
   last = now;
-  const reading = card.classList.contains("on");
-  const input = readInput();
-  const seq = predict(approach(input, reading, dt), dt); // client-side prediction
-  stepOn();
+  const { reading, input, seq } = advance(now, 0.05);
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);
   moveGhost(dt);
@@ -214,28 +230,20 @@ await renderer.compileAsync(scene, camera);
 renderer.setRenderTarget(null);
 renderer.setAnimationLoop(frame);
 
-// A hidden tab gets no animation frames and the browser slows its timers to
-// about one a second, so the player would freeze and jump for everyone else.
-// A worker's timer is not slowed, and its messages wake this page 20 times a
-// second: while hidden, each one runs the same movement and sends the
-// position. Nothing is drawn.
-let hiddenAt = 0;
-function hiddenStep() {
-  if (!document.hidden) return void (hiddenAt = 0);
-  turn();
+// A page nobody sees gets no animation frames: a hidden tab, but also a window
+// that is covered or on another desktop, which may still count as visible. The
+// player has to go on all the same, or blows would pile up and all act at once on
+// your return. Browsers slow the timers of such a page too, but not a worker's:
+// its messages wake this page 20 times a second. Without a frame for a while, each
+// one runs the same movement and sends the position. Nothing is drawn.
+const UNSEEN = 250; // ms without a frame
+function unseenStep() {
   const now = performance.now();
-  let left = Math.min(1, (now - (hiddenAt || now)) / 1000);
-  hiddenAt = now;
-  let seq = 0;
-  while (left > 1e-3) {
-    const dt = Math.min(0.05, left);
-    seq = predict(readInput(), dt);
-    left -= dt;
-  }
-  if (seq) sendState(now, seq);
+  if (!document.hidden && now - last < UNSEEN) return;
+  sendState(now, advance(now, 1).seq);
 }
 const tickerSource = "setInterval(() => postMessage(0), 50)";
 const ticker = new Worker(
   URL.createObjectURL(new Blob([tickerSource], { type: "text/javascript" })),
 );
-ticker.onmessage = hiddenStep;
+ticker.onmessage = unseenStep;

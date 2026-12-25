@@ -10,11 +10,11 @@ import { ZOOM_STEP } from "./config.js";
 export const state = {
   /** @type {Tween | null} */
   tween: null,
-  /** a flight from a launcher (world/launch.js), in space: step `step` of n, t
-   * seconds in; where you are and were a step before, how fast you go, how you
-   * stand, and how and on which planet you land; since: when you left */
-  /** @type {{ t: number, time: number, step: number, n: number, at: Vec, was: Vec, v: Vec,
-   *   since: number, over: import("./planets.js").Planet, to: number[], q: number[] } | null} */
+  /** free fall (loop/flight.js), all of it as space has it: t seconds and `step`
+   * steps in; where you are and were a step before, how fast you go, how you are
+   * turned and how fast that changes; `free`: so long nothing stops you */
+  /** @type {{ t: number, step: number, free: number, at: Vec, was: Vec, v: Vec,
+   *   q: import("./planets.js").Quat, spin: Vec } | null} */
   flight: null,
   /** the seat you are on, how high it is, and where you stood before */
   /** @type {{ before: { x: number, y: number, z: number }, high: number } | null} */
