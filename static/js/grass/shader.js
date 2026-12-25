@@ -1,7 +1,7 @@
 // @ts-check
 // GLSL added to the standard material to shape and sway the blades.
 import * as THREE from "three";
-import { BENDS, CUBE_GLSL, STRAIGHT } from "../core/planets.js";
+import { CUBE_GLSL } from "../core/planets.js";
 import { WIND_GLSL } from "../world/clouds.js";
 import { CELLS } from "../world/land.js";
 import { GROUND } from "../world/materials.js";
@@ -12,38 +12,24 @@ const GROUND_LIN = new THREE.Color(GROUND)
   .toArray()
   .map((/** @type {number} */ v) => v.toFixed(3))
   .join(", "); // the lawn colour in the shader's linear space
-export const BARE = 24; // bare places on a planet, at most
 const N = (CELLS + 1).toFixed(1);
 
 /** the ground of the planet you are on, in its own axes: \`ball\` is its middle, \`eye\` where you look from, \`shape\` its cut
  * (metres), height of the level part, radius */
-export const GROUND_GLSL = `uniform sampler2D landMap, lawnMask; uniform vec3 ball, eye; uniform vec4 shape; uniform vec4 bare[${BARE}]; uniform vec4 track;
+export const GROUND_GLSL = `uniform sampler2D landMap, lawnMask; uniform vec3 ball, eye; uniform vec4 shape;
   ${CUBE_GLSL}
   // x: how far the ground is from the middle, y: how much grass, z: lamplight
   vec3 landAt(float face, vec2 at) {
     vec2 cell = (at * 0.5 + 0.5) * ${CELLS.toFixed(1)};
     return texture2D(landMap, vec2((face * ${N} + cell.x + 0.5) / (6.0 * ${N}), (cell.y + 0.5) / ${N})).xyz;
   }
-  // away from the track (core/planets.js, bend) and from what stands beside it
-  float openAt(vec3 dir) {
-    float a = atan(dir.z, dir.y), s = (a < 0.0 ? a + 6.2831853 : a) * shape.w, all = 6.2831853 * shape.w;
-    float free = smoothstep(${STRAIGHT.toFixed(1)}, ${(STRAIGHT + 50).toFixed(1)}, min(s, all - s));
-    float u = asin(clamp(dir.x, -1.0, 1.0)) * shape.w - ${BENDS.toFixed(1)} * free * sin(18.849556 * s / all + track.z);
-    float open = s > track.x && s < track.y ? smoothstep(1.15, 1.5, abs(u)) : 1.0;
-    for (int i = 0; i < ${BARE}; i++) {
-      if (bare[i].w <= 0.0) break;
-      vec3 off = (dir - bare[i].xyz) * shape.w;
-      open *= smoothstep(bare[i].w - 0.5, bare[i].w, length(off));
-    }
-    return open;
-  }
   // is this blade clear of paths and walls?
   float clearAt(vec3 dir) {
     float side = length(dir.xz), a = atan(side, dir.y), edge = atan(shape.x / shape.y);
     float far = a < edge ? shape.y * tan(a) : shape.x + (a - edge) * shape.w;
     vec2 plan = dir.xz / max(side, 1e-5) * far;
-    if (max(abs(plan.x), abs(plan.y)) > ${(HALF - 0.5).toFixed(1)}) return openAt(dir);
-    return smoothstep(0.35, 0.65, texture2D(lawnMask, plan / ${(2 * HALF).toFixed(1)} + 0.5).r) * openAt(dir);
+    if (max(abs(plan.x), abs(plan.y)) > ${(HALF - 0.5).toFixed(1)}) return 1.0;
+    return smoothstep(0.35, 0.65, texture2D(lawnMask, plan / ${(2 * HALF).toFixed(1)} + 0.5).r);
   }`;
 
 export const VERTEX_DECLARATIONS = `#include <common>

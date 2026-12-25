@@ -12,7 +12,8 @@ import "./world/sky.js";
 import "./world/items.js";
 import { sun } from "./world/light.js";
 import { catchUp, later } from "./core/later.js";
-import { BUILDINGS } from "./core/config.js";
+import { BUILDINGS, REDUCED_MOTION } from "./core/config.js";
+import { turnWorlds } from "./world/place.js";
 import { nearest } from "./core/planets.js";
 import { growGrass } from "./grass/blades.js";
 import { groundsOf } from "./world/garden.js";
@@ -48,7 +49,7 @@ import { applySettings, drawn, watchSpeed } from "./view/quality.js";
 
 import { hasPeers, movePeers, updatePeerTrails } from "./net/peers.js";
 import { predict } from "./net/prediction.js";
-import { getMyId, send } from "./net/live.js";
+import { currentTime, getMyId, send } from "./net/live.js";
 import { player, stance } from "./player/physics.js";
 import { buildNext, done, showFloors } from "./world/halls.js";
 import { moveGhost } from "./ui/ghost.js";
@@ -170,11 +171,15 @@ function growTrails(dt) {
   updatePeerTrails(); // each player's own grounded flag decides
 }
 
+/** the planets to where they are by the shared clock */
+const turn = () => turnWorlds(REDUCED_MOTION ? 0 : currentTime());
+
 // Errors are left to surface: a swallowed error is what hid a NaN camera.
 /**
  * @param {number} now
  */
 function frame(now) {
+  turn();
   const dt = Math.min(0.05, (now - last) / 1000);
   if (last) watchSpeed(now - last);
   last = now;
@@ -213,6 +218,7 @@ renderer.setAnimationLoop(frame);
 let hiddenAt = 0;
 function hiddenStep() {
   if (!document.hidden) return void (hiddenAt = 0);
+  turn();
   const now = performance.now();
   let left = Math.min(1, (now - (hiddenAt || now)) / 1000);
   hiddenAt = now;

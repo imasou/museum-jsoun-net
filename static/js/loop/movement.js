@@ -15,6 +15,7 @@ import {
   fromSpace,
   nearest,
   toSpace,
+  turnAt,
   turnBack,
 } from "../core/planets.js";
 import { state } from "../core/state.js";
@@ -191,11 +192,13 @@ function fly(dt) {
   // between the last two steps
   const part = f.step < f.n ? 1 - (f.step * TICK - f.t) / TICK : 1;
   const [u, v, w] = f.was.map((o, k) => o + (f.at[k] - o) * part);
+  // where the planet is by the time of the flight, which is what it was aimed by
   const p = f.step < f.n ? nearest(u, v, w) : f.over,
-    [x, y, z] = fromSpace(p, u, v, w);
+    turn = turnAt(p, f.since + Math.min(f.t, f.time)),
+    [x, y, z] = fromSpace(p, u, v, w, turn);
   Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0 });
   turnWithPull(f, [u, v, w], dt);
-  const [a, b, c, d] = p.q;
+  const [a, b, c, d] = turn;
   stance.p = p;
   stance.q = both([-a, -b, -c, d], /** @type {any} */ (f.q));
   stance.level = false;

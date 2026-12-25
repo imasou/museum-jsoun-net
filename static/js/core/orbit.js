@@ -6,7 +6,8 @@
 //   a = sum of -G M d / |d|^3      G M = g r^2, g the pull at the ground
 //
 // Inside a planet only the ball below you pulls (the shell theorem), so the pull
-// falls to nothing in its middle. The planets themselves stay where they are.
+// falls to nothing in its middle. The planets themselves stay where they are, and
+// how they turn makes no difference to their pull.
 // Flights are free fall: nothing but this acts on you between take-off and
 // landing. Numbers only.
 import { PLANETS } from "./planets.js";
@@ -53,12 +54,13 @@ function after(
   /** @type {Vec} */ from,
   /** @type {Vec} */ v,
   /** @type {number} */ n,
+  /** @type {number} */ h,
 ) {
   const one = {
     at: /** @type {Vec} */ ([...from]),
     v: /** @type {Vec} */ ([...v]),
   };
-  for (let i = 0; i < n; i++) fall(one);
+  for (let i = 0; i < n; i++) fall(one, h);
   return one.at;
 }
 const minus = (/** @type {Vec} */ a, /** @type {Vec} */ b) =>
@@ -76,24 +78,25 @@ const dot = (/** @type {Vec} */ a, /** @type {Vec} */ b) =>
  * The speed to leave `from` with so that free fall brings you to `to` after n
  * steps. With several planets pulling there is no formula for it, so it is found
  * by Newton's method: try one, see how far off it lands and how that changes
- * with each part of the speed, and correct it.
+ * with each part of the speed, and correct it. h: how long a step is.
  * @returns {Vec | null} */
 export function aim(
   /** @type {Vec} */ from,
   /** @type {Vec} */ to,
   /** @type {number} */ n,
   /** @type {Vec} */ guess,
+  h = TICK,
 ) {
   let v = guess;
   for (let round = 0; round < 12; round++) {
-    const end = after(from, v, n),
+    const end = after(from, v, n, h),
       miss = minus(to, end);
     if (Math.hypot(...miss) < 1e-3) return v;
     const e = 0.01,
       [a, b, c] = [0, 1, 2].map((k) => {
         const w = /** @type {Vec} */ ([...v]);
         w[k] += e;
-        return minus(after(from, w, n), end);
+        return minus(after(from, w, n, h), end);
       });
     const det = dot(a, cross(b, c)) / e;
     if (Math.abs(det) < 1e-9) return null;

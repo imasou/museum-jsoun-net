@@ -31,7 +31,8 @@ import { newTrack, record, shownPose } from "./smoothing.js";
  * @property {THREE.Mesh[]} eyes
  * @property {THREE.Sprite} label
  * @property {import("./smoothing.js").Track} track their recent updates
- * @property {{ x: number, y: number, z: number }} target their feet, as drawn
+ * @property {import("../core/planets.js").Planet} on the planet their track is on
+ * @property {{ x: number, y: number, z: number }} target their feet, as drawn, on that planet
  * @property {number} zoom
  * @property {number} shownZoom eased copy
  * @property {number} sit how high their seat is, or the last one was
@@ -147,6 +148,7 @@ export function addPeer(
       label: made.nameLabel,
       track: newTrack(),
       target: { x, y, z },
+      on: PLANETS[on] ?? nearest(x, y, z),
       zoom: zoom ?? 1,
       shownZoom: zoom ?? 1,
       ...{ sit: 0, low: 0 },
@@ -163,12 +165,23 @@ export function addPeer(
     peer.name = name;
     peer.device = device;
   }
-  // kept in space, so that flying from one planet's axes to another's is no jump
-  [x, y, z] = toSpace(PLANETS[on] ?? nearest(x, y, z), x, y, z);
+  moveTo(peer, PLANETS[on] ?? nearest(x, y, z));
   record(peer.track, { x, y, z, yaw, pitch: pitch ?? 0 }, t);
   peer.zoom = zoom ?? 1;
   if (sit) peer.sit = sit;
   peer.seated = Boolean(sit);
+}
+
+/** where they were is kept as the planet they are on has it, which turns with it:
+ * in flight they pass from one to the next, and that must not look like a jump
+ * @param {Peer} peer @param {import("../core/planets.js").Planet} p */
+function moveTo(peer, p) {
+  if (peer.on === p) return;
+  for (const pose of peer.track.poses) {
+    const { x, y, z } = pose;
+    [pose.x, pose.y, pose.z] = fromSpace(p, ...toSpace(peer.on, x, y, z));
+  }
+  peer.on = p;
 }
 
 /**
@@ -211,8 +224,9 @@ function placeFigure(peer, k) {
   peer.label.position.y = CAPSULE_CENTER_Y + 0.1 / tall;
   const pose = shownPose(peer.track);
   if (pose) {
-    const p = nearest(pose.x, pose.y, pose.z),
-      [a, b, c] = fromSpace(p, pose.x, pose.y, pose.z);
+    const p = peer.on,
+      { x: a, y: b, z: c } = pose,
+      at = toSpace(p, a, b, c);
     peer.target = { x: a, y: b, z: c };
     const q = both(p.q, frameAt(a, b, c, p).q),
       [x, y, z] = turnBy(q, [
@@ -220,7 +234,7 @@ function placeFigure(peer, k) {
         CAPSULE_CENTER_Y * tall + peer.sit * peer.low,
         0,
       ]);
-    peer.figure.position.set(pose.x + x, pose.y + y, pose.z + z);
+    peer.figure.position.set(at[0] + x, at[1] + y, at[2] + z);
     peer.figure.quaternion
       .setFromAxisAngle(UP, pose.yaw) // body only yaws
       .premultiply(leaning.fromArray(q));

@@ -12,9 +12,9 @@ export const state = {
   tween: null,
   /** a flight from a launcher (world/launch.js), in space: step `step` of n, t
    * seconds in; where you are and were a step before, how fast you go, how you
-   * stand, and where, how and on which planet you land */
+   * stand, and how and on which planet you land; since: when you left */
   /** @type {{ t: number, time: number, step: number, n: number, at: Vec, was: Vec, v: Vec,
-   *   end: Vec, over: import("./planets.js").Planet, to: number[], q: number[] } | null} */
+   *   since: number, over: import("./planets.js").Planet, to: number[], q: number[] } | null} */
   flight: null,
   /** the seat you are on, how high it is, and where you stood before */
   /** @type {{ before: { x: number, y: number, z: number }, high: number } | null} */

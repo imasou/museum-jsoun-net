@@ -5,11 +5,10 @@ import {
   PLANETS,
   frameAt,
   planAt,
-  groundR,
   surface,
-  trackDir,
   toSpace,
   turnBy,
+  turnPlanets,
 } from "../core/planets.js";
 import { scene } from "../core/renderer.js";
 import { props } from "./bumps.js";
@@ -27,13 +26,17 @@ export function settle(group, p) {
 }
 /** a group for everything on each planet, and one for what goes where you go */
 export const worlds = PLANETS.map((p) => settle(new THREE.Group(), p));
+/** turn the planets, and what is on them, to where they are at a time in seconds */
+export function turnWorlds(/** @type {number} */ time) {
+  turnPlanets(time);
+  PLANETS.forEach((p, i) => settle(worlds[i], p));
+}
 export const withYou = new THREE.Group();
 scene.add(...worlds, withYou);
 
-/** everything that stands on a planet, to be baked (world/garden.js), its lamps, and where
- * no grass grows: which way from the middle, and how far round
- * @type {{ things: THREE.Mesh[], lamps: Lamp[], bare: number[][] }[]} */
-export const outside = PLANETS.map(() => ({ things: [], lamps: [], bare: [] }));
+/** everything that stands on a planet, to be baked (world/garden.js), and its lamps
+ * @type {{ things: THREE.Mesh[], lamps: Lamp[] }[]} */
+export const outside = PLANETS.map(() => ({ things: [], lamps: [] }));
 
 const lean = new THREE.Quaternion(),
   spin = new THREE.Quaternion(),
@@ -54,48 +57,16 @@ export function footing(
   for (let k = 0; k < 3; k++) at[k] -= up[k] * sunk;
   return { at, up, q: /** @type {any} */ (lean.toArray()) };
 }
-const basis = new THREE.Matrix4(),
-  [side, over, on] = [0, 0, 0].map(() => new THREE.Vector3());
-/** the same beside the track round a planet: s metres along it, u to its side.
- * What is turned 0 looks on along the track. dry: as if no water had cut into the
- * ground there. */
-export function trackFooting(
-  /** @type {Planet} */ p,
-  /** @type {number} */ s,
-  /** @type {number} */ u,
-  round = 0,
-  sunk = 0,
-  dry = false,
-) {
-  const up = trackDir(p, s, u),
-    r = (dry ? p.r : groundR(p, ...up)) - sunk,
-    a = s / p.r;
-  over.fromArray(up);
-  on.set(0, -Math.sin(a), Math.cos(a));
-  side.crossVectors(over, on);
-  lean
-    .setFromRotationMatrix(basis.makeBasis(side, over, on))
-    .multiply(spin.setFromAxisAngle(UP, round));
-  const at = /** @type {import("../core/planets.js").Vec} */ ([
-    p.x + up[0] * r,
-    p.y + up[1] * r,
-    p.z + up[2] * r,
-  ]);
-  return { at, up, q: /** @type {any} */ (lean.toArray()) };
-}
 /**
  * Stand some parts at (x, z) of a planet's plan.
  * @param {Planet} p @param {THREE.Object3D[]} parts
  * @param {{ x: number, z: number, round?: number, size?: number, sunk?: number,
- *   solids?: Solid[], reach?: number, seat?: import("./bumps.js").Seat, light?: number,
- *   foot?: ReturnType<typeof footing>, bare?: number }} o
- *   solids: what to bump into, as if it stood upright at 0; light: a lamp this high;
- *   foot: where it stands, if that is not on the plan; bare: no grass this far round it
+ *   solids?: Solid[], reach?: number, seat?: import("./bumps.js").Seat, light?: number }} o
+ *   solids: what to bump into, as if it stood upright at 0; light: a lamp this high
  */
 export function place(p, parts, o) {
   const { x, z, round = 0, size = 1, sunk = 0.04, solids, light } = o;
-  const { at, up, q } = o.foot ?? footing(p, x, z, round, sunk);
-  if (o.bare) outside[p.i].bare.push([...up, o.bare]);
+  const { at, up, q } = footing(p, x, z, round, sunk);
   const { things, lamps } = outside[p.i];
   const g = new THREE.Group();
   g.add(...parts);

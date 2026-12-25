@@ -22,12 +22,17 @@ sun.shadow.autoUpdate = false;
 scene.add(sun, sun.target);
 
 const SLANT = new THREE.Vector3(-0.5, 0.78, 0.42).normalize(),
-  way = new THREE.Vector3(),
   middle = new THREE.Vector3(),
-  shown = new THREE.Vector3(1e9, 0, 0),
-  lean = new THREE.Quaternion(),
   own = new THREE.Quaternion(),
-  shownLean = new THREE.Quaternion();
+  turn = new THREE.Quaternion();
+/** what the shadows were last drawn for, as planet p has it: the middle, and how
+ * the light leans. The planet carries both along as it turns, so the shadows stay
+ * right without being drawn again. */
+const shown = {
+  p: PLANETS[0],
+  middle: new THREE.Vector3(1e9, 0, 0),
+  lean: new THREE.Quaternion(),
+};
 /**
  * Bring the light to where you are. On top of a planet the shadows cover the
  * whole castle and stay as they are; further out they follow you.
@@ -35,19 +40,31 @@ const SLANT = new THREE.Vector3(-0.5, 0.78, 0.42).normalize(),
  * @param {{ p: import("../core/planets.js").Planet, q: number[] }} stance
  * @returns {boolean} whether the shadows have to be drawn again */
 export function followLight(at, { p, q }) {
-  lean.fromArray(p.q).multiply(own.fromArray(q));
-  hemi.position.set(0, 1, 0).applyQuaternion(lean);
+  turn.fromArray(p.q);
+  own.fromArray(q);
+  hemi.position.set(0, 1, 0).applyQuaternion(own).applyQuaternion(turn);
   const top = p !== PLANETS[0] && Math.hypot(at.x - p.x, at.z - p.z) < p.wide;
   if (top && at.y > p.y) middle.set(p.x, p.y + p.h + 14, p.z - 4);
   else middle.set(at.x, at.y, at.z);
-  middle.fromArray(toSpace(p, middle.x, middle.y, middle.z));
-  if (middle.distanceTo(shown) < 6 && lean.angleTo(shownLean) < 0.05)
-    return false;
-  shown.copy(middle);
-  shownLean.copy(lean);
-  way.copy(SLANT).applyQuaternion(lean);
-  sun.target.position.copy(middle);
-  sun.position.copy(middle).addScaledVector(way, FAR);
+  const same =
+    p === shown.p &&
+    middle.distanceTo(shown.middle) < 6 &&
+    own.angleTo(shown.lean) < 0.05;
+  if (!same) {
+    shown.p = p;
+    shown.middle.copy(middle);
+    shown.lean.copy(own);
+  }
+  const { x, y, z } = shown.middle,
+    { position } = sun.target;
+  turn.multiply(shown.lean);
+  position.fromArray(toSpace(p, x, y, z));
+  sun.position.copy(SLANT).applyQuaternion(turn).multiplyScalar(FAR);
+  sun.position.add(position);
+  // or the shadows would roll as the planet does
+  sun.shadow.camera.up.set(0, 1, 0).applyQuaternion(turn);
   sun.target.updateMatrixWorld();
-  return true;
+  sun.updateMatrixWorld();
+  sun.shadow.updateMatrices(sun);
+  return !same;
 }

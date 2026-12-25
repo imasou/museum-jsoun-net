@@ -14,7 +14,10 @@ import {
   fromSpace,
   nearest,
   toSpace,
+  turnAt,
   turnBack,
+  turnBy,
+  turned,
 } from "../core/planets.js";
 import { player, stance } from "../player/physics.js";
 import { beside, castles, props } from "./bumps.js";
@@ -26,10 +29,10 @@ import { cyl, mesh, ring, turn } from "./solids.js";
 /** @typedef {import("../core/planets.js").Vec} Vec */
 /** @typedef {import("./bumps.js").Solid} Solid */
 /** `to` is where you land, and on which planet; `or`
- * other spots that will do if the way there is not clear; `plan` the flight there,
- * worked out the first time
+ * other spots that will do if the way there is not clear; `plan` the last flight
+ * there: its speed as the planet you leave has it
  * @typedef {{ planet: number, x: number, y: number, z: number }} Landing
- * @typedef {{ planet: number, at: Vec, name: string, plan?: { v: Vec, n: number, clear: boolean },
+ * @typedef {{ planet: number, at: Vec, name: string, plan?: { v: Vec, n: number, spot: Landing },
  *   to: Landing, or?: Landing[] }} Pad */
 /** @type {Pad[]} */
 export const pads = [];
@@ -74,9 +77,9 @@ export function padParts(s = 1, high = 9) {
 }
 
 /** does a flight touch anything on its way at this point in space? */
-function blocked(/** @type {Vec} */ at) {
+function blocked(/** @type {Vec} */ at, /** @type {number} */ time) {
   const p = nearest(...at),
-    [x, y, z] = fromSpace(p, ...at);
+    [x, y, z] = fromSpace(p, ...at, turnAt(p, time));
   if (Math.hypot(x - p.x, y - p.y, z - p.z) > p.r + 60) return false;
   if (above(p, x, y, z) < 0.3) return true;
   const inWay = (/** @type {Solid[]} */ list, /** @type {Vec} */ [u, v, w]) =>
@@ -106,61 +109,98 @@ function clear(
   const ends = 0.15 / TICK;
   for (let i = 0; i < n; i++) {
     fall(one);
-    if (i % 2 === 0 && i > ends && i < n - ends && blocked(one.at))
+    if (
+      i % 2 === 0 &&
+      i > ends &&
+      i < n - ends &&
+      blocked(one.at, turned.at + i * TICK)
+    )
       return false;
   }
   return true;
 }
+// a flight is looked for in longer steps than it is flown in, which is quicker
+const STEPS = 4,
+  LONG = STEPS * TICK;
 /**
  * How to throw you from a pad: of all the flights that reach the landing place
  * without touching anything, the one that needs the least speed, as a rocket's
- * transfer would. Slower flights go higher, faster ones go flatter.
+ * transfer would. Slower flights go higher, faster ones go flatter. The planets
+ * turn meanwhile: `to` says where the landing place is after so many seconds.
  * @returns {{ v: Vec, n: number, clear: boolean }} */
-function plan(/** @type {Vec} */ from, /** @type {Vec} */ to) {
-  const far = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+function plan(
+  /** @type {Vec} */ from,
+  /** @type {(after: number) => Vec} */ to,
+) {
+  const now = to(0),
+    far = Math.hypot(...now.map((a, k) => a - from[k]));
   const [least, most, by] = far > 100 ? [5, 12, 0.5] : [1.2, 5, 0.1];
   let best = null,
     cost = Infinity,
     last = null;
   for (let time = least; time <= most; time += by) {
-    const n = Math.round(time / TICK),
+    const n = Math.round(time / LONG),
+      end = to(n * LONG),
       g = gravityAt(...from);
     /** @type {any} */
-    const straight = from.map((a, k) => (to[k] - a) / time - (g[k] * time) / 2);
-    last = aim(from, to, n, last ?? straight);
+    const straight = from.map(
+      (a, k) => (end[k] - a) / time - (g[k] * time) / 2,
+    );
+    last = aim(from, end, n, last ?? straight, LONG);
     if (!last) continue;
-    const open = clear(from, last, n),
+    const open = clear(from, last, n * STEPS),
       speed = Math.hypot(...last) + (open ? 0 : 1000);
-    if (speed < cost) [best, cost] = [{ v: last, n, clear: open }, speed];
+    if (speed < cost)
+      [best, cost] = [{ v: last, n: n * STEPS, clear: open }, speed];
   }
   if (!best) throw new Error("no way there");
   return best;
+}
+/** the last flight from this pad once more, if that will still do
+ * @returns {{ v: Vec, n: number, to: Landing } | null} */
+function again(/** @type {Pad} */ { plan: old }, /** @type {Vec} */ from) {
+  if (!old) return null;
+  const { n, spot: to } = old,
+    v = aim(from, whereIs(to)(n * TICK), n, turnBy(stance.p.q, old.v));
+  // the planets have turned since: there may be an easier way by now
+  if (!v || Math.hypot(...v) > 1.1 * Math.hypot(...old.v)) return null;
+  return clear(from, v, n) ? { v, n, to } : null;
+}
+/** where a landing place is so many seconds from now */
+const whereIs =
+  (/** @type {Landing} */ { planet, x, y, z }) =>
+  (/** @type {number} */ after) => {
+    const p = PLANETS[planet];
+    return toSpace(p, x, y, z, turnAt(p, turned.at + after));
+  };
+/** the flight from a pad at this moment @returns {{ v: Vec, n: number, to: Landing }} */
+function flightOf(/** @type {Pad} */ pad, /** @type {Vec} */ from) {
+  const old = again(pad, from);
+  if (old) return old;
+  let found = null;
+  for (const to of [pad.to, ...(pad.or ?? [])]) {
+    const way = plan(from, whereIs(to));
+    if (found && !way.clear) continue;
+    found = { ...way, to };
+    if (way.clear) break;
+  }
+  const { v, n, to } = /** @type {NonNullable<typeof found>} */ (found);
+  return { v: aim(from, whereIs(to)(n * TICK), n, v) ?? v, n, to };
 }
 /** throw the player to where a pad leads */
 export function launch(/** @type {Pad} */ pad) {
   // a flight is worked out in space, not as either planet has it
   const { p, q } = stance,
-    from = toSpace(p, player.x, player.y, player.z);
-  const spot = (/** @type {Landing} */ { planet, x, y, z }) =>
-    toSpace(PLANETS[planet], x, y, z);
-  if (!pad.plan)
-    for (const to of [pad.to, ...(pad.or ?? [])]) {
-      const way = plan(from, spot(to));
-      if (pad.plan && !way.clear) continue;
-      Object.assign(pad, { plan: way, to });
-      if (way.clear) break;
-    }
-  const { to } = pad,
-    over = PLANETS[to.planet],
-    end = spot(to);
-  if (!pad.plan) return;
-  const { n } = pad.plan;
-  // you never stand on quite the same spot, so correct the speed for it
-  const v = aim(from, end, n, pad.plan.v) ?? pad.plan.v;
+    from = toSpace(p, player.x, player.y, player.z),
+    { v, n, to } = flightOf(pad, from);
+  const over = PLANETS[to.planet],
+    time = n * TICK,
+    since = turned.at;
+  pad.plan = { v: turnBack(p.q, v), n, spot: to };
   Object.assign(state, { tween: null, sitting: null, stepOff: 0 });
   state.flight = {
-    ...{ t: 0, step: 0, n, time: n * TICK, over, end },
-    to: both(over.q, frameAt(to.x, to.y, to.z, over).q),
+    ...{ t: 0, step: 0, n, time, over, since },
+    to: both(turnAt(over, since + time), frameAt(to.x, to.y, to.z, over).q),
     ...{ at: from, v: [...v], was: [...from] },
     q: both(p.q, q),
   };

@@ -5,7 +5,6 @@ import { state } from "../core/state.js";
 import { player, stance } from "../player/physics.js";
 import { U_CLOUD } from "../world/clouds.js";
 import { lightLamps } from "../world/lamps.js";
-import { turnWheels } from "../world/turning.js";
 import { followLight } from "../world/light.js";
 import { currentTime } from "../net/live.js";
 
@@ -15,7 +14,6 @@ export function updateScenery(dt) {
   // 1,000,000 s it can only move in steps of 0.06 s. Under 8192 s the step is a
   // millisecond.
   U_CLOUD.cloudTime.value = REDUCED_MOTION ? 0 : currentTime() % 8192;
-  turnWheels();
   lightLamps(dt, state.flight !== null && state.flight.time > 2.5);
   return followLight(player, stance);
 }

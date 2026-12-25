@@ -10,6 +10,9 @@
 // Everything on a planet (its solids, its paths, and you while you are there) is
 // kept in those axes, measured from the planet's middle in space. `toSpace` turns
 // it to where it really is, and only what is drawn or flies between planets needs that.
+//
+// The planets turn slowly, each round an axis of its own, by the clock everyone
+// shares. Their middles stay where they are, and what is on them turns with them.
 
 /** @typedef {[number, number, number]} Vec */
 /** @typedef {[number, number, number, number]} Quat */
@@ -18,9 +21,10 @@
  * middle. cut: so far from the top the ground is cut level, just under those floors
  * and out of sight, and low is how far that is from the middle. wide: so far the
  * castle reaches. hills: how high they are, calm: how far from the top they begin.
- * q: how the planet's axes are turned in space.
+ * q: how the planet's axes are turned in space now, rest: and at time 0.
+ * axis, rate: what it turns round, in space, and how fast in radians a second.
  * @typedef {{ i: number, x: number, y: number, z: number, r: number, cut: number, h: number,
- *   low: number, wide: number, hills: number, calm: number, q: Quat }} Planet */
+ *   low: number, wide: number, hills: number, calm: number, q: Quat, rest: Quat, axis: Vec, rate: number }} Planet */
 
 const MOST = 8; // modules (MAX_MODULES in modules.js)
 /** a after b @returns {Quat} */
@@ -84,12 +88,18 @@ function planet(/** @type {number} */ i, /** @type {number} */ out) {
         (e1[k] * Math.cos(side) + e2[k] * Math.sin(side)) * Math.sin(off),
     )
   );
+  // it turns round an axis halfway between the castle and that point, so that you
+  // can always see the castle from the first planet and the launchers always reach it
+  const axis = unit(/** @type {Vec} */ (up.map((v, k) => v - way[k])));
+  const rest = upTo(up, 2 * Math.PI * chance(i, 7)),
+    round = (chance(i, 9) < 0.5 ? -1 : 1) * (600 + 300 * chance(i, 8)); // seconds
   const cut = 9,
     low = Math.sqrt(r * r - cut * cut);
   return {
     ...{ i, r, cut, low, h: low + 0.1, wide: 36 },
     ...{ x: far * way[0], y: far * way[1] - FIRST, z: far * way[2] },
-    ...{ hills: 2, calm: 56, q: upTo(up, 2 * Math.PI * chance(i, 7)) },
+    ...{ hills: 2, calm: 56, q: rest, rest, axis },
+    rate: (2 * Math.PI) / round,
   };
 }
 const FIRST = 84;
@@ -97,7 +107,8 @@ const FIRST = 84;
 export const PLANETS = [
   {
     ...{ i: 0, x: 0, y: -FIRST, z: 0, r: FIRST, cut: 0, low: FIRST, h: FIRST },
-    ...{ wide: 0, hills: 1.7, calm: 52, q: [0, 0, 0, 1] },
+    ...{ wide: 0, hills: 1.7, calm: 52, q: [0, 0, 0, 1], rest: [0, 0, 0, 1] },
+    ...{ axis: [0, 1, 0], rate: (2 * Math.PI) / 900 },
   },
 ];
 for (let i = 1; i <= MOST; i++) {
@@ -152,69 +163,6 @@ export function noise(
   return sum;
 }
 
-// ---- the way round ---------------------------------------------------------------------
-// A track leads out of the gate and all the way round to the back of the castle. It
-// is measured in metres from the top: s along it, u to its side (+x of the planet).
-/** how far it is once round planet p */
-export const roundTrip = (/** @type {Planet} */ p) => 2 * Math.PI * p.r;
-export const STRAIGHT = 60, // it leaves and comes back straight
-  BENDS = 8; // and wanders this far to the side in between
-/** how far the track is from the straight way, s along it */
-export function bend(/** @type {Planet} */ p, /** @type {number} */ s) {
-  const all = roundTrip(p),
-    free = ease(Math.min(s, all - s), STRAIGHT, STRAIGHT + 50);
-  return BENDS * free * Math.sin((6 * Math.PI * s) / all + p.i * 1.7);
-}
-/** the direction of a place on the track @returns {Vec} */
-export function trackDir(
-  /** @type {Planet} */ p,
-  /** @type {number} */ s,
-  /** @type {number} */ u,
-) {
-  const a = s / p.r,
-    b = (u + bend(p, s)) / p.r;
-  return [Math.sin(b), Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a)];
-}
-/** the other way round @returns {[s: number, u: number]} */
-export function onTrack(
-  /** @type {Planet} */ p,
-  /** @type {number} */ x,
-  /** @type {number} */ y,
-  /** @type {number} */ z,
-) {
-  const a = Math.atan2(z, y),
-    s = (a < 0 ? a + 2 * Math.PI : a) * p.r;
-  return [s, Math.asin(Math.max(-1, Math.min(1, x))) * p.r - bend(p, s)];
-}
-/** the pond beside it: where, how wide and how deep */
-export const pondOf = (/** @type {Planet} */ p) => ({
-  ...{ s: roundTrip(p) * (p.i ? 0.68 : 0.62), u: 19 },
-  ...{ r: 9.5, deep: 1.3 },
-});
-export const STREAM = { long: 33, wide: 3.6, deep: 1.2 };
-/** where a stream crosses the track: at the watermill and at the stone bridge */
-export const streamOf = (/** @type {Planet} */ p) =>
-  p.i === 2 || p.i === 3 ? roundTrip(p) / 2 : null;
-/** how deep water has cut into the ground, s along the track and u to its side */
-export function cutBy(
-  /** @type {Planet} */ p,
-  /** @type {number} */ s,
-  /** @type {number} */ u,
-) {
-  const pond = pondOf(p),
-    far = Math.hypot(s - pond.s, u - pond.u);
-  if (far < pond.r) return pond.deep * (1 - ease(far, 3, pond.r));
-  const stream = streamOf(p);
-  if (stream === null) return 0;
-  const across = Math.abs(s - stream),
-    { long, wide, deep } = STREAM;
-  return (
-    deep *
-    (1 - ease(across, wide * 0.35, wide)) *
-    (1 - ease(Math.abs(u), long - 4, long))
-  );
-}
-
 /** how far the ground is from the middle of planet p, in the direction (x, y, z) of length 1 */
 export function groundR(
   /** @type {Planet} */ p,
@@ -226,18 +174,13 @@ export function groundR(
   // how far down from the edge of the top, along the ground
   const down = (Math.acos(y) - Math.atan(p.cut / p.low)) * p.r,
     k = p.r / 15;
-  let wild = ease(down, p.calm - p.cut, p.calm - p.cut + 16);
-  if (!wild) return p.r;
-  // the hills keep off the track and what stands beside it
-  const [s, u] = onTrack(p, x, y, z),
-    side = Math.abs(u);
-  if (side < 40) wild *= ease(side, 24, 40);
+  const wild = ease(down, p.calm - p.cut, p.calm - p.cut + 16);
   const rough = wild
     ? noise(x * k + 40, y * k + 40, z * k + 40) -
       0.5 +
       0.3 * (noise(x * k * 3 + 9, y * k * 3 + 9, z * k * 3 + 9) - 0.5)
     : 0;
-  return p.r + 2 * p.hills * rough * wild - (side < 40 ? cutBy(p, s, u) : 0);
+  return p.r + 2 * p.hills * rough * wild;
 }
 
 /**
@@ -277,14 +220,30 @@ export function surface(
   return [p.x + d[0] * r, p.y + d[1] * r, p.z + d[2] * r];
 }
 
+/** how the axes of planet p are turned at a time, in seconds @returns {Quat} */
+export function turnAt(/** @type {Planet} */ p, /** @type {number} */ time) {
+  const half = ((p.rate * time) % (2 * Math.PI)) / 2,
+    s = Math.sin(half),
+    [x, y, z] = p.axis;
+  return both([x * s, y * s, z * s, Math.cos(half)], p.rest);
+}
+/** the time the planets are at */
+export const turned = { at: 0 };
+/** turn all of them to where they are at a time */
+export function turnPlanets(/** @type {number} */ time) {
+  turned.at = time;
+  for (const p of PLANETS) p.q = turnAt(p, time);
+}
+
 /** a point of planet p, where it is in space @returns {Vec} */
 export function toSpace(
   /** @type {Planet} */ p,
   /** @type {number} */ x,
   /** @type {number} */ y,
   /** @type {number} */ z,
+  q = p.q,
 ) {
-  const [a, b, c] = turnBy(p.q, [x - p.x, y - p.y, z - p.z]);
+  const [a, b, c] = turnBy(q, [x - p.x, y - p.y, z - p.z]);
   return [p.x + a, p.y + b, p.z + c];
 }
 /** a point in space, as planet p has it @returns {Vec} */
@@ -293,8 +252,9 @@ export function fromSpace(
   /** @type {number} */ x,
   /** @type {number} */ y,
   /** @type {number} */ z,
+  q = p.q,
 ) {
-  const [a, b, c] = turnBack(p.q, [x - p.x, y - p.y, z - p.z]);
+  const [a, b, c] = turnBack(q, [x - p.x, y - p.y, z - p.z]);
   return [p.x + a, p.y + b, p.z + c];
 }
 
