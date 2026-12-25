@@ -2,10 +2,10 @@
 // The planets: where they are, how their ground lies and which way is up. Plain
 // numbers only, because the server (server/worker.js) needs the same answers.
 //
-// Every planet is a ball, and a castle stands on it at some spot, turned some way.
-// The planet's own axes are put so that the castle is at the top (+y) and looks
-// along +z, so a castle is an ordinary building with upright walls on level
-// ground, and "up" only starts to lean where the ground curves away round it.
+// Every planet is a ball, whatever stands on it. A castle stands on it at some
+// spot, turned some way. The planet's own axes are put so that the castle is at
+// the top (+y) and looks along +z, so a castle is an ordinary building with upright
+// walls and level floors, on foundations that reach down to where the ground is.
 //
 // Everything on a planet (its solids, its paths, and you while you are there) is
 // kept in those axes, measured from the planet's middle in space. `toSpace` turns
@@ -14,12 +14,13 @@
 /** @typedef {[number, number, number]} Vec */
 /** @typedef {[number, number, number, number]} Quat */
 /**
- * x, y, z: the middle. r: radius. cut: how far the level ground at the top
- * reaches, h: how far it is above the middle: just enough that its edge is on
- * the ball. flat: up to here "up" is exactly +y. hills: how high they are, calm:
- * how far from the top they begin. q: how the planet's axes are turned in space.
+ * x, y, z: the middle. r: radius. h: how far the floors of its castle are above the
+ * middle. cut: so far from the top the ground is cut level, just under those floors
+ * and out of sight, and low is how far that is from the middle. wide: so far the
+ * castle reaches. hills: how high they are, calm: how far from the top they begin.
+ * q: how the planet's axes are turned in space.
  * @typedef {{ i: number, x: number, y: number, z: number, r: number, cut: number, h: number,
- *   flat: number, hills: number, calm: number, q: Quat }} Planet */
+ *   low: number, wide: number, hills: number, calm: number, q: Quat }} Planet */
 
 const MOST = 8; // modules (MAX_MODULES in modules.js)
 /** a after b @returns {Quat} */
@@ -52,20 +53,20 @@ const unit = (/** @type {Vec} */ v) => {
   const long = Math.hypot(...v);
   return /** @type {Vec} */ (v.map((a) => a / long));
 };
-// roughly which way each module's planet lies from the first one: degrees from
-// north, on the side its launcher is on
-const TURNS = [-32, 32, 85, -85, 132, -132, 180, 0],
-  STRAY = 16; // and how far off that it may be
+// which way each module's planet lies from the first one, in degrees from north:
+// the next one is always about a third of the way round, so that they are on all sides
+const TURNS = [-50, 70, 190, 130, -110, 10, -150, 0],
+  STRAY = 7; // and how far off that it may be
 /** where a castle's planet is, and where on it the castle: always on the half
  * you can see from the first planet; `out` is how much further off it is than it
  * might be @returns {Planet} */
 function planet(/** @type {number} */ i, /** @type {number} */ out) {
-  const r = 100 + 16 * chance(i, 1),
+  const r = 128 + 16 * chance(i, 1),
     turn = TURNS[i - 1] + STRAY * (2 * chance(i, 2) - 1),
     a = (turn * Math.PI) / 180,
     // the last one hangs overhead
-    high = i === MOST ? 1.2 : -0.06 + 0.62 * chance(i, 3),
-    far = 270 + 70 * chance(i, 4) + out,
+    high = i === MOST ? 1.3 : 0.02 + 0.5 * chance(i, 3),
+    far = 370 + 60 * chance(i, 4) + out,
     way = /** @type {Vec} */ ([
       Math.sin(a) * Math.cos(high),
       Math.sin(high),
@@ -83,25 +84,26 @@ function planet(/** @type {number} */ i, /** @type {number} */ out) {
         (e1[k] * Math.cos(side) + e2[k] * Math.sin(side)) * Math.sin(off),
     )
   );
-  const cut = 39;
+  const cut = 9,
+    low = Math.sqrt(r * r - cut * cut);
   return {
-    ...{ i, r, cut, h: Math.sqrt(r * r - cut * cut), flat: 38.5 },
-    ...{ x: far * way[0], y: far * way[1] - 60, z: far * way[2] },
+    ...{ i, r, cut, low, h: low + 0.1, wide: 36 },
+    ...{ x: far * way[0], y: far * way[1] - FIRST, z: far * way[2] },
     ...{ hills: 2, calm: 56, q: upTo(up, 2 * Math.PI * chance(i, 7)) },
   };
 }
-const FIRST = Math.sqrt(84 * 84 - 16 * 16);
+const FIRST = 84;
 /** the planet you start on, then one for each module @type {Planet[]} */
 export const PLANETS = [
   {
-    ...{ i: 0, x: 0, y: -FIRST, z: 0, r: 84, cut: 16, h: FIRST, flat: 10 },
-    ...{ hills: 1.7, calm: 52, q: [0, 0, 0, 1] },
+    ...{ i: 0, x: 0, y: -FIRST, z: 0, r: FIRST, cut: 0, low: FIRST, h: FIRST },
+    ...{ wide: 0, hills: 1.7, calm: 52, q: [0, 0, 0, 1] },
   },
 ];
 for (let i = 1; i <= MOST; i++) {
   let [p, out] = [planet(i, 0), 0];
   const close = (/** @type {Planet} */ o) =>
-    Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < o.r + p.r + 70;
+    Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < o.r + p.r + 100;
   while (PLANETS.some(close)) p = planet(i, (out += 20));
   PLANETS.push(p);
 }
@@ -157,10 +159,9 @@ export function groundR(
   /** @type {number} */ y,
   /** @type {number} */ z,
 ) {
-  const top = y > 0.2 ? p.h / y : 1e6;
-  if (top < p.r) return top;
+  if (y > 0.9 && p.low / y < p.r) return p.low / y;
   // how far down from the edge of the top, along the ground
-  const down = (Math.acos(y) - Math.atan(p.cut / p.h)) * p.r,
+  const down = (Math.acos(y) - Math.atan(p.cut / p.low)) * p.r,
     k = p.r / 15;
   const wild = ease(down, p.calm - p.cut, p.calm - p.cut + 16);
   const rough = wild
@@ -172,9 +173,8 @@ export function groundR(
 }
 
 /**
- * The plan of a planet is a flat map with its top in the middle: on the level
- * ground x and z are metres as you see them, and further out they still
- * measure how far you walk from the top.
+ * The plan of a planet is a flat map with its top in the middle: x and z
+ * measure how far you walk from there.
  * @returns {Vec} the direction of a place on the plan */
 export function dirAt(
   /** @type {Planet} */ p,
@@ -185,16 +185,16 @@ export function dirAt(
   if (far < 1e-6) return [0, 1, 0];
   const a =
     far < p.cut
-      ? Math.atan(far / p.h)
-      : Math.atan(p.cut / p.h) + (far - p.cut) / p.r;
+      ? Math.atan(far / p.low)
+      : Math.atan(p.cut / p.low) + (far - p.cut) / p.r;
   const s = Math.sin(a) / far;
   return [x * s, Math.cos(a), z * s];
 }
 /** the other way round @returns {[number, number]} */
 export function planAt(/** @type {Planet} */ p, /** @type {Vec} */ [x, y, z]) {
   const a = Math.acos(Math.max(-1, Math.min(1, y))),
-    a0 = Math.atan(p.cut / p.h);
-  const far = a < a0 ? p.h * Math.tan(a) : p.cut + (a - a0) * p.r,
+    a0 = Math.atan(p.cut / p.low);
+  const far = a < a0 ? p.low * Math.tan(a) : p.cut + (a - a0) * p.r,
     s = Math.hypot(x, z) || 1;
   return [(x / s) * far, (z / s) * far];
 }
@@ -230,8 +230,24 @@ export function fromSpace(
   return [p.x + a, p.y + b, p.z + c];
 }
 
-/** over how many metres "up" goes from straight up to away from the middle */
-export const LEANS = 7;
+/** what the parts of a castle stand on, inside their walls: the hall of stairs,
+ * two wings beside it and one behind it (world/halls.js) */
+const FLOORS = [
+  [-7.3, -10.3, 7.3, 10.3],
+  [-27.9, -6.3, -7.3, 14.3],
+  [7.3, -6.3, 27.9, 14.3],
+  [-10.3, -30.9, 10.3, -10.3],
+];
+/** is this place, measured from the middle of p, in or on top of its castle? */
+export const indoors = (
+  /** @type {Planet} */ p,
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ z,
+) =>
+  p.wide > 0 &&
+  y > p.h - 0.6 &&
+  FLOORS.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d);
 /** the planet whose ground is nearest: near a planet its own axes and space agree
  * on that, since they share its middle */
 export function nearest(
@@ -248,8 +264,9 @@ export function nearest(
   return best;
 }
 /**
- * Which way is up at a point: `q` turns the upright world to it. It leans over
- * by the shortest way, so straight up needs no turn at all.
+ * Which way is up at a point: `q` turns the upright world to it. That is away from
+ * the middle, all over the ball. Only in a castle it is straight up, like its walls;
+ * the way out through the gate leads gently from one to the other.
  * @returns {{ p: Planet, q: Quat, level: boolean }} */
 export function frameAt(
   /** @type {number} */ x,
@@ -259,7 +276,9 @@ export function frameAt(
 ) {
   const [dx, dy, dz] = [x - p.x, y - p.y, z - p.z],
     side = Math.hypot(dx, dz);
-  const t = dy > 0 ? ease(side, p.flat, p.flat + LEANS) : 1;
+  let t = 1;
+  if (indoors(p, dx, dy, dz))
+    t = dy < p.h + 3 && Math.abs(dx) < 7.3 ? ease(dz, 0, 10.3) : 0;
   if (t === 0 || side < 1e-6)
     return { p, q: [dy < 0 ? 1 : 0, 0, 0, dy < 0 ? 0 : 1], level: dy > 0 };
   const half = (Math.atan2(side, dy) * t) / 2,
@@ -291,7 +310,7 @@ export function above(
   /** @type {number} */ z,
 ) {
   const [dx, dy, dz] = [x - p.x, y - p.y, z - p.z];
-  if (dy > 0 && Math.hypot(dx, dz) < p.flat) return dy - p.h;
+  if (indoors(p, dx, dy, dz)) return dy - p.h;
   const far = Math.hypot(dx, dy, dz) || 1;
   return far - groundR(p, dx / far, dy / far, dz / far);
 }

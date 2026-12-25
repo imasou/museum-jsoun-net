@@ -37,7 +37,7 @@ const SLANT = new THREE.Vector3(-0.5, 0.78, 0.42).normalize(),
 export function followLight(at, { p, q }) {
   lean.fromArray(p.q).multiply(own.fromArray(q));
   hemi.position.set(0, 1, 0).applyQuaternion(lean);
-  const top = p !== PLANETS[0] && Math.hypot(at.x - p.x, at.z - p.z) < p.flat;
+  const top = p !== PLANETS[0] && Math.hypot(at.x - p.x, at.z - p.z) < p.wide;
   if (top && at.y > p.y) middle.set(p.x, p.y + p.h + 14, p.z - 4);
   else middle.set(at.x, at.y, at.z);
   middle.fromArray(toSpace(p, middle.x, middle.y, middle.z));

@@ -102,8 +102,7 @@ function laySide(p, face, map) {
         Array.from(at.subarray(k * 3, k * 3 + 3))
       );
       const way = facing(at, k, W),
-        top = y > 0 && Math.hypot(x, z) < p.flat,
-        up = top ? way.y : (way.x * x + way.y * y + way.z * z) / far[k];
+        up = (way.x * x + way.y * y + way.z * z) / far[k];
       const grows = green(p, [x, y, z], up),
         path =
           y > 0

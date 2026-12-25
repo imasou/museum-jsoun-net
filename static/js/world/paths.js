@@ -2,6 +2,7 @@
 // The plan of the grounds: where the paths run on each planet, and where the
 // lamps, seats and launchers stand beside them. Numbers only.
 import { MODULES } from "../../data.js";
+import { planetOf } from "../core/planets.js";
 import { polar } from "./place.js";
 
 /** a stretch of path from (x0, z0) to (x1, z1) on the plan, r wide to each side
@@ -14,9 +15,12 @@ export const RING = 22, // the path round the willow, in metres from its trunk
   COURT = 34, // how far down the main path the pool and the fire are
   ASIDE = 13; // and how far to either side of it
 /** which way launcher b lies from the willow, clockwise from the south: on the
- * side its planet is on */
-const padTurn = (/** @type {number} */ b) =>
-  (b % 2 ? -1 : 1) * (0.55 + 0.6 * Math.floor(b / 2));
+ * side its planet is on, but clear of the main path and the courts */
+const padTurn = (/** @type {number} */ b) => {
+  const { x, z } = planetOf(b),
+    a = Math.atan2(-x, z);
+  return (a < 0 ? -1 : 1) * Math.max(0.6, Math.abs(a));
+};
 /** the launchers to the modules, on the first planet */
 export const PAD_SPOTS = MODULES.map((_, b) => ({
   at: polar(padTurn(b), PADS),
@@ -53,7 +57,7 @@ export const HOME_PATHS = [
 ];
 /** @type {Stretch[]} */
 export const CASTLE_PATHS = [
-  { x0: 0, z0: GATE, x1: 0, z1: 72, r: 1.8 }, // through the gate and down the bank
+  { x0: 0, z0: GATE, x1: 0, z1: 72, r: 1.8 }, // through the gate and on
   { x0: 0, z0: LANDING, x1: 0, z1: LANDING, r: 2.6 },
   { x0: HOMEWARD.x, z0: HOMEWARD.z, x1: HOMEWARD.x, z1: HOMEWARD.z, r: 2.4 },
   { x0: -WELL.x, z0: CROSS, x1: WELL.x, z1: CROSS, r: 1.2 },

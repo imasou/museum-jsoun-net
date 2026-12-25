@@ -93,7 +93,7 @@ withYou.add(body);
 function near(visit) {
   const { x, y, z } = player,
     { p } = stance;
-  if (y > p.y && Math.hypot(x - p.x, z - p.z) < p.flat + 3)
+  if (y > p.y && Math.hypot(x - p.x, z - p.z) < p.wide)
     visit(castles[p.i], x, y, z, UPRIGHT);
   for (const o of props[p.i]) {
     const d = /** @type {Vec} */ ([x - o.at[0], y - o.at[1], z - o.at[2]]);

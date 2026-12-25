@@ -73,6 +73,25 @@ function slopes(
   }
 }
 
+const DEEP = 6.5; // the ground falls away from a level floor: this far down is enough
+/** what a part of a castle stands on: a footing of stone that is wider than the
+ * walls and slopes out on its way down
+ * @param {Part} part @param {number} x half its width @param {number} z and depth */
+function foundation({ put, solid }, x, z) {
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(Math.SQRT1_2, 0.76, 1, 4, 6).rotateY(
+      Math.PI / 4,
+    ),
+    stoneMat,
+  );
+  base.geometry.scale(2 * x, DEEP, 2 * z);
+  base.geometry.computeVertexNormals();
+  base.position.y = -DEEP / 2 - 0.02;
+  put(base);
+  put(box(2 * x + 0.14, 0.2, 2 * z + 0.14, paleStoneMat, 0, -0.125, 0));
+  solid(-x, -z, x, z, -DEEP, -0.02);
+}
+
 /** a round tower with a spire, light in its slits */
 export function tower(
   /** @type {Wing | Hub} */ part,
@@ -84,6 +103,7 @@ export function tower(
 ) {
   const { put, pillar, roll, tile, floors } = part;
   put(cyl(r, tall + 0.1, stoneMat, x, tall / 2 - 0.05, z, r, 20));
+  put(cyl(r + 0.2, DEEP, stoneMat, x, -DEEP / 2, z, r + 0.34, 20));
   put(roundWall(x, z, r + 0.01, 0, tall - 1, roll));
   put(cyl(r + 0.22, 0.7, paleStoneMat, x, 0.35, z, r + 0.34, 20));
   for (let w = 1; w <= floors; w++)
@@ -108,7 +128,7 @@ export function tower(
   put(...tiledRoof({ ...roof, rows, sides: 20, turned: 0 }, tile, roll));
   put(finial(1.1, ironMat, x, tall + spire + 0.05, z));
   slits(part, x, z, Math.atan2(x, z || 1), r);
-  pillar(x, z, r, 0, tall + 0.3);
+  pillar(x, z, r, -DEEP, tall + 0.3);
   slopes(part, x, z, tall + 0.24, r + 0.7, spire);
 }
 /** slits of light on the way up a turret, each in a stone frame */
@@ -389,7 +409,8 @@ function entrance({ put, solid, tile }) {
     for (const t of [-1, 1])
       put(...rosette(0.17, paleStoneMat, s * w, 5.15 + t * h, z + 0.08));
   }
-  put(box(4.4, 0.16, 1.6, stoneMat, 0, 0, FACE + 0.7)); // the doorstep
+  put(box(4.4, 0.5, 1.9, paleStoneMat, 0, -0.24, FACE + 0.8)); // the doorstep
+  solid(-2.2, FACE, 2.2, FACE + 1.75, -DEEP, 0.01);
 }
 
 /** a wing: its door is to the south, against the hall @param {Wing} part */
@@ -404,6 +425,7 @@ export function dressWing(part) {
     }),
   );
   chimney(part);
+  foundation(part, FACE + 1.15, FACE + 1.15);
   buttresses(part, [-3.1, 3.1], Math.PI, FACE, FACE);
   pierSolids(part, [-3.1, 3.1], 2, FACE);
   buttresses(part, [-3.1, 3.1], Math.PI / 2, FACE, FACE);
@@ -475,6 +497,7 @@ export function dressHub(part) {
     side,
   );
   pierSolids(part, [-6.75, 6.75], 0, FACE);
+  foundation(part, side, FACE + 0.95);
   cornice(part, [0, 2], FACE, side);
   // the stairs come up in the north west
   const e = FACE - 0.4,

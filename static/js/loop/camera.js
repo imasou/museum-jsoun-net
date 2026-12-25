@@ -16,6 +16,21 @@ import { post } from "../view/panini.js";
 import { updateRenderTargetForZoom } from "../view/quality.js";
 
 let focus = 0;
+/** the way up as it is shown: over a ledge it follows yours in a moment */
+const shown = { up: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() },
+  yours = new THREE.Vector3(),
+  behind = new THREE.Quaternion();
+/** how far the view still is behind your way up @param {number} dt */
+function trailUp(dt) {
+  yours.set(0, 1, 0).applyQuaternion(up);
+  const { x, y, z } = player;
+  const far = Math.hypot(shown.at.x - x, shown.at.y - y, shown.at.z - z);
+  shown.at.set(x, y, z);
+  // put somewhere else, or in flight, where it turns slowly as it is
+  if (far > 2 || state.flight) shown.up.copy(yours);
+  else shown.up.lerp(yours, 1 - Math.exp(-9 * dt)).normalize();
+  return behind.setFromUnitVectors(yours, shown.up);
+}
 const up = new THREE.Quaternion(),
   turned = new THREE.Euler(0, 0, 0, "YXZ");
 
@@ -85,6 +100,7 @@ export function placeCamera(reading, dt) {
     0,
   );
   camera.quaternion.setFromEuler(turned).premultiply(up);
+  camera.quaternion.premultiply(trailUp(dt));
   // so far as your planet has it: now to where that is in space
   const { p } = stance,
     c = camera.position;

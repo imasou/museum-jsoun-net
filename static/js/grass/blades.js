@@ -198,7 +198,7 @@ export function growGrass(p) {
     U_LAND.landMap.value = /** @type {THREE.Texture} */ (map);
     U_LAND.lawnMask.value = /** @type {THREE.Texture} */ (mask);
     U_LAND.ball.value.set(p.x, p.y, p.z);
-    U_LAND.shape.value.set(p.cut, p.h, p.flat, p.r);
+    U_LAND.shape.value.set(p.cut, p.low, 0, p.r);
     lookAround(p);
   }
   camera.getWorldDirection(ahead);

@@ -1,7 +1,7 @@
 // @ts-check
 // GLSL added to the standard material to shape and sway the blades.
 import * as THREE from "three";
-import { CUBE_GLSL, LEANS } from "../core/planets.js";
+import { CUBE_GLSL } from "../core/planets.js";
 import { WIND_GLSL } from "../world/clouds.js";
 import { CELLS } from "../world/land.js";
 import { GROUND } from "../world/materials.js";
@@ -15,7 +15,7 @@ const GROUND_LIN = new THREE.Color(GROUND)
 const N = (CELLS + 1).toFixed(1);
 
 /** the ground of the planet you are on, in its own axes: \`ball\` is its middle, \`eye\` where you look from, \`shape\` its cut
- * (metres), height of the top and flat part */
+ * (metres), height of the level part, radius */
 export const GROUND_GLSL = `uniform sampler2D landMap, lawnMask; uniform vec3 ball, eye; uniform vec4 shape;
   ${CUBE_GLSL}
   // x: how far the ground is from the middle, y: how much grass, z: lamplight
@@ -30,11 +30,6 @@ export const GROUND_GLSL = `uniform sampler2D landMap, lawnMask; uniform vec3 ba
     vec2 plan = dir.xz / max(side, 1e-5) * far;
     if (max(abs(plan.x), abs(plan.y)) > ${(HALF - 0.5).toFixed(1)}) return 1.0;
     return smoothstep(0.35, 0.65, texture2D(lawnMask, plan / ${(2 * HALF).toFixed(1)} + 0.5).r);
-  }
-  // the way up: straight on the level top, away from the middle further out
-  vec3 upAt(vec3 dir, float r) {
-    float t = dir.y > 0.0 ? smoothstep(shape.z, shape.z + ${LEANS.toFixed(1)}, length(dir.xz) * r) : 1.0;
-    return normalize(mix(vec3(0.0, 1.0, 0.0), dir, t));
   }`;
 
 export const VERTEX_DECLARATIONS = `#include <common>
@@ -50,7 +45,7 @@ export const VERTEX_BODY = `#include <begin_vertex>
           vec4 roll = fract(seed + vec4(0.0, 0.0, dot(chunk, vec3(0.37, 0.71, 0.13)), dot(chunk, vec3(0.19, 0.53, 0.89))));   // the blades of each patch are the same, but not their looks
           vec2 at = (chunk.yz + seed.xy) / chunks * 2.0 - 1.0;
           vec3 dir = cubeDir(chunk.x, at), land = landAt(chunk.x, at);
-          vec3 up = upAt(dir, land.x), root = ball + dir * land.x;
+          vec3 up = dir, root = ball + dir * land.x;
           vUp = mat3(modelMatrix) * up;
           float dist = length(root - eye);
           float f = (1.0 - smoothstep(gOut.x, gOut.y, dist)) * (gIn.y > gIn.x ? smoothstep(gIn.x, gIn.y, dist) : 1.0);   // how much of this ring is here

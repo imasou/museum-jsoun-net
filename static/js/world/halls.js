@@ -429,6 +429,7 @@ function openWall({ nx, nz, at, from, to, base, list, paints, mat }) {
     t = WALL_THICKNESS;
   wall(nx ? "z" : "x", at, from, to, base, top, t, holes, mat);
   for (const o of list) {
+    if (o.bare) continue;
     const g = new THREE.Group();
     g.add(...windowParts(o, paints));
     g.position.set(nx ? at : o.c, base + o.y, nx ? o.c : at);
@@ -555,9 +556,9 @@ function wing(b, k, look) {
     };
     furnishLater(floor, spot, turn, light, floorItems.length - n + f);
   });
-  const out = HALL_HALF + WALL_THICKNESS / 2;
+  const out = HALL_HALF + WALL_THICKNESS / 2 + 1.1;
   keep([boxSolid(-out, -out, out, out, -1, 1)], spot, turn, covered[b + 1]);
-  lifts({ b, k, n, turn, y: spot.y, group });
+  lifts({ b, n, turn, y: spot.y, group });
   worlds[b + 1].add(group);
 }
 /** what stands in a room is made after the first frame */
@@ -654,10 +655,27 @@ function hubCeiling(/** @type {number} */ w) {
   const end = dir < 0 ? hz1 - 0.1 : hz0;
   railing(h0, end, h1, end + 0.1, y1);
 }
-const door = (c = 0) =>
-  /** @type {Opening} */ ({ c, w: 3.2, y: 0, h: 3.8, look: "door" });
+const door = (c = 0, deep = 0) =>
+  /** @type {Opening} */ ({ c, w: 3.2, y: 0, h: 3.8, look: "door", deep });
 const lancet = (/** @type {number} */ c, w = 1.5, y = 1, h = 3.2) =>
   /** @type {Opening} */ ({ c, w, y, h, look: "arch" });
+/** the flight from floor w up */
+function stairs(/** @type {number} */ w) {
+  const { x0, x1, dir } = stairBand(w);
+  const tops = Array.from(
+    { length: STEPS },
+    (_, k) => ((k + 1) * FLOOR_HEIGHT) / STEPS,
+  );
+  const from = STAIRS_Z - dir * HALF_RUN;
+  flight(x0, x1, from, tops, RUN, w * FLOOR_HEIGHT, dir);
+}
+/** how much deeper a door on floor w is: into a room it leads through the wall of
+ * wing k as well */
+const beyond = (
+  /** @type {number} */ b,
+  /** @type {number} */ k,
+  /** @type {number} */ w,
+) => (storeysOf(b, k) > w ? WALL_THICKNESS : 0);
 /** the walls of floor w of the hall; a wing with a room or a terrace there has a door */
 function hubFloor(
   /** @type {number} */ b,
@@ -693,26 +711,30 @@ function hubFloor(
       -1,
       -HALL_HALF,
       wide,
-      open(2) ? [door()] : [lancet(0, 2.4), lancet(4.4)],
+      open(2) ? [door(0, beyond(b, 2, w))] : [lancet(0, 2.4), lancet(4.4)],
     ],
-    [-1, 0, -HUB, side, open(0) ? [door(DOORS_AT)] : [lancet(DOORS_AT, 2.2)]],
+    [
+      -1,
+      0,
+      -HUB,
+      side,
+      open(0) ? [door(DOORS_AT, beyond(b, 0, w))] : [lancet(DOORS_AT, 2.2)],
+    ],
     [
       1,
       0,
       HUB,
       side,
-      [open(1) ? door(DOORS_AT) : lancet(DOORS_AT, 2.2), lancet(-7.6, 1.5)],
+      [
+        open(1) ? door(DOORS_AT, beyond(b, 1, w)) : lancet(DOORS_AT, 2.2),
+        lancet(-7.6, 1.5),
+      ],
     ],
   ];
   for (const [nx, nz, at, end, list] of walls)
     openWall({ nx, nz, at, from: -end, to: end, list, ...rest });
   hubCeiling(w);
-  const { x0, x1, dir } = stairBand(w);
-  const tops = Array.from(
-    { length: STEPS },
-    (_, k) => ((k + 1) * FLOOR_HEIGHT) / STEPS,
-  );
-  flight(x0, x1, STAIRS_Z - dir * HALF_RUN, tops, RUN, base, dir);
+  stairs(w);
   if (look.sign) hubSigns(b, w, n, look.sign);
 }
 /** over each door, the week behind it */

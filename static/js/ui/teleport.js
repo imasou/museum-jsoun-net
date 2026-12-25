@@ -15,6 +15,7 @@ import {
   PLANETS,
   above,
   frameAt,
+  indoors,
   fromSpace,
   groundNormal,
   toSpace,
@@ -97,7 +98,7 @@ function groundOn(
   const d = from.map((v, k) => v - [p.x, p.y, p.z][k]),
     mid = -(d[0] * way[0] + d[1] * way[1] + d[2] * way[2]),
     off2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - mid * mid,
-    wide = Math.max(p.r + p.hills, Math.hypot(p.h, p.cut) + 0.1);
+    wide = p.r + p.hills;
   if (off2 > wide * wide) return null;
   const half = Math.sqrt(wide * wide - off2);
   let t = Math.max(0, mid - half);
@@ -196,8 +197,7 @@ function standAt(/** @type {Vec} */ eye, /** @type {Vec} */ sight) {
   const [x, y, z] = from.map((v, k) => v + way[k] * t);
   // on top of something that is not part of the castle
   if (kind === "top" && hit.prop) return { p, far, x, y, z };
-  const high = y - p.y - p.h;
-  if (y > p.y && Math.hypot(x - p.x, z - p.z) < p.flat && high > -1) {
+  if (indoors(p, x - p.x, y - p.y, z - p.z)) {
     const list = storeys(p, x, z);
     if (!list.length) return null;
     // under a ceiling: the floor above it; else the nearest one below

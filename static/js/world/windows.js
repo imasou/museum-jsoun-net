@@ -9,7 +9,9 @@ import { cone, cyl, mesh, turn } from "./solids.js";
 /**
  * An opening in a wall: its middle along the wall, width, sill and height in
  * metres above the floor.
- * @typedef {{ c: number, w: number, y: number, h: number, look: "arch" | "round" | "wide" | "door" }} Opening
+ * @typedef {{ c: number, w: number, y: number, h: number, look: "arch" | "round" | "wide" | "door", deep?: number, bare?: boolean }} Opening
+ * deep: how much further the frame reaches, through a second wall behind the first;
+ * bare: a hole that has its frame from the wall before it
  */
 /** @typedef {"south" | "north" | "east" | "west"} Side */
 
@@ -40,6 +42,7 @@ const DOOR = /** @type {Opening} */ ({
   y: 0,
   h: 3.8,
   look: "door",
+  bare: true,
 });
 const ORDER = [0, 2, 1, 3, 0, 1, 2, 3, 1, 0, 3, 2];
 const SIDES = { south: 0, east: 3, north: 5, west: 8 };
@@ -78,12 +81,13 @@ export const gapsIn = (list, way) => (y0, y1) =>
     return [/** @type {[number, number]} */ ([c - free, c + free])];
   });
 
+const BURIED = 0.06; // a door frame goes on below the floor
 /** the outline of an opening, `inset` smaller all round @param {Opening} o @param {number} inset */
 function outline({ w, h, look }, inset) {
   const r = w / 2 - inset,
     path = new THREE.Path();
   if (look === "round") return path.absarc(0, h / 2, r, 0, Math.PI * 2, true);
-  const foot = look === "door" ? 0 : inset;
+  const foot = look === "door" ? -BURIED : inset;
   path.moveTo(r, foot);
   if (look === "wide") {
     // a low arch
@@ -106,7 +110,7 @@ function frame(o) {
   const shape = new THREE.Shape(outline(o, -0.16).getPoints(6));
   shape.holes.push(outline(o, 0.08));
   const geo = new THREE.ExtrudeGeometry(shape, {
-    ...{ depth: 0.76, curveSegments: 6 },
+    ...{ depth: 0.76 + (o.deep ?? 0), curveSegments: 6 },
     ...{ bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 },
   });
   return mesh(geo, paleStoneMat, 0, 0, -0.38);
@@ -118,11 +122,16 @@ function surround(o) {
     shape = new THREE.Shape();
   // it reaches a little past the opening, to hide the seam
   const [side, top] = [w / 2 + 0.06, h + 0.06];
-  shape.moveTo(-side, 0).lineTo(side, 0).lineTo(side, top).lineTo(-side, top);
+  const foot = o.look === "door" ? -BURIED : 0;
+  shape
+    .moveTo(-side, foot)
+    .lineTo(side, foot)
+    .lineTo(side, top)
+    .lineTo(-side, top);
   shape.closePath();
   shape.holes.push(outline(o, 0.1));
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.68, // a little proud of the wall on both sides
+    depth: 0.68 + (o.deep ?? 0), // a little proud of the wall on both sides
     bevelEnabled: false,
     curveSegments: 8,
   });
@@ -131,9 +140,15 @@ function surround(o) {
 
 /** the wedge that holds an arch up @param {Opening} o */
 function keystone(o) {
-  const m = cyl(0.17, 0.42, paleStoneMat, 0, o.h + 0.02, 0, 0.11, 4);
+  const m = cyl(
+    0.17,
+    0.42,
+    paleStoneMat,
+    0,
+    ...[o.h + 0.02, (o.deep ?? 0) / 2, 0.11, 4],
+  );
   m.geometry.rotateY(Math.PI / 4);
-  m.scale.z = 3.1;
+  m.scale.z = 3.1 + (o.deep ?? 0) / 0.24;
   return m;
 }
 
@@ -216,7 +231,14 @@ function curtains({ w, h, look }, cloth) {
  * @param {{ main: THREE.Material, cloth: THREE.Material }} paints
  */
 export function windowParts(o, { cloth }) {
-  if (o.look === "door") return [surround(o), frame(o), keystone(o)];
+  if (o.look === "door") {
+    const deep = o.deep ?? 0;
+    return [
+      ...[surround(o), frame(o), keystone(o)],
+      // the threshold
+      box(o.w, 0.06, 0.72 + deep, paleStoneMat, 0, 0, deep / 2),
+    ];
+  }
   return [
     surround(o),
     frame(o),
