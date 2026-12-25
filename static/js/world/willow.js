@@ -3,14 +3,13 @@
 // over, and strands that hang from them almost to the ground.
 import * as THREE from "three";
 import { HOME, surface } from "../core/planets.js";
-import { scene } from "../core/renderer.js";
-import { roundSolid } from "./bumps.js";
 import { dice } from "./decor.js";
 import { Sprays, bark, clump } from "./foliage.js";
 import { ACROSS, DOWN, STRAND } from "./leaves-map.js";
 import { shine } from "./lamps.js";
 import { willowMat } from "./materials.js";
-import { outside, place } from "./place.js";
+import { layers, outlines } from "./outline.js";
+import { outside, place, worlds } from "./place.js";
 import { mesh } from "./solids.js";
 
 const TAU = Math.PI * 2,
@@ -37,11 +36,14 @@ function limb(points, r0, r1, rows = 22, sides = 12, flare = 0) {
       const wide =
         r * (1 + 0.1 * Math.sin(twist)) +
         flare * Math.max(0, 1 - t * 3.2) ** 2 * (0.7 + 0.6 * Math.cos(a * 6));
+      // level at the foot, or one side of it would stand clear of the ground
+      const level = flare ? THREE.MathUtils.smoothstep(t, 0.06, 0.3) : 1;
       const out = frames.normals[j]
         .clone()
         .multiplyScalar(Math.cos(a) * wide)
         .addScaledVector(frames.binormals[j], Math.sin(a) * wide)
         .add(at);
+      out.y = at.y + (out.y - at.y) * level;
       // the cylinder's rows run from its top down
       p.setXYZ((rows - j) * (sides + 1) + i, out.x, out.y, out.z);
     }
@@ -75,8 +77,14 @@ function fork(from, out, parts, curves) {
 /** the limbs and boughs: what is drawn, and the curves the strands hang from */
 function wood() {
   const base = limb(
-    [V(0, -0.6, 0), V(0.8, 3.4, 0.4), V(-0.5, 7, 0.3), V(0, FORK + 1.4, 0)],
-    ...[2.6, 2.1, 30, 48, 2.6],
+    [
+      V(0, -1.3, 0),
+      V(0, 0.4, 0),
+      V(0.8, 3.4, 0.4),
+      V(-0.5, 7, 0.3),
+      V(0, FORK + 1.4, 0),
+    ],
+    ...[2.6, 2.1, 34, 48, 4.6],
   );
   const parts = [base.part];
   /** @type {THREE.CatmullRomCurve3[]} */ const curves = [];
@@ -223,14 +231,12 @@ function strands(curves, foot) {
 export function plantWillow() {
   const { parts, curves } = wood();
   place(HOME, parts, {
-    ...{ x: 0, z: 0, sunk: 0, reach: 6 },
-    solids: [
-      roundSolid(0, 0, 3.1, -1, 14),
-      ...Array.from({ length: 6 }, (_, i) => {
-        const a = (i / 6) * TAU; // the roots
-        return roundSolid(4 * Math.cos(a), 4 * Math.sin(a), 0.7, -1, 0.42);
-      }),
-    ],
+    ...{ x: 0, z: 0, sunk: 0, reach: 9 },
+    solids: outlines(
+      parts.slice(0, 1), // the trunk
+      [...layers(-1.2, 3, 0.3), ...layers(4, FORK + 1.4, 1.2)],
+      48,
+    ),
   });
   // a crown of leaves over the boughs, where the strands begin
   const leaves = new Sprays();
@@ -240,5 +246,5 @@ export function plantWillow() {
       clump(leaves, at, between(2.3, 3.4), CROWN, roll, 1.5, 0.8);
     }
   place(HOME, [leaves.sprays()], { x: 0, z: 0, sunk: 0 });
-  scene.add(strands(curves, V(...surface(HOME, 0, 0))));
+  worlds[HOME.i].add(strands(curves, V(...surface(HOME, 0, 0))));
 }

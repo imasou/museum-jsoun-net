@@ -66,6 +66,8 @@ import {
   fromPath,
   pathsOf,
 } from "./paths.js";
+import { layers, outlines, sized } from "./outline.js";
+/** @typedef {import("./bumps.js").Solid} Solid */
 import { anywhere, footing, outside, place, polar, worlds } from "./place.js";
 import { water, waterfall } from "./pool.js";
 import { signsFor } from "./signs.js";
@@ -400,6 +402,17 @@ function furnishFountain() {
     seat(HOME, x, z, towards(x, z, -ASIDE, COURT));
   }
 }
+/** the way round nearest to `a` where a seat behind the willow is clear of every path */
+function besidePath(/** @type {number} */ a) {
+  const clear = (/** @type {number} */ b) =>
+    [-0.09, -0.045, 0, 0.045, 0.09].every(
+      (d) => fromPath(0, ...polar(b + d, RING + 2.9)) > 1.2,
+    );
+  for (let i = 0; i < 60; i++)
+    for (const s of [-1, 1])
+      if (clear(a + s * i * 0.02)) return a + s * i * 0.02;
+  return a;
+}
 function furnishHome() {
   for (const spot of HOME_POSTS) post(HOME, spot);
   // the fountain to the west, the fire to the east
@@ -423,7 +436,7 @@ function furnishHome() {
   }
   // at the back of the tree, looking up at it
   for (const a of [2.35, Math.PI, -2.35]) {
-    const [x, z] = polar(a, RING + 2);
+    const [x, z] = polar(besidePath(a), RING + 2);
     seat(HOME, x, z, towards(x, z, 0, 0));
   }
   MODULES.forEach((module, b) => {
@@ -447,6 +460,7 @@ function furnishCastle(/** @type {Planet} */ p) {
   furnishCourt(p, MODULES[p.i - 1].hue ?? 0, {
     seat,
     grown: (kind) => copy(kinds[kind]),
+    shapeOf,
   });
   launcher(
     ...[p, HOMEWARD.x, HOMEWARD.z, HOME],
@@ -472,6 +486,24 @@ const kinds = {
   bloom: Array.from({ length: 6 }, flowers),
   cap: Array.from({ length: 4 }, mushrooms),
   rock: Array.from({ length: 6 }, () => [boulder(1, roll)]),
+};
+/** the solids of those you can bump into, for one of size 1 @type {Map<THREE.BufferGeometry, Solid[]>} */
+const shapes = new Map();
+const shaped = (
+  /** @type {any[][]} */ list,
+  /** @type {number[]} */ heights,
+) => {
+  for (const [o] of list) shapes.set(o.geometry, outlines([o], heights, 20));
+};
+shaped([...kinds.tree, ...kinds.fir], layers(-0.3, 2.7, 0.3));
+shaped(kinds.rock, layers(-0.3, 1.2, 0.15));
+/** those of a copy, `size` times as big: what it stands on the ground with comes first */
+const shapeOf = (
+  /** @type {THREE.Object3D[]} */ parts,
+  /** @type {number} */ size,
+) => {
+  const { geometry } = /** @type {any} */ (parts[0]);
+  return sized(shapes.get(geometry) ?? [], size);
 };
 /** one of these again */
 const copy = (/** @type {THREE.Object3D[][]} */ list) =>
@@ -522,16 +554,18 @@ function plant(/** @type {Planet} */ p) {
   scatter(p, free, n(95), 3.1, (x, z) => {
     const fir = roll() < 0.4,
       size = between(1, 1.7);
-    place(p, copy(fir ? kinds.fir : kinds.tree), {
+    const parts = copy(fir ? kinds.fir : kinds.tree);
+    place(p, parts, {
       ...{ x, z, round: round(), size, sunk: 0.15 },
-      solids: [roundSolid(0, 0, 0.45, -1, 5)],
+      solids: shapeOf(parts, size),
     });
   });
   scatter(p, free, n(34), 1.8, (x, z) => {
     const r = between(0.6, 1.8);
-    place(p, copy(kinds.rock), {
+    const parts = copy(kinds.rock);
+    place(p, parts, {
       ...{ x, z, round: round(), size: r },
-      solids: [roundSolid(0, 0, r * 0.8, -1, r * 0.85)],
+      solids: shapeOf(parts, r),
     });
   });
   scatter(p, free, n(80), 0.7, (x, z) =>

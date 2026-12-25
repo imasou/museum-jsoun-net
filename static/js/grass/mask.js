@@ -4,7 +4,7 @@
 // the coarse one of the ground (world/land.js) is enough.
 import * as THREE from "three";
 import { PLANETS, planAt, surface, turnBack } from "../core/planets.js";
-import { castles, covered, isCircle, props } from "../world/bumps.js";
+import { castles, covered, beside, isCircle, props } from "../world/bumps.js";
 import { fromPath } from "../world/paths.js";
 
 export const HALF = 58, // metres of the plan it covers, either way
@@ -38,7 +38,7 @@ function clear(
       const [x, z] = from((i + 0.5) / PX - HALF, (j + 0.5) / PX - HALF);
       const inside = isCircle(o)
         ? Math.hypot(x - o.cx, z - o.cz) < o.r
-        : x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1;
+        : beside(o, x, z) === 0;
       if (inside) mask[j * W + i] = 0;
     }
 }

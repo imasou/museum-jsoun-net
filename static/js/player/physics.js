@@ -17,7 +17,7 @@ import {
   turnBack,
   turnBy,
 } from "../core/planets.js";
-import { beside, castles, isCircle, props } from "../world/bumps.js";
+import { beside, castles, edgeOf, isCircle, props } from "../world/bumps.js";
 import { rooms } from "../world/halls.js";
 
 import { withYou } from "../world/place.js";
@@ -129,6 +129,13 @@ function wayOut(
       m = o.r + BODY_RADIUS;
     if (d >= m) return null;
     return d > 1e-4 ? [(dx / d) * (m - d), (dz / d) * (m - d)] : [0, m];
+  }
+  if (o.ring) {
+    if (beside(o, x, z) >= BODY_RADIUS) return null;
+    const { far, ex, ez, inside } = edgeOf(o.ring, x, z),
+      m = (inside ? far + BODY_RADIUS : BODY_RADIUS - far) / (far || 1),
+      s = inside ? -m : m;
+    return [(x - ex) * s, (z - ez) * s];
   }
   const dx = x - Math.min(Math.max(x, o.x0), o.x1),
     dz = z - Math.min(Math.max(z, o.z0), o.z1),

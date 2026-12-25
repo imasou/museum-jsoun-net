@@ -36,6 +36,21 @@ import { card, fade } from "./elements.js";
 const REACH = 420; // metres
 const SIT = 7;
 
+/** the same for an outline, from where the ray is in its box
+ * @param {Solid} o @param {Vec} from @param {Vec} way @param {[number, number]} along
+ * @param {number} axis @returns {{ t: number, axis: number, way: number } | null} */
+function meetRing(o, from, way, [t0, t1], axis) {
+  const inside = (/** @type {number} */ t) =>
+    beside(o, from[0] + way[0] * t, from[2] + way[2] * t) === 0;
+  if (inside(t0 + 1e-6))
+    return { t: t0, axis: axis === 1 ? 1 : 0, way: way[axis] };
+  const n = Math.ceil((t1 - t0) * 8);
+  for (let i = 1; i <= n; i++) {
+    const t = t0 + ((t1 - t0) * i) / n;
+    if (inside(t)) return { t, axis: 0, way: way[0] };
+  }
+  return null;
+}
 /** where a ray first meets a box: how far, and which face @returns {{ t: number, axis: number, way: number } | null} */
 function meet(
   /** @type {Solid} */ o,
@@ -56,6 +71,7 @@ function meet(
     t1 = Math.min(t1, Math.max(a, b));
     if (t0 > t1) return null;
   }
+  if (axis >= 0 && o.ring) return meetRing(o, from, way, [t0, t1], axis);
   return axis < 0 ? null : { t: t0, axis, way: way[axis] };
 }
 /** @typedef {{ t: number, p: Planet, kind: "ground" | "top" | "side" | "under", prop?: Prop, solid?: Solid, at?: Vec }} Hit */

@@ -26,7 +26,8 @@ import { cyl, puff, slab, turn, turned } from "./solids.js";
 /** @typedef {import("./bumps.js").Solid} Solid */
 /** what the garden lends: a bench looking some way, and a new copy of some plant
  * @typedef {{ seat: (p: Planet, x: number, z: number, facing: number) => void,
- *   grown: (kind: "tree" | "low" | "bloom") => THREE.Object3D[] }} Tools */
+ *   grown: (kind: "tree" | "low" | "bloom") => THREE.Object3D[],
+ *   shapeOf: (parts: THREE.Object3D[], size: number) => Solid[] }} Tools */
 const SIDES = 16,
   TURN = (Math.PI * 2) / SIDES,
   LONG = 9.2, // half the length of one side of the wall
@@ -488,9 +489,16 @@ function pond(p, { seat, grown }) {
   }
 }
 
+/** a tree, as solid as it looks @param {Planet} p @param {Tools} tools
+ * @param {{ x: number, z: number, size: number, round: number }} o */
+function tree(p, tools, o) {
+  const parts = tools.grown("tree");
+  place(p, parts, { ...o, solids: tools.shapeOf(parts, o.size) });
+}
 /** flower beds with a stone edge on both sides of the way in
  * @param {Planet} p @param {Tools} tools */
-function beds(p, { grown }) {
+function beds(p, tools) {
+  const { grown } = tools;
   for (const s of [-1, 1])
     for (const [far, z, w, d] of [
       [9.9, 18.7, 5, 1.7],
@@ -517,11 +525,7 @@ function beds(p, { grown }) {
           if (d > 2 && i > 1 && i < 4 && k > 0 && k < 3) continue;
           place(p, grown((i + k) % 3 ? "bloom" : "low"), { ...at, round: i });
         }
-      if (d > 2)
-        place(p, grown("tree"), {
-          ...{ x, z, size: 1.05, round: s },
-          solids: [roundSolid(0, 0, 0.42, -1, 4)],
-        });
+      if (d > 2) tree(p, tools, { x, z, size: 1.05, round: s });
     }
 }
 
@@ -536,8 +540,9 @@ export function furnishCourt(p, hue, tools) {
     ...{ x: -WELL.x, z: CROSS, round: 0.3 },
     solids: [roundSolid(0, 0, 1.12, -1, 0.92), ...slippery(2.5, 1.25, 1.3)],
   });
-  tools.seat(p, -WELL.x - 1.2, CROSS + 3.4, Math.PI);
-  tools.seat(p, -WELL.x + 0.6, CROSS - 3.4, 0);
+  // off the paving round the well
+  tools.seat(p, -WELL.x - 1.4, CROSS + 4.7, Math.PI);
+  tools.seat(p, -WELL.x + 0.8, CROSS - 4.7, 0);
   [
     [-2, -5.2, 0],
     [2, -5.2, 0],
@@ -555,7 +560,8 @@ export function furnishCourt(p, hue, tools) {
     ...{ x: YARD.x, z: YARD.z, sunk: 0, reach: 6, light: 2.6 },
     solids: house.solids,
   });
-  for (const a of [0, 1, 2, 3]) {
+  // the fourth side is where the path comes in
+  for (const a of [0, 1, 3]) {
     const t = (a + 0.5) * (Math.PI / 2) + 0.26,
       [x, z] = polar(t, 2.45);
     tools.seat(p, YARD.x + x, YARD.z + z, Math.atan2(-x, -z));
@@ -569,8 +575,7 @@ export function furnishCourt(p, hue, tools) {
       [15.5, -31.5],
       [22, -33],
     ])
-      place(p, tools.grown("tree"), {
+      tree(p, tools, {
         ...{ x: s * x, z, size: 1 + roll() * 0.35, round: roll() * 6 },
-        solids: [roundSolid(0, 0, 0.42, -1, 4)],
       });
 }
