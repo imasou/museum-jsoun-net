@@ -9,7 +9,10 @@ import {
   PLANETS,
   dirAt,
   frameAt,
+  planAt,
+  roundTrip,
   surface,
+  trackDir,
   turnBy,
 } from "../core/planets.js";
 import { makeMask } from "../grass/mask.js";
@@ -70,6 +73,8 @@ import { anywhere, footing, outside, place, polar, worlds } from "./place.js";
 import { water, waterfall } from "./pool.js";
 import { signsFor } from "./signs.js";
 import { cyl, mesh, turn } from "./solids.js";
+import { PLACES, clearOfTrack, furnishTrack, layTrack } from "./track.js";
+import { drift } from "./wilds.js";
 import { plantWillow } from "./willow.js";
 
 /** @typedef {import("../core/planets.js").Planet} Planet */
@@ -146,7 +151,7 @@ function layPaths(/** @type {Planet} */ p) {
         z = (Math.floor(j) * 0.87 + between(-0.12, 0.12)) * SIZE;
       // not through the halls
       if (p.i && Math.abs(x) < 29 && z > -8 && z < 12.2) continue;
-      if (fromPath(p.i, x, z) < -0.22) cobble(p, x, z, to);
+      if (fromPath(p.i, x, z, true) < -0.22) cobble(p, x, z, to);
     }
   const { index, ...corners } = to,
     geo = new THREE.BufferGeometry();
@@ -379,14 +384,14 @@ function furnishFountain() {
     z: COURT,
     r: POOL - 0.1,
     high: RIM - 0.1,
-    foot: 1.12,
+    foam: 1.12,
   });
   water(HOME, {
     x: -ASIDE,
     z: COURT,
     r: BOWL - 0.03,
     high: BOWL_AT,
-    foot: 0.2,
+    foam: 0.2,
   });
   waterfall(HOME, {
     x: -ASIDE,
@@ -422,7 +427,7 @@ function furnishHome() {
     });
   }
   // at the back of the tree, looking up at it
-  for (const a of [2.35, Math.PI, -2.35]) {
+  for (const a of [1.9, 2.6, -2.6, -1.9]) {
     const [x, z] = polar(a, RING + 2);
     seat(HOME, x, z, towards(x, z, 0, 0));
   }
@@ -471,6 +476,7 @@ const kinds = {
   ],
   bloom: Array.from({ length: 6 }, flowers),
   cap: Array.from({ length: 4 }, mushrooms),
+  drift: [0, 1, 5, 6, 7].map((kind) => drift(roll, kind)),
   rock: Array.from({ length: 6 }, () => [boulder(1, roll)]),
 };
 /** one of these again */
@@ -486,7 +492,9 @@ function clearing(p) {
     if (p.i && Math.hypot(x, z) < WALL + 3.5 + r) return false;
     if (!p.i && Math.hypot(x, z) < (r > 1 ? 31 : 4)) return false;
     if (!p.i && Math.abs(x) < 20 + r && z > 20 && z < 52 && r > 1) return false;
-    const d = dirAt(p, x, z).map((v) => v * p.r);
+    const way = dirAt(p, x, z);
+    if (!clearOfTrack(p, way, r)) return false;
+    const d = way.map((v) => v * p.r);
     if (
       taken.some(
         ([o, wide]) =>
@@ -513,41 +521,73 @@ function scatter(
     left--;
   }
 }
-/** woods, boulders and flowers all the way round */
+/** a wood and a meadow beside the track: many of a kind together
+ * @param {Planet} p @param {ReturnType<typeof clearing>} free */
+function gather(p, free) {
+  const all = roundTrip(p);
+  /** `n` things r wide round a share of the way, up to `long` along it and `wide` to its sides
+   * @param {number} share @param {number} n @param {number} r @param {number} long
+   * @param {number} wide @param {(o: { x: number, z: number, round: number }) => void} put */
+  const among = (share, n, r, long, wide, put) => {
+    for (let i = 0, left = n; left && i < n * 9; i++) {
+      // closest together in the middle
+      const s = all * share + long * between(-1, 1) * Math.sqrt(roll()),
+        [x, z] = planAt(p, trackDir(p, s, wide * between(-1, 1)));
+      if (!free(x, z, r)) continue;
+      put({ x, z, round: roll() * TAU });
+      left--;
+    }
+  };
+  among(PLACES.wood, p.i ? 62 : 44, 2.1, 34, 32, (o) =>
+    place(p, copy(roll() < 0.6 ? kinds.fir : kinds.tree), {
+      ...{ ...o, size: between(1.1, 1.9), sunk: 0.15 },
+      solids: [roundSolid(0, 0, 0.45, -1, 5)],
+    }),
+  );
+  const under = () => pick([kinds.low, kinds.low, kinds.cap]);
+  among(PLACES.wood, 46, 0.6, 32, 28, (o) =>
+    place(p, copy(under()), { ...o, size: between(0.9, 1.6) }),
+  );
+  // the meadow, in drifts of one kind each
+  let kind = 0;
+  among(PLACES.meadow, p.i ? 170 : 110, 0.75, 30, 24, (o) =>
+    place(p, copy([kinds.drift[Math.floor(kind++ / 9) % 5]]), {
+      ...{ ...o, size: between(0.9, 1.3) },
+    }),
+  );
+}
+/** the wood and the meadow, and a few trees, boulders and flowers all the way round */
 function plant(/** @type {Planet} */ p) {
   const free = clearing(p),
     round = () => roll() * TAU,
     share = (p.r / 84) ** 2;
+  gather(p, free);
   const n = (/** @type {number} */ many) => Math.round(many * share);
-  scatter(p, free, n(95), 3.1, (x, z) => {
-    const fir = roll() < 0.4,
+  scatter(p, free, n(30), 3.4, (x, z) => {
+    const fir = roll() < 0.35,
       size = between(1, 1.7);
     place(p, copy(fir ? kinds.fir : kinds.tree), {
       ...{ x, z, round: round(), size, sunk: 0.15 },
       solids: [roundSolid(0, 0, 0.45, -1, 5)],
     });
   });
-  scatter(p, free, n(34), 1.8, (x, z) => {
+  scatter(p, free, n(14), 1.8, (x, z) => {
     const r = between(0.6, 1.8);
     place(p, copy(kinds.rock), {
       ...{ x, z, round: round(), size: r },
       solids: [roundSolid(0, 0, r * 0.8, -1, r * 0.85)],
     });
   });
-  scatter(p, free, n(80), 0.7, (x, z) =>
-    place(p, copy(kinds.low), {
-      x,
-      z,
-      round: round(),
-      size: between(0.8, 1.5),
-    }),
-  );
-  scatter(p, free, n(90), 0.7, (x, z) =>
-    place(p, copy(kinds.bloom), { x, z, round: round() }),
-  );
-  scatter(p, free, n(24), 0.6, (x, z) =>
-    place(p, copy(kinds.cap), { x, z, round: round(), size: between(1, 1.8) }),
-  );
+  for (const [kind, many, least, most] of /** @type {const} */ ([
+    ["low", 36, 0.8, 1.5],
+    ["bloom", 30, 1, 1],
+    ["cap", 10, 1, 1.8],
+  ]))
+    scatter(p, free, n(many), 0.7, (x, z) =>
+      place(p, copy(kinds[kind]), {
+        ...{ x, z, round: round(), size: between(least, most) },
+      }),
+    );
 }
 
 /** the steps that bring up planet i, what is on top of it first */
@@ -572,13 +612,19 @@ export function groundsOf(/** @type {number} */ i) {
   };
   return [
     () => (i ? furnishCastle(p) : furnishHome()),
+    () => furnishTrack(p),
     () => {
       if (!i) plantWillow();
     },
     ...layLand(i),
     () => makeMask(i),
     () => {
-      const paths = merge([layPaths(p)], bakedMat, shine(mine.lamps), null);
+      const paths = merge(
+        [layPaths(p), ...layTrack(p)],
+        bakedMat,
+        shine(mine.lamps),
+        null,
+      );
       paths.castShadow = false;
       worlds[i].add(paths);
     },

@@ -2,7 +2,15 @@
 // The ground of the planets: a ball of grass and rock for each, and a map of it
 // for the blades of grass (grass/blades.js).
 import * as THREE from "three";
-import { PLANETS, cubeDir, groundR, noise, planAt } from "../core/planets.js";
+import {
+  PLANETS,
+  cubeDir,
+  groundR,
+  cutBy,
+  noise,
+  planAt,
+  onTrack,
+} from "../core/planets.js";
 import { FIT } from "./grain.js";
 import { DARK, shine } from "./lamps.js";
 import { GROUND, bakedMat } from "./materials.js";
@@ -63,8 +71,20 @@ function green(
 ) {
   const s = THREE.MathUtils.smoothstep;
   const patch = noise(x * 0.09 + 7, y * 0.09 + 7, z * 0.09 + 7);
-  const top = y > 0 && Math.hypot(x, z) < p.r * 0.72; // the side people arrive on
+  const far = Math.hypot(x, y, z),
+    [, side] = onTrack(p, x / far, y / far, z / far);
+  const top =
+    (y > 0 && Math.hypot(x, z) < p.r * 0.72) || // the side people arrive on
+    Math.abs(side) < 38;
   return s(up, 0.86, 0.95) * (top ? 1 : 1 - s(patch, 0.68, 0.76));
+}
+
+/** how much of that is under water: no blades grow there */
+function wet(/** @type {Planet} */ p, /** @type {Vec} */ [x, y, z]) {
+  const far = Math.hypot(x, y, z),
+    [s, side] = onTrack(p, x / far, y / far, z / far);
+  if (Math.abs(side) > 40) return 0;
+  return THREE.MathUtils.smoothstep(cutBy(p, s, side), 0.2, 0.5);
 }
 
 /** the numbers of the blades' map: height, grass and lamplight, six sides in a
@@ -124,7 +144,7 @@ function laySide(p, face, map) {
         v * 4,
       );
       map.set(
-        [half(far[k]), half(grows), half(lamp[v]), 0],
+        [half(far[k]), half(grows * (1 - wet(p, [x, y, z]))), half(lamp[v]), 0],
         (j * N * 6 + face * N + i) * 4,
       );
     }

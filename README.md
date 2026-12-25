@@ -10,6 +10,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - First-person walking and jumping, with a card for each item and a set route through them
 - Newtonian gravity towards the planets: walk all the way round one, and fly between them in free fall; walking, bumping and hits are forces and impulses on the same body
 - Press `v` and click to go to a spot, through floors and ceilings too; click a seat to sit on it
+- A lamp-lit track with signposts runs all the way round each planet, past a hamlet, a wood, a landmark for the subject (observatory, watermill, forge), a pond with a waterfall and a meadow (`js/world/track.js`)
 - A starry sky with nebulae; castles and nebulae stand at random places and angles, the same for everyone (seeded in `core/planets.js` and `world/sky.js`)
 - Touch controls on phones, played in landscape
 - Graphics that step down by themselves when frames are slow
@@ -42,7 +43,7 @@ static/
   data.js         loads the saved palace (or the sample)
   js/main.js      loads everything, runs the frame loop
   js/core/        constants, shared state, renderer
-  js/world/       light, sky, wind, castles, halls, items and their cue objects (things.js, things-more.js), planets' ground and gardens
+  js/world/       light, sky, wind, castles, halls, items and their cue objects (things.js, things-more.js), planets' ground and gardens, the track round them and what stands beside it (track.js, hamlet.js, landmarks.js, wilds.js)
   js/grass/       mask, blades, shader, trail, motes
   js/player/      physics, keyboard, mouse, touch
   js/loop/        the per-frame steps: input, movement, camera, scenery, hints

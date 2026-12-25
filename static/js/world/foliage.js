@@ -374,9 +374,13 @@ export function fern(roll, size = 0.7, x = 0, y = 0, z = 0) {
 }
 
 /** dune grass @param {() => number} roll */
-export function dune(roll, size = 0.8) {
+export function dune(
+  roll,
+  size = 0.8,
+  shades = /** @type {Shades} */ ([0x7d8450, 0xd8cf94]),
+) {
   const leaves = new Sprays();
-  const [dark, bright] = tint([0x7d8450, 0xd8cf94]);
+  const [dark, bright] = tint(shades);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI + roll() * 0.4,
       lean = V((roll() - 0.5) * 0.5, 1, (roll() - 0.5) * 0.5);

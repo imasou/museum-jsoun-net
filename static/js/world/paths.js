@@ -31,7 +31,8 @@ export const GATE = 10.3,
   LANDING = 27, // where you come down
   HOMEWARD = { x: 4.4, z: 33 }, // the launcher back, beside the main path
   WALL = 45, // how far the middle of the outer wall is
-  WALK = 40.3, // and the path inside it
+  WALK = 40.3, // the path inside it
+  ROUND = 54, // and the one outside, of earth
   CROSS = 24, // the street across the front court, and what is at its ends
   WELL = { x: 23 },
   YARD = { x: 21.5, z: -22.5 }; // the gardens behind the wings
@@ -57,7 +58,7 @@ export const HOME_PATHS = [
 ];
 /** @type {Stretch[]} */
 export const CASTLE_PATHS = [
-  { x0: 0, z0: GATE, x1: 0, z1: 72, r: 1.8 }, // through the gate and on
+  { x0: 0, z0: GATE, x1: 0, z1: 54, r: 1.8 }, // through the gate to the way round the wall
   { x0: 0, z0: LANDING, x1: 0, z1: LANDING, r: 2.6 },
   { x0: HOMEWARD.x, z0: HOMEWARD.z, x1: HOMEWARD.x, z1: HOMEWARD.z, r: 2.4 },
   { x0: -WELL.x, z0: CROSS, x1: WELL.x, z1: CROSS, r: 1.2 },
@@ -78,13 +79,17 @@ export const pathsOf = (/** @type {number} */ i) =>
   i ? CASTLE_PATHS : HOME_PATHS;
 
 /** how far (x, z) is from the edge of the nearest path, less than 0 on it; the
- * ones round the willow and inside a castle's wall are plain rings */
+ * ones round the willow and inside a castle's wall are plain rings.
+ * cobbled: only those of stone */
 export function fromPath(
   /** @type {number} */ i,
   /** @type {number} */ x,
   /** @type {number} */ z,
+  cobbled = false,
 ) {
-  let least = Math.abs(Math.hypot(x, z) - (i ? WALK : RING)) - 1.1;
+  const far = Math.hypot(x, z);
+  let least = Math.abs(far - (i ? WALK : RING)) - 1.1;
+  if (i && !cobbled) least = Math.min(least, Math.abs(far - ROUND) - 1.3);
   for (const o of pathsOf(i)) {
     const dx = o.x1 - o.x0,
       dz = o.z1 - o.z0,

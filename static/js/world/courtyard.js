@@ -475,7 +475,7 @@ function pond(p, { seat, grown }) {
       solids: [roundSolid(0, 0, r + 0.45, -1, 0.12)],
     },
   );
-  water(p, { x, z, r, high: 0.13, foot: -9 });
+  water(p, { x, z, r, high: 0.13, foam: -9 });
   for (const a of [0.5, 2.6, 4.4]) {
     const [u, v] = polar(a, r + 1.0);
     place(p, grown("low"), { x: x + u, z: z + v, size: 1.2 });

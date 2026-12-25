@@ -152,6 +152,69 @@ export function noise(
   return sum;
 }
 
+// ---- the way round ---------------------------------------------------------------------
+// A track leads out of the gate and all the way round to the back of the castle. It
+// is measured in metres from the top: s along it, u to its side (+x of the planet).
+/** how far it is once round planet p */
+export const roundTrip = (/** @type {Planet} */ p) => 2 * Math.PI * p.r;
+export const STRAIGHT = 60, // it leaves and comes back straight
+  BENDS = 8; // and wanders this far to the side in between
+/** how far the track is from the straight way, s along it */
+export function bend(/** @type {Planet} */ p, /** @type {number} */ s) {
+  const all = roundTrip(p),
+    free = ease(Math.min(s, all - s), STRAIGHT, STRAIGHT + 50);
+  return BENDS * free * Math.sin((6 * Math.PI * s) / all + p.i * 1.7);
+}
+/** the direction of a place on the track @returns {Vec} */
+export function trackDir(
+  /** @type {Planet} */ p,
+  /** @type {number} */ s,
+  /** @type {number} */ u,
+) {
+  const a = s / p.r,
+    b = (u + bend(p, s)) / p.r;
+  return [Math.sin(b), Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a)];
+}
+/** the other way round @returns {[s: number, u: number]} */
+export function onTrack(
+  /** @type {Planet} */ p,
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ z,
+) {
+  const a = Math.atan2(z, y),
+    s = (a < 0 ? a + 2 * Math.PI : a) * p.r;
+  return [s, Math.asin(Math.max(-1, Math.min(1, x))) * p.r - bend(p, s)];
+}
+/** the pond beside it: where, how wide and how deep */
+export const pondOf = (/** @type {Planet} */ p) => ({
+  ...{ s: roundTrip(p) * (p.i ? 0.68 : 0.62), u: 19 },
+  ...{ r: 9.5, deep: 1.3 },
+});
+export const STREAM = { long: 33, wide: 3.6, deep: 1.2 };
+/** where a stream crosses the track: at the watermill and at the stone bridge */
+export const streamOf = (/** @type {Planet} */ p) =>
+  p.i === 2 || p.i === 3 ? roundTrip(p) / 2 : null;
+/** how deep water has cut into the ground, s along the track and u to its side */
+export function cutBy(
+  /** @type {Planet} */ p,
+  /** @type {number} */ s,
+  /** @type {number} */ u,
+) {
+  const pond = pondOf(p),
+    far = Math.hypot(s - pond.s, u - pond.u);
+  if (far < pond.r) return pond.deep * (1 - ease(far, 3, pond.r));
+  const stream = streamOf(p);
+  if (stream === null) return 0;
+  const across = Math.abs(s - stream),
+    { long, wide, deep } = STREAM;
+  return (
+    deep *
+    (1 - ease(across, wide * 0.35, wide)) *
+    (1 - ease(Math.abs(u), long - 4, long))
+  );
+}
+
 /** how far the ground is from the middle of planet p, in the direction (x, y, z) of length 1 */
 export function groundR(
   /** @type {Planet} */ p,
@@ -163,13 +226,18 @@ export function groundR(
   // how far down from the edge of the top, along the ground
   const down = (Math.acos(y) - Math.atan(p.cut / p.low)) * p.r,
     k = p.r / 15;
-  const wild = ease(down, p.calm - p.cut, p.calm - p.cut + 16);
+  let wild = ease(down, p.calm - p.cut, p.calm - p.cut + 16);
+  if (!wild) return p.r;
+  // the hills keep off the track and what stands beside it
+  const [s, u] = onTrack(p, x, y, z),
+    side = Math.abs(u);
+  if (side < 40) wild *= ease(side, 24, 40);
   const rough = wild
     ? noise(x * k + 40, y * k + 40, z * k + 40) -
       0.5 +
       0.3 * (noise(x * k * 3 + 9, y * k * 3 + 9, z * k * 3 + 9) - 0.5)
     : 0;
-  return p.r + 2 * p.hills * rough * wild;
+  return p.r + 2 * p.hills * rough * wild - (side < 40 ? cutBy(p, s, u) : 0);
 }
 
 /**

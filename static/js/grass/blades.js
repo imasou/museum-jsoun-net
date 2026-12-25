@@ -10,9 +10,11 @@ import { camera, scene } from "../core/renderer.js";
 import { U_CLOUD, std } from "../world/clouds.js";
 import { landMap } from "../world/land.js";
 import { GLOW, GROUND } from "../world/materials.js";
-import { settle } from "../world/place.js";
+import { outside, settle } from "../world/place.js";
+import { extentOf } from "../world/track.js";
 import { lawnMask } from "./mask.js";
 import {
+  BARE,
   FRAGMENT_DECLARATIONS,
   FRAGMENT_LAMPLIGHT,
   FRAGMENT_NORMAL,
@@ -30,6 +32,8 @@ export const U_LAND = {
   ball: { value: new THREE.Vector3() },
   eye: { value: new THREE.Vector3() },
   shape: { value: new THREE.Vector4() },
+  bare: { value: Array.from({ length: BARE }, () => new THREE.Vector4()) },
+  track: { value: new THREE.Vector4() },
 };
 /** inn, out: where a ring fades in and out, in metres from you; n: blades in a
  * patch at low and high grass
@@ -199,6 +203,10 @@ export function growGrass(p) {
     U_LAND.lawnMask.value = /** @type {THREE.Texture} */ (mask);
     U_LAND.ball.value.set(p.x, p.y, p.z);
     U_LAND.shape.value.set(p.cut, p.low, 0, p.r);
+    U_LAND.track.value.set(...extentOf(p), p.i * 1.7, 0);
+    U_LAND.bare.value.forEach((v, i) =>
+      v.fromArray(outside[p.i].bare[i] ?? [0, 0, 0, 0]),
+    );
     lookAround(p);
   }
   camera.getWorldDirection(ahead);
