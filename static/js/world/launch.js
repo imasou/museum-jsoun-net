@@ -179,14 +179,19 @@ export function launch(/** @type {Pad} */ pad) {
   pad.plan = { v: turnBack(p.q, v), n, spot: to };
   takeOff(v, ENDS);
 }
-/** the launcher under your feet, if any */
-export function stepOn() {
-  if (state.flight || state.tween || !state.wasGrounded) return;
-  const pad = pads.find(
+/** the launcher you stand on, or one so many metres off */
+const padAt = (/** @type {number} */ reach) =>
+  pads.find(
     (o) =>
       o.planet === stance.p.i &&
       Math.hypot(player.x - o.at[0], player.y - o.at[1], player.z - o.at[2]) <
-        PAD_R,
+        reach,
   );
+/** the launcher you are about to step on */
+export const padNear = () => (state.flight ? undefined : padAt(3.5));
+/** the launcher under your feet, if any */
+export function stepOn() {
+  if (state.flight || state.tween || !state.wasGrounded) return;
+  const pad = padAt(PAD_R);
   if (pad) launch(pad);
 }

@@ -763,12 +763,130 @@ body.touch header {
   width: min(22rem, 90vw);
   padding: 1rem;
 }
+/* the welcome menu: a page of the guide at a time */
+#welcome {
+  width: min(38rem, 94vw);
+  padding: 1.4rem 1.6rem;
+}
+#welcome[hidden],
+#join[hidden],
+#welcome button[hidden] {
+  display: none;
+}
+#welcome h1 {
+  margin: 0 0 0.8rem;
+  font: 400 2.2rem/1.1 var(--display);
+}
+body:has(#welcome:not([hidden])) #hint {
+  display: none;
+}
+#welcome-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+#welcome-tabs button {
+  padding: 0.2rem 0;
+}
+#welcome-tabs [aria-pressed="true"] {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 0.4em;
+}
+/* as high as the longest page, so that the buttons under it stay put */
+#welcome-body {
+  height: 17rem;
+  overflow: auto;
+  margin: 0.8rem 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+#welcome-body p {
+  margin: 0 0 0.6rem;
+}
 #join {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+#join input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  font: 0.85rem/1.4 var(--mono);
+  color: var(--fg);
+  background: var(--field);
+  border: 1px solid var(--rule);
+  border-radius: 0.45rem;
+}
+#join button,
+#welcome-enter {
+  padding: 0.45rem 1rem;
+  color: var(--bg);
+  background: var(--fg);
+  border-radius: 0.45rem;
+}
+#welcome-due {
+  margin: 0 0 0.8rem;
+  font-size: 0.8rem;
+}
+#welcome-due:empty {
+  display: none;
+}
+kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  text-align: center;
+  font: 0.9em/1.5 var(--mono);
+  border: 1px solid currentColor;
+  border-radius: 0.3em;
+}
+/* a hint that is of use right now (js/ui/tips.js), clear of the crosshair */
+#tip {
   position: fixed;
-  z-index: 8;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  left: 0;
+  right: 0;
+  bottom: 4.5rem;
+  z-index: 3;
+  width: fit-content;
+  max-width: min(36rem, 80vw);
+  margin: 0 auto;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  color: #fff;
+  font-size: 0.85rem;
+  background: rgb(12 12 16 / 0.72);
+  border-radius: 0.6rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+#tip.on {
+  opacity: 1;
+}
+body.reading #tip {
+  right: 50vw; /* beside the card */
+  max-width: 42vw;
+}
+body.touch #tip {
+  bottom: 1.2rem;
+  max-width: 46vw; /* between the thumbs */
+}
+@media (max-height: 30rem) {
+  #welcome {
+    padding: 0.8rem 1.2rem;
+  }
+  #welcome h1 {
+    font-size: 1.5rem;
+    margin-bottom: 0.3rem;
+  }
+  #welcome-body {
+    height: 7.5rem;
+    font-size: 0.78rem;
+  }
 }
 #rooms a {
   justify-self: center;

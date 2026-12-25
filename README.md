@@ -13,6 +13,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - A starry sky; castles stand at random places and angles, the same for everyone (seeded in `core/planets.js`); the planets turn slowly by the shared clock
 - Touch controls on phones, played in landscape
 - Graphics that step down by themselves when frames are slow
+- A welcome menu with a guide to everything (**h**), and short hints as you go, each only until you have done it
 - Settings for sensitivity, field of view, shadows and grass, and light or dark menus
 - Three.js and fonts are bundled
 - **Multiplayer** — shared palace via WebSocket (Durable Object), 32 players, 50 Hz sync
@@ -21,7 +22,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - **Client-side prediction & server reconciliation** — 50 Hz, authoritative collision
 - **Zoom/binoculars** — hold `c` for 2×, render scale adapts, eyes squint
 
-It needs JavaScript and WebGL.
+It needs JavaScript and WebGL (WebGPU is planned to replace WebGL).
 
 ## Quick start
 
@@ -128,6 +129,7 @@ The `title` can hold LaTeX too. A new cue object is a builder in `static/js/worl
 | `c` (hold)              | zoom (binoculars)                                                                                                                                 |
 | `t` / `/`               | chat & commands                                                                                                                                   |
 | f3                      | show or hide the controls                                                                                                                         |
+| h                       | show or hide the guide                                                                                                                            |
 | tab (hold)              | list the players                                                                                                                                  |
 
 On a phone: drag on the left to walk, drag anywhere else to look, tap an item or `open` to read it, `jump` to jump.

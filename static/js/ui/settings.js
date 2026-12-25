@@ -33,6 +33,7 @@ const OPTS = [
     "walk to what you look at",
     "keep looking at a note for 3 seconds and you walk over to it",
   ],
+  ["tips", "hints", "short hints as you go, each until you have done it"],
   ["fov", "field of view", "how wide you see, in degrees", 70, 110, 1],
   [
     "panini",
@@ -90,11 +91,16 @@ OPTS.forEach(([key, label, what, a, b, step]) => {
       localStorage.setItem("palace-settings", JSON.stringify(settings));
     } catch (e) {}
     if (key === "dark") return applyTheme();
-    if (key === "approach") return;
+    if (key === "approach" || key === "tips") return;
     state.tier = 0;
     applySettings();
   };
   read();
+  if (key === "tips")
+    addEventListener("palace:settings", () => {
+      input.checked = settings.tips;
+      input.onchange();
+    });
   row.append(name);
   if (input.type === "range") row.append(out);
   row.append(input);

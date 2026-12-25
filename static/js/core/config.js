@@ -73,6 +73,7 @@ export const settings = {
   dark: 2, // the menus: 0 light, 1 dark, 2 as the device has it
   grass: 2,
   auto: true,
+  tips: true, // hints as you go (ui/tips.js)
   approach: !REDUCED_MOTION, // walk over to an item you keep looking at
 };
 if (IS_TOUCH) Object.assign(settings, { scale: 0.75, shadows: 1, grass: 1 });

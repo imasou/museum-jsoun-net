@@ -46,6 +46,12 @@
       <div>
         <span>f3 · controls · tab · players</span
         ><button
+          id="open-welcome"
+          title="how everything here works (h)"
+          type="button"
+        >
+          guide (h)</button
+        ><button
           id="unstuck"
           title="go back to where you last stood (u)"
           type="button"
@@ -80,7 +86,7 @@
       <p><b>i</b> edit or add · <b>g</b> pick up and move · <b>r</b> rooms</p>
       <p><b>u</b> unstuck (again to go further back)</p>
       <p><b>c</b> hold · zoom (binoculars)</p>
-      <p><b>t</b> / <b>/</b> chat & commands</p>
+      <p><b>t</b> / <b>/</b> chat & commands · <b>h</b> guide</p>
     </div>
     <aside id="card">
       <p id="c-meta"></p>
@@ -165,16 +171,50 @@
       ></a>
       <span id="online"></span>
     </div>
-    <form id="join" class="panel" hidden>
-      <input
-        name="username"
-        title="the name other players see"
-        maxlength="20"
-        placeholder="username"
-        required
-      />
-      <button title="enter the palace with this name">join</button>
-    </form>
+    <section id="welcome" class="window" aria-label="welcome" hidden>
+      <h1 class="grip" title="drag to move">memory palace</h1>
+      <div id="welcome-tabs"></div>
+      <div id="welcome-body"></div>
+      <form id="join" hidden>
+        <input
+          name="username"
+          title="the name other players see"
+          aria-label="your name"
+          maxlength="20"
+          placeholder="your name"
+          required
+        />
+        <button title="enter the palace with this name">come in</button>
+      </form>
+      <p id="welcome-due"></p>
+      <div class="nav">
+        <button id="welcome-enter" title="close this menu (h)" type="button">
+          come in
+        </button>
+        <button
+          id="welcome-travel"
+          title="go straight to any module and week (m)"
+          type="button"
+        >
+          pick a week
+        </button>
+        <button
+          id="welcome-study"
+          title="your progress and what is due (o)"
+          type="button"
+        >
+          study
+        </button>
+        <button
+          id="welcome-tips"
+          title="show every hint again as you go"
+          type="button"
+        >
+          show hints again
+        </button>
+      </div>
+    </section>
+    <div id="tip" role="status"></div>
     <form id="editor" class="panel window" data-side="right" hidden>
       <b id="edit-note" class="grip" title="drag to move"></b>
       <select name="room" title="which week it is in"></select>

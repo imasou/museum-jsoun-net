@@ -59,11 +59,13 @@ import "./ui/editor.js";
 import "./player/combat.js";
 import "./ui/commands.js";
 import "./ui/travel.js";
+import { updateTips } from "./ui/tips.js";
 import "./ui/tablist.js";
 import "./player/guard.js";
 import "./ui/feedback.js";
 import "./ui/escape.js";
 import "./ui/windows.js";
+import "./ui/welcome.js"; // after windows.js, which gives it its place
 import "./ui/fading.js";
 import { moveFeet } from "./player/feet.js";
 
@@ -215,6 +217,7 @@ function frame(now) {
   growGrass(stance.p);
   aimMark(locked() && !reading && !carrying() && !target());
   updateHint(reading);
+  updateTips(dt);
   updateCompass();
   movePeers(dt);
   moveFeet();
@@ -240,6 +243,7 @@ const UNSEEN = 250; // ms without a frame
 function unseenStep() {
   const now = performance.now();
   if (!document.hidden && now - last < UNSEEN) return;
+  if (now - steppedAt < 25) return; // messages that queued up behind a slow frame
   sendState(now, advance(now, 1).seq);
 }
 const tickerSource = "setInterval(() => postMessage(0), 50)";
