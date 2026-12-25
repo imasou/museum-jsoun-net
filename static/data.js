@@ -3,11 +3,16 @@
 import { MODULES as SAMPLE } from "./content.js";
 import { asModules, floorsOf } from "./modules.js";
 
+/** which state of the palace this page holds: a save made from an older one is refused */
+export let VERSION = "";
+
 /** @returns {Promise<import("./modules.js").Module[]>} */
 async function load() {
   try {
     const reply = await fetch("/api/palace");
-    return (reply.ok && asModules(await reply.json())) || SAMPLE;
+    const saved = reply.ok && asModules(await reply.json());
+    VERSION = reply.headers.get("Palace-Version") ?? "";
+    return saved || SAMPLE;
   } catch (e) {
     return SAMPLE; // no server: a plain static preview
   }

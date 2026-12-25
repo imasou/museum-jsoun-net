@@ -4,7 +4,7 @@ import { select } from "../core/config.js";
 import { send } from "../net/live.js";
 import { unlock } from "../player/mouse.js";
 import { roomOf } from "../player/physics.js";
-import { MODULES, ROOMS } from "../../data.js";
+import { MODULES, ROOMS, VERSION } from "../../data.js";
 
 const rooms = select("#rooms");
 const roomField = /** @type {any} */ (
@@ -36,7 +36,8 @@ function saveRoom(op) {
   const key = roomField.key.value;
   const name = roomField.title.value;
   localStorage.setItem("palace-key", key);
-  if (!send({ type: "room", op, key, room: chosen(), name }))
+  const room = chosen();
+  if (!send({ type: "room", op, key, version: VERSION, room, name }))
     select("#rooms-note").textContent = "not connected";
 }
 

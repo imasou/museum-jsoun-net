@@ -37,6 +37,23 @@ function cleanLocus(l) {
   return locus;
 }
 
+/**
+ * A short name for one state of the palace (FNV-1a over its text, twice). An
+ * edit says which state it was made from, so one made from an older state is
+ * refused instead of undoing or missing what came after.
+ * @param {Module[]} modules
+ */
+export function versionOf(modules) {
+  const source = JSON.stringify(modules);
+  let a = 0x811c9dc5,
+    b = 0x1000193;
+  for (let i = 0; i < source.length; i++) {
+    a = Math.imul(a ^ source.charCodeAt(i), 0x01000193);
+    b = Math.imul(b ^ source.charCodeAt(i), 0x5bd1e995);
+  }
+  return `${(a >>> 0).toString(16)}-${(b >>> 0).toString(16)}`;
+}
+
 const hasItems = (/** @type {Module[]} */ modules) =>
   floorsOf(modules).some((floor) => floor.loci.length > 0);
 
