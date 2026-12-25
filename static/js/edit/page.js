@@ -6,6 +6,7 @@ import { SHAPES, fixColours, hueFor } from "../../modules.js";
 import { fromText, toText } from "../net/format.js";
 import { fillShapes, stepShape } from "../ui/shapes.js";
 import { typeset } from "../ui/tex.js";
+import "../ui/theme.js";
 import {
   canUndo,
   draft,

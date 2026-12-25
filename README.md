@@ -5,19 +5,20 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 
 **Features**
 
-- One building per module and one floor per week, with stairs between the floors; the palace shipped with the site is in `static/content.js` (mathematics 2, fluid mechanics and strength of materials)
+- One planet with a castle per module and one floor per week; launchers send you between the planets from the willow you start under; the palace shipped with the site is in `static/content.js` (mathematics 2, fluid mechanics and strength of materials)
 - Each item stands on its table as a cue object (a mug, a ladder, a bell curve, …) and its card shows maths typeset with KaTeX
 - First-person walking and jumping, with a card for each item and a set route through them
-- A day/night cycle: 10 minutes from noon to midnight and 10 back
+- Newtonian gravity towards the planets: walk all the way round one, and fly between them in free fall; walking, bumping and hits are forces and impulses on the same body
+- Press `v` and click to go to a spot, through floors and ceilings too; click a seat to sit on it
+- A starry sky; castles stand at random places and angles, the same for everyone (seeded in `core/planets.js`); the planets turn slowly by the shared clock
 - Touch controls on phones, played in landscape
 - Graphics that step down by themselves when frames are slow
-- Settings for sensitivity, field of view, shadows, light shafts, clouds and grass
+- Settings for sensitivity, field of view, shadows and grass, and light or dark menus
 - Three.js and fonts are bundled
 - **Multiplayer** — shared palace via WebSocket (Durable Object), 32 players, 50 Hz sync
 - **End-to-end encrypted chat** — ECDH + AES-GCM, server relays ciphertext only
 - **Player avatars** — matte white capsules with pitch-tracking eyes, squint on zoom
 - **Client-side prediction & server reconciliation** — 50 Hz, authoritative collision
-- **Time sync** — shared clock, `/time` command with edit key
 - **Zoom/binoculars** — hold `c` for 2×, render scale adapts, eyes squint
 
 It needs JavaScript and WebGL.
@@ -41,7 +42,7 @@ static/
   data.js         loads the saved palace (or the sample)
   js/main.js      loads everything, runs the frame loop
   js/core/        constants, shared state, renderer
-  js/world/       light, sky, clouds, halls, items and their cue objects (things.js, things-more.js), course, day and night
+  js/world/       light, sky, wind, castles, halls, items and their cue objects (things.js, things-more.js), planets' ground and gardens
   js/grass/       mask, blades, shader, trail, motes
   js/player/      physics, keyboard, mouse, touch
   js/loop/        the per-frame steps: input, movement, camera, scenery, hints
@@ -76,7 +77,7 @@ Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted b
 
 The code stays plain JavaScript with no build step. Every file in `server/` and `static/` starts with `// @ts-check` and is checked by `tsc` in `strict` mode using JSDoc types (`static/vendor/` is third-party and left out). The message shapes both sides must agree on live in `types/protocol.d.ts` (types only, never shipped), so renaming or dropping a field on one side fails the check on the other. `types/events.d.ts` types the `palace:*` events and `types/workers.d.ts` adds the two Cloudflare Workers APIs. New files should start with `// @ts-check` too.
 
-Three.js is typed with `@types/three` 0.170.0, pinned in `package.json` to match the vendored r170. It is only for the checker: the site still loads `static/vendor/`, and `npm ci` is needed only to run `tsc`. The page maps `three` to the WebGL build, or with `?webgpu` to the WebGPU build, so `types/three.d.ts` checks every `three` import against both. That means a node (TSL) name used outside `js/gpu/` would not be caught; keep those in `js/gpu/`, which only loads with `?webgpu`. `types/nodes.d.ts` adds `TSLNode` (any node value) and `TSLValue` (a node or a plain number) for the node code. Where @types/three 0.170 lags Three r170 there is one cast, with a comment: `nodeFn`/`layoutFn` in `js/gpu/math.js` (`Fn` with arguments, and `setLayout`), `shadowNode` in `js/gpu/sunshade.js`, `colorNode` in `js/gpu/skyfill.js`, and `gpuRenderer` in `core/renderer.js` (the renderer seen as the `WebGPURenderer` it is with `?webgpu`). When upgrading Three, bump `@types/three` to the same version and let `tsc` list what changed.
+Three.js is typed with `@types/three` 0.170.0, pinned in `package.json` to match the vendored r170. It is only for the checker: the site still loads `static/vendor/`, and `npm ci` is needed only to run `tsc`. When upgrading Three, bump `@types/three` to the same version and let `tsc` list what changed.
 
 ```sh
 npm ci                                   # once
@@ -85,7 +86,11 @@ npx -p typescript@5.7.2 tsc -p .         # the same check CI runs
 
 ## Adding to the palace
 
-A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a building in a row along the north edge, and each week is one floor of it, week 1 on the ground floor. The stairs stand back to back along the east wall: each flight comes up through a railed hole in the floor above, and the next starts behind you. A board over the door names the module, and one on each floor's north wall names the week, in the module's colour (the slider on the edit page). Items stand on tables round each floor, clockwise from the door, with gaps for the door and the stairs; the order of the items on a floor is the route. Only the floors next to you have their items drawn. Limits: 8 modules, 14 weeks a module, 30 items a week.
+A palace is a list of **modules**, each with a list of **weeks**, each with a list of **items** (`static/modules.js` has the types, `static/content.js` the sample). Each module is a castle on a planet of its own, and each week is one floor of it, week 1 on the ground floor. `static/js/core/planets.js` holds the planets as plain numbers, shared with the server: every planet is a ball with a flat top that faces the same way, so castles are ordinary upright buildings and "up" only leans where the ground curves away. Positions on a planet are planned as metres from its top (`surface`). `paths.js` is the plan of the paths, lamps, seats and launchers, and `garden.js`, `land.js`, `willow.js`, `pool.js`, `castle.js` and `courtyard.js` build them. Every planet pulls by Newton's law of gravitation with the same density (`static/js/core/orbit.js`); a launcher solves for the slowest launch that lands on its target and clears everything on the way.
+
+The stairs stand back to back along the east wall, and the corner towers hold launchers that send you up or down (`lifts.js`, `launch.js`). A board over the door names the module, and one on each floor's north wall names the week, in the module's colour (the slider on the edit page). Rooms take turns as a library, a sitting room and a potion kitchen (`decor.js`, `furniture.js`). The world looks natural and the objects of the notes look like toys. Fire, smoke and sparks are pictures that turn to face you (`fire.js`). Lamplight is worked out once for each corner of every mesh (`lamps.js`), so it costs little to draw.
+
+Items stand on tables round each floor, clockwise from the door, with gaps for the door and the stairs; the order of the items on a floor is the route. Only the floors next to you have their items drawn. Limits: 8 modules, 14 weeks a module, 30 items a week.
 
 A palace saved before modules (a list of rooms) still loads: each old room becomes a module with one week. It is saved in the new shape (storage key `modules`) the next time something is edited, and the old `rooms` entry is left as it was.
 
@@ -103,36 +108,29 @@ The `title` can hold LaTeX too. A new cue object is a builder in `static/js/worl
 
 ## Controls
 
-| key                     | action                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| click                   | look around (esc releases the cursor; esc again closes any open panel)                                                               |
-| `w a s d` or arrows     | walk and turn                                                                                                                        |
-| `,` `.`                 | strafe                                                                                                                               |
-| page up, page down, end | look up, down, centre                                                                                                                |
-| space                   | jump                                                                                                                                 |
-| left click              | open the item you face                                                                                                               |
-| right click             | hit a player you are looking at (Minecraft 1.7 knockback; 3.2 m reach to a rounded body, half a second before they can be hit again) |
-| `x`                     | close                                                                                                                                |
-| `n`, `p`                | next, previous                                                                                                                       |
-| left alt                | free the cursor (hold)                                                                                                               |
-| `u`                     | unstuck (again to go further back)                                                                                                   |
-| `c` (hold)              | zoom (binoculars)                                                                                                                    |
-| `t` / `/`               | chat & commands                                                                                                                      |
-| f3                      | show or hide the controls                                                                                                            |
-| tab (hold)              | list the players                                                                                                                     |
+| key                     | action                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| click                   | look around (esc releases the cursor; esc again closes any open panel)                                                                            |
+| `w a s d` or arrows     | walk and turn                                                                                                                                     |
+| `,` `.`                 | strafe                                                                                                                                            |
+| look at an item for 3 s | walk over to it (can be switched off in the settings)                                                                                             |
+| page up, page down, end | look up, down, centre                                                                                                                             |
+| space                   | jump                                                                                                                                              |
+| left click              | open the item you face, or sit down                                                                                                               |
+| `v`, then click         | go to the spot you face; the mouse wheel moves it up or down a floor                                                                              |
+| right click             | hit a player you are looking at (an impulse that also pushes you back; 3.2 m reach to a rounded body, half a second before they can be hit again) |
+| `x`                     | close                                                                                                                                             |
+| wheel                   | move the spot up or down a floor                                                                                                                  |
+| `m`                     | travel to any module and week                                                                                                                     |
+| `n`, `p`                | next, previous                                                                                                                                    |
+| left alt                | free the cursor (hold)                                                                                                                            |
+| `u`                     | unstuck (again to go further back)                                                                                                                |
+| `c` (hold)              | zoom (binoculars)                                                                                                                                 |
+| `t` / `/`               | chat & commands                                                                                                                                   |
+| f3                      | show or hide the controls                                                                                                                         |
+| tab (hold)              | list the players                                                                                                                                  |
 
 On a phone: drag on the left to walk, drag anywhere else to look, tap an item or `open` to read it, `jump` to jump.
-
-## WebGPU (experimental)
-
-The palace draws with WebGL by default. Add `?webgpu` to the address to try Three's `WebGPURenderer` instead. Every shader has a node (TSL) twin in `static/js/gpu/`: sky, clouds, stars, sun and moon, sea, grass and its trail, pollen, light shafts, cloud shadows and the wide-angle pass. Where the browser has no WebGPU the same node shaders run on its WebGL 2 backend. The `renderer` command says which renderer is drawing.
-
-To do:
-
-- [ ] shadows: let the sun's shadow map change size with the quality settings (a resized map leaves the lit materials reading a deleted texture, so it keeps its first size)
-- [ ] pollen: draw as points again if WebGPU gains point sizes (it draws points one pixel wide, so they are small quads for now)
-- [ ] sea: check the noise is smooth on real GPUs (the hash no longer uses sin(), which made squares)
-- [ ] test on more GPUs and compare with the WebGL version
 
 ## Trying multiplayer locally
 
@@ -156,13 +154,10 @@ Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
 | `key <password>`                      | save edit key for this browser                      |
 | `name <username>`                     | set your display name                               |
 | `who`                                 | list online players                                 |
-| `tp <floor or item>`                  | teleport to a floor (module · week) or item         |
+| `tp <player, floor or item>`          | teleport to a player, floor (module · week) or item |
 | `home`                                | return to start position                            |
-| `time`                                | show current day/night cycle                        |
-| `time <sec>` or `time <hh:mm>`        | set shared time (requires edit key)                 |
-| `renderer`                            | show WebGL/WebGPU backend                           |
 | `add <title> \| <shape> \| <#colour>` | add item to the floor you are on                    |
-| `newmodule <name>`                    | add a module (a new building)                       |
+| `newmodule <name>`                    | add a module (a new planet)                         |
 | `newweek [name]`                      | add a week (a new top floor) to this module         |
 | `renamemodule <name>`                 | rename this module                                  |
 | `renameweek <name>`                   | rename this week                                    |
@@ -197,7 +192,7 @@ This site is **one Cloudflare Worker**: the files in `public/` are served as sta
 
 1. Log in once: `npx wrangler login` (a browser window opens; allow access).
 2. Build the site into `public/`: `python3 build.py`.
-3. Set the edit key, the password for editing the palace and setting the time (you are asked to type it; it is stored encrypted at Cloudflare and never put in the repo): `npx wrangler secret put EDIT_KEY`.
+3. Set the edit key, the password for editing the palace (you are asked to type it; it is stored encrypted at Cloudflare and never put in the repo): `npx wrangler secret put EDIT_KEY`.
    If Wrangler says the Worker does not exist yet, run step 4 first, then this, then step 4 again.
 4. Publish: `npx wrangler deploy`. It prints the address, for example `https://museum-jsoun-net.<you>.workers.dev`. The first deploy also creates the Durable Object (the `[[migrations]]` block in `wrangler.toml`).
 5. Open the address, pick a username, and try `/key <your key>` then `t` to chat.

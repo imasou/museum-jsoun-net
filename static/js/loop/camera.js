@@ -1,13 +1,38 @@
 // @ts-check
 // Places the camera: where you stand, blended towards the item being read.
-import { EYE_HEIGHT, FOCUS_ZOOM, NARROW_SCREEN } from "../core/config.js";
+import {
+  EYE_HEIGHT,
+  SITTING,
+  FOCUS_ZOOM,
+  NARROW_SCREEN,
+} from "../core/config.js";
+import * as THREE from "three";
+import { toSpace, turnBy } from "../core/planets.js";
+import { settle, withYou } from "../world/place.js";
 import { camera } from "../core/renderer.js";
 import { state } from "../core/state.js";
-import { body, inspect, player, wrap } from "../player/physics.js";
+import { body, inspect, player, stance, wrap } from "../player/physics.js";
 import { post } from "../view/panini.js";
 import { updateRenderTargetForZoom } from "../view/quality.js";
 
 let focus = 0;
+/** the way up as it is shown: over a ledge it follows yours in a moment */
+const shown = { up: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() },
+  yours = new THREE.Vector3(),
+  behind = new THREE.Quaternion();
+/** how far the view still is behind your way up @param {number} dt */
+function trailUp(dt) {
+  yours.set(0, 1, 0).applyQuaternion(up);
+  const { x, y, z } = player;
+  const far = Math.hypot(shown.at.x - x, shown.at.y - y, shown.at.z - z);
+  shown.at.set(x, y, z);
+  // put somewhere else, or in flight, where it turns slowly as it is
+  if (far > 2 || state.flight) shown.up.copy(yours);
+  else shown.up.lerp(yours, 1 - Math.exp(-9 * dt)).normalize();
+  return behind.setFromUnitVectors(yours, shown.up);
+}
+const up = new THREE.Quaternion(),
+  turned = new THREE.Euler(0, 0, 0, "YXZ");
 
 // ease the inspect view toward the open item
 /**
@@ -57,16 +82,38 @@ export function placeCamera(reading, dt) {
   frameItem(reading, dt);
   followItem(dt);
   const blend = focus * focus * (3 - 2 * focus);
-  const eye = player.y + EYE_HEIGHT + state.stepOff;
+  const eye = turnBy(stance.q, [
+    0,
+    EYE_HEIGHT + state.stepOff + state.knees.y - sunk(),
+    0,
+  ]);
+  const at = [player.x + eye[0], player.y + eye[1], player.z + eye[2]];
   camera.position.set(
-    player.x + (inspect.x - player.x) * blend,
-    eye + (inspect.y - eye) * blend,
-    player.z + (inspect.z - player.z) * blend,
+    at[0] + (inspect.x - at[0]) * blend,
+    at[1] + (inspect.y - at[1]) * blend,
+    at[2] + (inspect.z - at[2]) * blend,
   );
-  camera.rotation.set(
+  up.fromArray(stance.q);
+  turned.set(
     player.pitch + (inspect.pitch - player.pitch) * blend,
     player.yaw + wrap(inspect.yaw - player.yaw) * blend,
     0,
   );
-  body.position.set(player.x, player.y + 0.9, player.z);
+  camera.quaternion.setFromEuler(turned).premultiply(up);
+  camera.quaternion.premultiply(trailUp(dt));
+  // so far as your planet has it: now to where that is in space
+  const { p } = stance,
+    c = camera.position;
+  c.fromArray(toSpace(p, c.x, c.y, c.z));
+  camera.quaternion.premultiply(settle(withYou, p).quaternion);
+  const waist = turnBy(stance.q, [0, 0.9, 0]);
+  body.position.set(
+    player.x + waist[0],
+    player.y + waist[1],
+    player.z + waist[2],
+  );
+  body.quaternion.copy(up);
 }
+/** how much lower your eyes are on a seat */
+const sunk = () =>
+  state.sitting ? EYE_HEIGHT * (1 - SITTING) - state.sitting.high : 0;

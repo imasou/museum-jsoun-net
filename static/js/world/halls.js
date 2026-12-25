@@ -1,76 +1,65 @@
 // @ts-check
-// The platform, the halls and the items in them.
+// The castles, one for each module, and the items in them. A castle is a hall
+// of stairs with three wings; each week has a room of its own in one of them,
+// three weeks to a storey. Each part is made as if it stood upright at (0, 0),
+// and is then turned and put on top of its planet.
 import {
   BUILDINGS,
   FLOOR_HEIGHT,
   HALL_HALF,
   HALL_HEIGHT,
-  HALL_SPACING,
-  PLATFORM_NORTH,
-  PLATFORM_SOUTH,
-  PLATFORM_WIDTH,
   TABLE_HEIGHT,
-  U_RAYCOL,
-  U_RAYK,
   WALL_THICKNESS,
 } from "../core/config.js";
 import {
+  bakedMat,
   blockMat,
   box,
-  cliffMat,
   floorMat,
-  groundMat,
+  stoneMat,
+  timberMat,
   wallMat,
-  pageMat,
   woodMat,
 } from "./materials.js";
-import { scene } from "../core/renderer.js";
+import { later } from "../core/later.js";
+import { planetOf } from "../core/planets.js";
 import { MODULES, ROOMS } from "../../data.js";
 import { PALETTE, hex } from "../../modules.js";
-import { beam, limitBeams, settleBeams, shaftMat } from "./shafts.js";
 import * as THREE from "three";
-import { dark, makeObj } from "./items.js";
-import { byMaterial, merge } from "./merge.js";
-import { shareCloud, std } from "./clouds.js";
+import { cone, turned } from "./solids.js";
+import { makeObj } from "./items.js";
+import { bake, merge } from "./merge.js";
+import { banner, dressHub, dressWing, gateLamps } from "./castle.js";
+import { boxSolid, castles, covered, roundSolid } from "./bumps.js";
+import { buildingLight } from "./lamps.js";
+import { openings, windowParts } from "./windows.js";
 import { signsFor } from "./signs.js";
+import { decorate, decorateHub, dice, lampsOn, paintsFor } from "./decor.js";
+import { lifts } from "./lifts.js";
+import { worlds } from "./place.js";
+import { roofTile } from "./roof.js";
 
-// ---- the playground ------------------------------------------------------------------
-// One flat platform in the sea. Each module is a building in a row along the north edge, one floor (a plain hall
-// with windows) per week, joined by stairs. South of them is a test course (jump blocks, stairs, pillars, corners,
-// a low tunnel) for movement.
+/** @typedef {import("./bumps.js").Solid} Solid */
 /**
- * A box (x0, z0, x1, z1) or a circle (cx, cz, r); both have a height range y0..y1.
- * @typedef {{ x0: number, z0: number, x1: number, z1: number, y0: number, y1: number,
- *   on: boolean, cx?: number, cz?: number, r?: number }} Solid
- */
-/** @type {Solid[]} */
-export const solids = [];
-/**
- * @param {Solid} o
- * @returns {o is Solid & { cx: number, cz: number, r: number }}
- */
-export const isCircle = (o) => o.cx !== undefined; // boxes { x0, z0, x1, z1, y0, y1 } and circles { cx, cz, r, y0, y1 }: they stop you, and their tops are floors
-/**
+ * every item, in the order of the rooms
  * @type {any[]}
  */
 export const loci = [];
-export const HALL_COUNT = BUILDINGS,
-  hallX = (/** @type {number} */ i) =>
-    (i - (HALL_COUNT - 1) / 2) * HALL_SPACING;
-/** how many floors building b has (an empty module still gets one) */
-export const storeys = (/** @type {number} */ b) =>
-  Math.max(1, MODULES[b]?.weeks.length ?? 0);
-export const floorY = (/** @type {number} */ w) => w * FLOOR_HEIGHT;
+/** the items of each room as they are made @type {any[][]} */
+const found = ROOMS.map(() => []);
+/** where each room is, in the order of ROOMS, and its door
+ * @type {{ x0: number, x1: number, z0: number, z1: number, y: number, door: { x: number, y: number, z: number, yaw: number } }[]} */
+export const rooms = [];
 /** the floor (index into ROOMS) of building b, week w, or -1 */
 export const floorIndex = (/** @type {number} */ b, /** @type {number} */ w) =>
   ROOMS.findIndex((f) => f.module === b && f.week === w);
-export const baseAt = (/** @type {number} */ x, /** @type {number} */ z) =>
-  Math.abs(x) <= PLATFORM_WIDTH / 2 &&
-  z >= PLATFORM_NORTH &&
-  z <= PLATFORM_SOUTH
-    ? 0
-    : -Infinity;
 
+/** the solids, blocks and stairs of the part being made @type {Solid[]} */
+let mine = [];
+/** @type {THREE.Mesh[]} */
+const still = [];
+/** @type {THREE.Object3D[]} */
+let made = [];
 /**
  * @param {number} x0
  * @param {number} z0
@@ -79,19 +68,13 @@ export const baseAt = (/** @type {number} */ x, /** @type {number} */ z) =>
  * @param {number} y0
  * @param {number} y1
  */
-export function solid(x0, z0, x1, z1, y0, y1) {
-  /** @type {Solid} */
-  const o = { x0, z0, x1, z1, y0, y1, on: true };
-  solids.push(o);
+function solid(x0, z0, x1, z1, y0, y1) {
+  const o = boxSolid(x0, z0, x1, z1, y0, y1);
+  mine.push(o);
   return o;
 }
-/** blocks and stairs waiting for settle() @type {THREE.Mesh[]} */
-const still = [];
-/** put the blocks and stairs made so far in the scene, one mesh per material */
-export function settle() {
-  for (const [mat, meshes] of byMaterial(still)) scene.add(merge(meshes, mat));
-  still.length = 0;
-}
+const pieces = (/** @type {number} */ metres) =>
+  Math.min(16, Math.max(1, Math.ceil(metres / 1.4)));
 /**
  * @param {number} x0
  * @param {number} z0
@@ -100,19 +83,17 @@ export function settle() {
  * @param {number} y0
  * @param {number} y1
  */
-export function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
-  still.push(
-    box(
-      x1 - x0,
-      y1 - y0,
-      z1 - z0,
-      mat,
-      (x0 + x1) / 2,
-      (y0 + y1) / 2,
-      (z0 + z1) / 2,
-    ),
+function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
+  const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
+  if (w < 0.01 || d < 0.01) return;
+  // cut into pieces, so that lamplight can fall off along a wall
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d, pieces(w), pieces(h), pieces(d)),
+    mat,
   );
-  return solid(x0, z0, x1, z1, y0, y1);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  still.push(m);
+  solid(x0, z0, x1, z1, y0, y1);
 }
 // a wall along x (axis "x", z = f) or along z, thickness t, with openings [{ a, b, y0, y1 }] measured along it
 /**
@@ -125,7 +106,7 @@ export function block(x0, z0, x1, z1, y0, y1, mat = wallMat) {
  * @param {number} t
  * @param {any[]} [ops]
  */
-function wall(axis, f, a0, a1, y0, y1, t, ops = []) {
+function wall(axis, f, a0, a1, y0, y1, t, ops = [], mat = wallMat) {
   const put = (
     /** @type {number} */ s0,
     /** @type {number} */ s1,
@@ -135,8 +116,8 @@ function wall(axis, f, a0, a1, y0, y1, t, ops = []) {
     if (s1 - s0 < 0.01 || yb - ya < 0.01) return;
     s0 -= 0.01;
     s1 += 0.01; // pieces overlap a hair, so no light or shadow gets through the seams
-    if (axis === "x") block(s0, f - t / 2, s1, f + t / 2, ya, yb);
-    else block(f - t / 2, s0, f + t / 2, s1, ya, yb);
+    if (axis === "x") block(s0, f - t / 2, s1, f + t / 2, ya, yb, mat);
+    else block(f - t / 2, s0, f + t / 2, s1, ya, yb, mat);
   };
   let cur = a0;
   [...ops]
@@ -150,47 +131,27 @@ function wall(axis, f, a0, a1, y0, y1, t, ops = []) {
   put(cur, a1, y0, y1);
 }
 
-const platform = box(
-  PLATFORM_WIDTH,
-  16,
-  PLATFORM_SOUTH - PLATFORM_NORTH,
-  [cliffMat, cliffMat, groundMat, cliffMat, cliffMat, cliffMat],
-  0,
-  -8,
-  (PLATFORM_NORTH + PLATFORM_SOUTH) / 2,
-); // the platform: green on top (y = 0), pale stone down the sides
-platform.renderOrder = 2; // after the lawn, which hides most of it
-scene.add(platform);
-
 // -- the halls
-const win = (/** @type {number} */ c, base = 0) => ({
-  a: c - 1.2,
-  b: c + 1.2,
-  y0: base + 1.0,
-  y1: base + 3.7,
-});
-const doorway = (/** @type {number} */ c) => ({
-  a: c - 1.6,
-  b: c + 1.6,
-  y0: 0,
-  y1: 3.8,
-});
 export const HALL_INNER = HALL_HALF - WALL_THICKNESS / 2; // distance from a hall's centre to its inner wall faces
 // a small table for the thing to rest on
 function makeTable() {
-  const table = new THREE.Group();
+  const table = new THREE.Group(),
+    tall = TABLE_HEIGHT - 0.05;
   table.add(box(0.95, 0.05, 0.95, woodMat, 0, TABLE_HEIGHT - 0.025, 0));
-  const legHeight = TABLE_HEIGHT - 0.05;
-  for (const x of [-0.4, 0.4])
-    for (const z of [-0.4, 0.4])
-      table.add(box(0.07, legHeight, 0.07, woodMat, x, legHeight / 2, z));
+  for (const s of [-1, 1]) {
+    table.add(
+      box(0.76, 0.1, 0.03, timberMat, 0, tall - 0.05, s * 0.39),
+      box(0.03, 0.1, 0.76, timberMat, s * 0.39, tall - 0.05, 0),
+    );
+    for (const z of [-0.39, 0.39])
+      table.add(turned(0.05, tall, woodMat, s * 0.39, 0, z, 6));
+  }
   return table;
 }
 
 // Items stand in islands: small rings of up to five tables, each ring facing
 // its own middle, where you stand to read them. The islands go round the floor
-// clockwise from the south door, clear of the door's path and of the stairs
-// along the east wall.
+// clockwise from the door, clear of the way in.
 const ISLAND_SIZE = 5,
   ISLAND_RADIUS = 1.65, // middle of the island to a table's centre
   READ_AT = 1.2; // where you stand: this far from the table, towards the middle
@@ -199,10 +160,18 @@ const ISLANDS = [
   [-5.2, 5.3],
   [-5.8, 0],
   [-5.2, -5.4],
-  [3.4, -5.4],
-  [3.4, 0],
-  [3.4, 5.3],
+  [5.2, -5.4],
+  [5.8, 0],
+  [5.2, 5.3],
 ];
+/** the middle of ring g of `groups` */
+const ringAt = (/** @type {number} */ g, /** @type {number} */ groups) =>
+  ISLANDS[Math.round((g * (ISLANDS.length - 1)) / Math.max(1, groups - 1))];
+/** the middles of the rings that n items stand in */
+const ringsFor = (/** @type {number} */ n) => {
+  const groups = Math.ceil(n / ISLAND_SIZE);
+  return Array.from({ length: groups }, (_, g) => ringAt(g, groups));
+};
 /**
  * Item k of n: its table's spot and the middle of its island, relative to the
  * floor's centre.
@@ -213,8 +182,7 @@ function spot(/** @type {number} */ k, /** @type {number} */ n) {
     g = Math.floor((k * groups) / n), // balanced groups, in order
     first = Math.ceil((g * n) / groups),
     size = Math.ceil(((g + 1) * n) / groups) - first;
-  const [cx, cz] =
-    ISLANDS[Math.round((g * (ISLANDS.length - 1)) / Math.max(1, groups - 1))];
+  const [cx, cz] = ringAt(g, groups);
   const turn = Math.atan2(cx, cz) + Math.PI, // the first table faces back along the route
     a = turn - ((k - first + 0.5) / size) * Math.PI * 2;
   return [
@@ -225,42 +193,34 @@ function spot(/** @type {number} */ k, /** @type {number} */ n) {
   ];
 }
 
-// each floor's items are drawn only while you are on that floor or next to it
-/** @type {Map<number, THREE.Group>} */
-const floorItems = new Map();
+/** the items on each floor of the part being made @type {Map<number, THREE.Group>} */
+const ownItems = new Map();
 function itemsOn(/** @type {number} */ base) {
-  let group = floorItems.get(base);
+  let group = ownItems.get(base);
   if (!group) {
     group = new THREE.Group();
-    floorItems.set(base, group);
-    scene.add(group);
+    ownItems.set(base, group);
   }
   return group;
 }
-// every item's own colour, on one material
-const coverMat = std(0xffffff, 0.45);
-coverMat.vertexColors = true;
 /**
- * Draw each floor's tables and items as three meshes: white, dark and
- * coloured. What stays of an item is two unseen boxes to aim at, one round its
- * table and one round the object, so a click beside the object passes by. The
- * boxes stay out of the scene, which would place all of them again every frame.
+ * Draw each floor's tables and items as one mesh. What stays of an item is two
+ * unseen boxes to aim at, one round its table and one round the object, so a
+ * click beside the object passes by. The boxes stay out of the scene, which
+ * would place all of them again every frame.
+ * @param {import("./lamps.js").LampLight} light
  */
-function mergeItems() {
-  for (const group of floorItems.values()) {
-    /** @type {Record<"white" | "black" | "covers", THREE.Mesh[]>} */
-    const { white, black, covers } = { white: [], black: [], covers: [] };
-    group.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const m = o.material;
-      (m === woodMat || m === pageMat
-        ? white
-        : m === dark
-          ? black
-          : covers
-      ).push(o);
-    });
-    const taps = group.children.map((g) => {
+function mergeItems(light) {
+  for (const group of ownItems.values()) {
+    const mine = group.children.filter((g) => g.userData.locus);
+    if (!mine.length) continue;
+    /** @type {THREE.Mesh[]} */
+    const parts = [];
+    for (const g of mine)
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh) parts.push(o);
+      });
+    const taps = mine.map((g) => {
       const turn = g.rotation.y,
         at = g.position.clone();
       g.rotation.y = 0; // measured square to the table, so the boxes fit it
@@ -273,48 +233,42 @@ function mergeItems() {
         const tap = box(size.x, size.y, size.z, woodMat);
         b.getCenter(tap.position);
         tap.visible = false;
+        tap.userData.moves = true; // never drawn
         return tap;
       });
       g.rotation.y = turn;
       g.position.copy(at);
       return boxes;
     });
-    const drawn = [merge(white, woodMat), merge(covers, coverMat, true)];
-    if (black.length) drawn.push(merge(black, dark));
-    const items = [...group.children];
-    group.clear();
-    items.forEach((g, i) => {
+    const drawn = merge(parts, bakedMat, light);
+    group.remove(...mine);
+    mine.forEach((g, i) => {
       g.clear();
       g.add(...taps[i]);
-      g.updateMatrixWorld(true);
-      taps[i][1].getWorldPosition(g.userData.locus.middle);
     });
-    group.add(...drawn);
+    group.add(drawn);
   }
 }
-/**
- * show the items of the floors near height y, and indoors only their beams
- * @param {number} y
- * @param {boolean} indoors
- */
-export function showFloors(y, indoors) {
-  const near = FLOOR_HEIGHT * 1.5;
-  if (indoors) limitBeams(y - near, y + near);
-  else limitBeams(-Infinity, Infinity);
-  for (const [base, group] of floorItems)
-    group.visible = Math.abs(base - y) < FLOOR_HEIGHT * 1.5;
+// Each floor's items and furniture are drawn only while you are on that floor
+// or next to it.
+/** @type {{ b: number, base: number, group: THREE.Group }[]} */
+const floorItems = [];
+/** show what is on the floors near height y of castle b (-1: of none) */
+export function showFloors(/** @type {number} */ y, /** @type {number} */ b) {
+  for (const o of floorItems)
+    o.group.visible = o.b === b && Math.abs(o.base - y) < FLOOR_HEIGHT * 1.5;
 }
 
 /**
  * @param {any} l
  * @param {number} k
- * @param {{ room: any, i: number, hx: number, base: number }} where
+ * @param {{ room: any, i: number, base: number }} where
  */
-function placeLocus(l, k, { room, i, hx, base }) {
+function placeLocus(l, k, { room, i, base }) {
   const [ox, oz, cx, cz] = spot(k, room.loci.length);
-  const px = hx + ox,
+  const px = ox,
     pz = oz;
-  const dx = hx + cx - px,
+  const dx = cx - px,
     dz = cz - pz,
     len = Math.hypot(dx, dz);
   const sx = px + (dx / len) * READ_AT,
@@ -323,7 +277,7 @@ function placeLocus(l, k, { room, i, hx, base }) {
   const g = makeTable();
   g.position.set(px, base, pz);
   g.rotation.y = yaw + (((k * 53 + i * 29) % 9) - 4) * 0.04; // tables a little askew
-  const color = hex(l.color ?? PALETTE[loci.length % PALETTE.length]);
+  const color = hex(l.color ?? PALETTE[(i * 7 + k) % PALETTE.length]);
   const obj = makeObj(l.shape, color);
   obj.position.y = TABLE_HEIGHT;
   obj.rotation.y = (((k * 37 + i * 17) % 11) - 5) * 0.05; // the item faces the reader (the table already does), a little askew
@@ -357,7 +311,7 @@ function placeLocus(l, k, { room, i, hx, base }) {
   };
   g.userData.locus = rec;
   rec.source = l; // the saved item, for the editor
-  loci.push(rec);
+  found[i].push(rec);
 }
 
 // a straight flight of stairs as ONE mesh (a stepped profile pulled along x), so no seams leak light; the
@@ -370,7 +324,7 @@ function placeLocus(l, k, { room, i, hx, base }) {
  * @param {number[]} tops
  * @param {number} run
  */
-export function flight(x0, x1, zStart, tops, run, y0 = 0, dir = -1) {
+function flight(x0, x1, zStart, tops, run, y0 = 0, dir = -1) {
   const u0 = dir * zStart,
     shape = new THREE.Shape(); // profile in (u = dir * z, height); it sinks 5 cm below the floor so nothing is coplanar with it
   shape.moveTo(u0, -0.05);
@@ -386,197 +340,522 @@ export function flight(x0, x1, zStart, tops, run, y0 = 0, dir = -1) {
   m.rotation.y = (-dir * Math.PI) / 2;
   m.position.set(dir < 0 ? x0 : x1, y0, 0);
   still.push(m);
+  panelStairs(x0, x1, zStart, tops, run, y0, dir);
   tops.forEach((t, k) => {
     const [a, b] = [zStart + dir * k * run, zStart + dir * (k + 1) * run];
+    // a board on each step, its nose over the one below
+    const mid = (a + b) / 2 - dir * 0.03;
+    still.push(
+      box(
+        x1 - x0 + 0.04,
+        0.05,
+        run + 0.06,
+        woodMat,
+        (x0 + x1) / 2,
+        y0 + t - 0.015,
+        mid,
+      ),
+    );
     solid(x0, Math.min(a, b), x1, Math.max(a, b), y0, y0 + t);
   });
 }
 
-// ---- the buildings: one per module, one floor per week ----------------------------------
-// The stairs stand back to back along the east wall: from even floors they climb north against the wall, from odd
-// ones south beside that. Each flight comes up through a hole in the floor above, and the next one starts right
-// there, behind you. 18 steps of 0.3 m.
+/** a sloping board, a skirting and posts on the sides of a flight @type {(x0: number, x1: number, zStart: number, tops: number[], run: number, y0: number, dir: number) => void} */
+function panelStairs(x0, x1, zStart, tops, run, y0, dir) {
+  const long = tops.length * run,
+    high = tops[tops.length - 1],
+    slope = Math.atan2(high, long);
+  for (const x of [x0, x1]) {
+    const board = box(0.05, 0.24, Math.hypot(long, high) - 0.5, timberMat);
+    board.position.set(x, y0 + high / 2 - 0.22, zStart + (dir * long) / 2);
+    board.rotation.x = -dir * slope;
+    still.push(board);
+    still.push(
+      box(0.05, 0.16, long, timberMat, x, y0 + 0.09, zStart + (dir * long) / 2),
+    );
+    for (let d = 1.4; d < long; d += 1.1) {
+      const tall = (d / long) * high - 0.3;
+      still.push(
+        box(0.05, tall, 0.12, timberMat, x, y0 + tall / 2, zStart + dir * d),
+      );
+    }
+  }
+}
+
+/** a handrail on turned posts, a metre high @type {(x0: number, z0: number, x1: number, z1: number, y: number) => void} */
+function railing(x0, z0, x1, z1, y) {
+  solid(x0, z0, x1, z1, y, y + 1);
+  const [w, d] = [x1 - x0, z1 - z0],
+    [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  still.push(
+    box(w + 0.05, 0.08, d + 0.05, woodMat, cx, y + 0.96, cz),
+    box(w, 0.07, d, timberMat, cx, y + 0.1, cz),
+  );
+  const long = Math.max(w, d),
+    n = Math.round(long / 0.24);
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n - 0.5) * (long - 0.1),
+      [x, z] = w > d ? [cx + t, cz] : [cx, cz + t];
+    if (i && i < n)
+      still.push(turned(0.035, 0.82, timberMat, x, y + 0.12, z, 6));
+    else
+      still.push(
+        box(0.13, 1.06, 0.13, timberMat, x, y + 0.53, z),
+        cone(0.09, 0.14, woodMat, x, y + 1.13, z, 4),
+      );
+  }
+}
+
+/** the four sides of a hall: which way is out */
+const SIDES = /** @type {const} */ ([
+  ["south", 0, 1],
+  ["north", 0, -1],
+  ["east", 1, 0],
+  ["west", -1, 0],
+]);
+/** @typedef {import("./windows.js").Opening} Opening */
+/**
+ * One wall of a floor with its windows and doors: along x at z = `at`, or along
+ * z at x = `at`, from `from` to `to`.
+ * @param {{ nx: number, nz: number, at: number, from: number, to: number, base: number, list: Opening[],
+ *   paints: { main: THREE.Material, cloth: THREE.Material }, mat: THREE.MeshBasicMaterial }} o */
+function openWall({ nx, nz, at, from, to, base, list, paints, mat }) {
+  const holes = list.map((o) => ({
+    a: o.c - o.w / 2,
+    b: o.c + o.w / 2,
+    y0: base + o.y,
+    y1: base + o.y + o.h,
+  }));
+  const top = base + HALL_HEIGHT,
+    t = WALL_THICKNESS;
+  wall(nx ? "z" : "x", at, from, to, base, top, t, holes, mat);
+  for (const o of list) {
+    if (o.bare) continue;
+    const g = new THREE.Group();
+    g.add(...windowParts(o, paints));
+    g.position.set(nx ? at : o.c, base + o.y, nx ? o.c : at);
+    g.rotation.y = Math.atan2(nx, nz);
+    g.updateMatrixWorld(true);
+    still.push(.../** @type {THREE.Mesh[]} */ (g.children));
+  }
+}
+
+/** make the part made so far ready to stand on its planet at (x, y, z), turned a number of quarter turns
+ * @param {{ b: number, x: number, y: number, z: number, quarter: number }} spot
+ * @param {import("./lamps.js").LampLight} light
+ * @returns {{ group: THREE.Group, turn: (x: number, z: number) => [number, number] }} */
+function finish(spot, light) {
+  const { b, x, y, z, quarter } = spot,
+    group = new THREE.Group(),
+    c = Math.round(Math.cos((quarter * Math.PI) / 2)),
+    s = Math.round(Math.sin((quarter * Math.PI) / 2));
+  const turn = (/** @type {number} */ u, /** @type {number} */ v) =>
+    /** @type {[number, number]} */ ([x + u * c + v * s, z - u * s + v * c]);
+  group.add(...bake(still, light), ...made);
+  still.length = 0;
+  made = [];
+  mergeItems(light);
+  for (const [base, items] of ownItems) {
+    group.add(items);
+    items.userData.floor = true;
+    floorItems.push({ b, base: base + y, group: items });
+  }
+  ownItems.clear();
+  group.position.set(x, y, z);
+  group.rotation.y = (quarter * Math.PI) / 2;
+  group.updateMatrixWorld(true);
+  keep(mine, spot, turn);
+  mine = [];
+  return { group, turn };
+}
+/** turn some solids and add them to the castle (or to `to`)
+ * @type {(list: Solid[], spot: { b: number, y: number, quarter: number }, turn: (x: number, z: number) => [number, number], to?: Solid[]) => void} */
+function keep(list, { b, y, quarter }, turn, to = castles[b + 1]) {
+  for (const o of list) {
+    const [x0, z0] = turn(o.x0, o.z0),
+      [x1, z1] = turn(o.x1, o.z1);
+    Object.assign(o, { x0: Math.min(x0, x1), x1: Math.max(x0, x1) });
+    Object.assign(o, { z0: Math.min(z0, z1), z1: Math.max(z0, z1) });
+    o.y0 += y;
+    o.y1 += y;
+    if (o.seat !== undefined) o.seat += (quarter * Math.PI) / 2;
+    if (o.cx !== undefined && o.cz !== undefined)
+      [o.cx, o.cz] = turn(o.cx, o.cz);
+  }
+  to.push(...list);
+}
+/** the items of a room, now that it stands where it belongs */
+function settleItems(
+  /** @type {any[]} */ list,
+  /** @type {{ y: number, quarter: number }} */ { y, quarter },
+  /** @type {(x: number, z: number) => [number, number]} */ turn,
+) {
+  for (const l of list) {
+    [l.px, l.pz] = turn(l.px, l.pz);
+    [l.sx, l.sz] = turn(l.sx, l.sz);
+    [l.vx, l.vz] = [l.sx, l.sz];
+    l.yaw += (quarter * Math.PI) / 2;
+    l.lvl += y;
+    l.vy += y;
+    // its two boxes to aim at are not part of the castle, so they are moved here
+    l.g.position.set(l.px, l.lvl, l.pz);
+    l.g.rotation.y += (quarter * Math.PI) / 2;
+    l.g.updateMatrixWorld(true);
+    l.g.children[1].getWorldPosition(l.middle);
+  }
+}
+
+// ---- wings --------------------------------------------------------------------------
+const HUB = 7, // from the middle of the hall of stairs to its side walls
+  WING = HUB + HALL_HALF + WALL_THICKNESS, // and to the middle of a side wing
+  DOORS_AT = 4; // the side wings are further forward than the hall
+/** the wings: where each stands, and how far it is turned, its door being to
+ * the south before that */
+const WINGS = [
+  { x: -WING, z: DOORS_AT, quarter: 1 },
+  { x: WING, z: DOORS_AT, quarter: -1 },
+  { x: 0, z: -2 * HALL_HALF - WALL_THICKNESS, quarter: 0 },
+];
+/** how many storeys wing k of building b has */
+const storeysOf = (/** @type {number} */ b, /** @type {number} */ k) => {
+  const weeks = MODULES[b]?.weeks.length ?? 0;
+  return Math.max(0, Math.ceil((weeks - k) / WINGS.length));
+};
+
+/** @typedef {{ hue: number, paints: { main: THREE.Material, cloth: THREE.Material }, tile: THREE.MeshBasicMaterial, sign: ReturnType<typeof signsFor> | null }} Look */
+/** a wing: a stack of rooms, one for every third week
+ * @param {number} b @param {number} k @param {Look} look */
+function wing(b, k, look) {
+  const n = storeysOf(b, k);
+  if (!n) return;
+  const top = planetOf(b),
+    spot = {
+      ...{ b, y: top.y + top.h, quarter: WINGS[k].quarter },
+      ...{ x: top.x + WINGS[k].x, z: top.z + WINGS[k].z },
+    };
+  const weeks = Array.from({ length: n }, (_, f) => k + f * WINGS.length);
+  /** @type {import("./decor.js").Floor[]} */
+  const floors = weeks.map((w, f) => ({
+    ...{ hue: look.hue, b, w, base: f * FLOOR_HEIGHT, height: HALL_HEIGHT },
+    rings: ringsFor(MODULES[b]?.weeks[w]?.loci.length ?? 0),
+    half: HALL_INNER,
+  }));
+  const roofLamp = { x: 0, y: n * FLOOR_HEIGHT + 2.8, z: 0, power: 3 };
+  const lamps = [...floors.map(lampsOn), [roofLamp]];
+  const light = buildingLight(0, HALL_INNER, lamps, []);
+  const roll = dice(b * 5 + k + 7);
+  for (const floor of floors) wingFloor(floor, look);
+  dressWing({ ...site(look, roll), b, k, floors: n, weeks });
+  const { group, turn } = finish(spot, light);
+  floors.forEach((floor, f) => {
+    const i = floorIndex(b, floor.w);
+    if (i < 0) return;
+    settleItems(found[i], spot, turn);
+    const [ax, az] = turn(-HALL_INNER, -HALL_INNER),
+      [bx, bz] = turn(HALL_INNER, HALL_INNER),
+      [dx, dz] = turn(0, HALL_INNER - 1.2);
+    const y = spot.y + floor.base;
+    rooms[i] = {
+      ...{ x0: Math.min(ax, bx), x1: Math.max(ax, bx) },
+      ...{ z0: Math.min(az, bz), z1: Math.max(az, bz), y },
+      door: { x: dx, y, z: dz, yaw: (spot.quarter * Math.PI) / 2 },
+    };
+    furnishLater(floor, spot, turn, light, floorItems.length - n + f);
+  });
+  const out = HALL_HALF + WALL_THICKNESS / 2 + 1.1;
+  keep([boxSolid(-out, -out, out, out, -1, 1)], spot, turn, covered[b + 1]);
+  lifts({ b, n, turn, y: spot.y, group });
+  worlds[b + 1].add(group);
+}
+/** what stands in a room is made after the first frame */
+function furnishLater(
+  /** @type {import("./decor.js").Floor} */ floor,
+  /** @type {{ b: number, y: number, quarter: number }} */ spot,
+  /** @type {(x: number, z: number) => [number, number]} */ turn,
+  /** @type {import("./lamps.js").LampLight} */ light,
+  /** @type {number} */ at,
+) {
+  const items = floorItems[at].group;
+  later(() => {
+    /** @type {Solid[]} */ const list = [];
+    const add = (/** @type {import("./bumps.js").Box} */ ...o) => {
+      const one = boxSolid(...o);
+      list.push(one);
+      return one;
+    };
+    items.add(...decorate(floor, add, light));
+    keep(list, spot, turn);
+  });
+}
+const site = (/** @type {Look} */ look, /** @type {() => number} */ roll) => ({
+  ...{ roll, tile: look.tile, solid, block },
+  put: (/** @type {THREE.Mesh[]} */ ...parts) => still.push(...parts),
+  glow: (/** @type {THREE.Object3D[]} */ ...parts) => made.push(...parts),
+  pillar: (/** @type {import("./bumps.js").Round} */ ...o) => {
+    const p = roundSolid(...o);
+    mine.push(p);
+    return p;
+  },
+});
+/** the walls, the ceiling and the items of one floor
+ * @param {import("./decor.js").Floor} floor @param {Look} look */
+function wingFloor({ b, w, base }, look) {
+  const span = HALL_HALF + WALL_THICKNESS / 2;
+  for (const [side, nx, nz] of SIDES) {
+    // the side walls run past the ends of the others
+    const end = HALL_HALF + ((nx ? 1 : -1) * WALL_THICKNESS) / 2;
+    openWall({
+      ...{ nx, nz, at: (nx || nz) * HALL_HALF, from: -end, to: end, base },
+      ...{ list: openings(side, b, w), paints: look.paints },
+      mat: base ? wallMat : stoneMat,
+    });
+  }
+  const over = base + HALL_HEIGHT;
+  block(-span, -span, span, span, over, base + FLOOR_HEIGHT, floorMat);
+  if (!base) still.push(box(2 * span, 0.02, 2 * span, floorMat, 0, 0, 0)); // 1 cm proud of the ground
+  const i = floorIndex(b, w),
+    room = ROOMS[i],
+    group = itemsOn(base);
+  if (look.sign) group.add(look.sign(w + 1, 7.6, 0, base + 3, -HALL_INNER));
+  if (!room) return;
+  room.loci.forEach((l, k) => placeLocus(l, k, { room, i, base }));
+}
+
+// ---- the hall of stairs ---------------------------------------------------------------
+// The stairs stand side by side along the west wall: from even floors they climb
+// north against the wall, from odd ones south beside that. Each flight comes up
+// through a hole in the floor above. 18 steps of 0.3 m.
 const STEPS = 18,
   RUN = 0.4,
-  STAIR_START = (STEPS * RUN) / 2, // how far from the middle a flight starts and ends
+  HALF_RUN = (STEPS * RUN) / 2,
+  STAIRS_Z = -4.8, // their middle
   STAIR_WIDTH = 1.5,
   SPINE = 0.1; // the rail between the two flights
-/** the stairs from floor w up: x range relative to the building's centre, and which way they climb */
+/** the stairs from floor w up: their x range, and which way they climb */
 function stairBand(/** @type {number} */ w) {
-  const wall = HALL_INNER - 0.05,
-    x1 = w % 2 === 0 ? wall : wall - STAIR_WIDTH - SPINE;
-  return { x0: x1 - STAIR_WIDTH, x1, dir: w % 2 === 0 ? -1 : 1 };
+  const wall = -HUB + WALL_THICKNESS / 2 + 0.05,
+    x0 = w % 2 === 0 ? wall : wall + STAIR_WIDTH + SPINE;
+  return { x0, x1: x0 + STAIR_WIDTH, dir: w % 2 === 0 ? -1 : 1 };
 }
-
-/**
- * The four walls of a floor; only the ground floor has a door.
- * @param {number} hx
- * @param {number} base
- */
-function floorWalls(hx, base) {
-  const [y0, y1, t] = [base, base + HALL_HEIGHT, WALL_THICKNESS];
-  const along = [-HALL_HALF - t / 2, HALL_HALF + t / 2];
-  const across = [hx - HALL_HALF + t / 2, hx + HALL_HALF - t / 2];
-  const sides = [win(-6, base), win(0, base), win(6, base)];
-  wall("z", hx - HALL_HALF, along[0], along[1], y0, y1, t, sides); // west
-  wall("z", hx + HALL_HALF, along[0], along[1], y0, y1, t, sides); // east
-  const north = [win(hx - 5.5, base), win(hx + 5.5, base)];
-  wall("x", -HALL_HALF, across[0], across[1], y0, y1, t, north);
-  const middle = base === 0 ? doorway(hx) : win(hx, base);
-  const south = [win(hx - 6.5, base), middle, win(hx + 6.5, base)];
-  wall("x", HALL_HALF, across[0], across[1], y0, y1, t, south);
+/** the hall of stairs of castle b, inside its walls, and just inside its gate */
+export function hallOf(/** @type {number} */ b) {
+  const { x, y, z, h } = planetOf(b),
+    [wide, deep] = [HUB - WALL_THICKNESS / 2, HALL_INNER];
+  return {
+    ...{ x0: x - wide, x1: x + wide, z0: z - deep, z1: z + deep, y: y + h },
+    gate: { x, y: y + h, z: z + deep - 1.2, yaw: 0 },
+  };
 }
-
-/**
- * Sun or moon through whichever openings face it, only inside this floor.
- * @param {number} hx
- * @param {number} base
- */
-function floorBeams(hx, base) {
-  const sm = shareCloud(shaftMat.clone());
-  sm.uniforms.k = U_RAYK;
-  sm.uniforms.col = U_RAYCOL;
-  sm.uniforms.lo.value.set(hx - HALL_INNER, base, -HALL_INNER);
-  sm.uniforms.hi.value.set(hx + HALL_INNER, base + HALL_HEIGHT, HALL_INNER);
-  const y = base + 1.0;
-  for (const c of [-6, 0, 6]) {
-    beam(hx - HALL_INNER, y, c - 1.2, 0, 2.4, 2.7, 1, 0, sm); // west windows
-    beam(hx + HALL_INNER, y, c - 1.2, 0, 2.4, 2.7, -1, 0, sm); // east windows
-  }
-  for (const c of [hx - 5.5, hx + 5.5])
-    beam(c - 1.2, y, -HALL_INNER, 2.4, 0, 2.7, 0, 1, sm); // north windows
-  for (const c of [hx - 6.5, hx + 6.5])
-    beam(c - 1.2, y, HALL_INNER, 2.4, 0, 2.7, 0, -1, sm); // south windows
-  if (base === 0) beam(hx - 1.6, 0, HALL_INNER, 3.2, 0, 3.8, 0, -1, sm);
-  else beam(hx - 1.2, y, HALL_INNER, 2.4, 0, 2.7, 0, -1, sm); // the middle south window
+/** where you stand before the stairs from floor w up, and when you come off them
+ * @returns {{ foot: [number, number], top: [number, number] }} */
+export function stairsOf(/** @type {number} */ b, /** @type {number} */ w) {
+  const { x, z } = planetOf(b),
+    { x0, x1, dir } = stairBand(w),
+    [at, off] = [x + (x0 + x1) / 2, dir * (HALF_RUN + 0.65)];
+  return {
+    foot: [at, z + STAIRS_Z - off],
+    top: [at, z + STAIRS_Z + off],
+  };
 }
-
-/**
- * The ceiling of floor w: the next floor, or on the top floor the roof, with
- * a hole for the stairs from w and a rail round the hole; the roof also has
- * railings round its edge.
- * @param {number} hx
- * @param {number} w
- * @param {boolean} top
- */
-function ceiling(hx, w, top) {
-  const t = WALL_THICKNESS;
-  const [x0, x1, z0, z1] = [
-    hx - HALL_HALF - t / 2,
-    hx + HALL_HALF + t / 2,
-    -HALL_HALF - t / 2,
-    HALL_HALF + t / 2,
-  ];
-  const y0 = floorY(w) + HALL_HEIGHT,
-    y1 = floorY(w + 1);
-  const band = stairBand(w);
-  const [h0, h1] = [hx + band.x0, hx + band.x1];
+/** the ceiling over floor w, with a hole for its stairs and a rail round the hole */
+function hubCeiling(/** @type {number} */ w) {
+  const t = WALL_THICKNESS / 2,
+    [x0, x1, z0, z1] = [-HUB - t, HUB + t, -HALL_HALF - t, HALL_HALF + t];
+  const y1 = (w + 1) * FLOOR_HEIGHT,
+    y0 = y1 - 0.4;
+  const { x0: h0, x1: h1, dir } = stairBand(w);
   // a little longer at the foot of the stairs, for headroom
-  const [hz0, hz1] =
-    band.dir < 0
-      ? [-STAIR_START - 0.05, STAIR_START + 0.3]
-      : [-STAIR_START - 0.3, STAIR_START + 0.05];
+  const [hz0, hz1] = (
+    dir < 0
+      ? [-HALF_RUN - 0.05, HALF_RUN + 0.3]
+      : [-HALF_RUN - 0.3, HALF_RUN + 0.05]
+  ).map((v) => v + STAIRS_Z);
   block(x0, z0, x1, hz0, y0, y1, floorMat); // north of the hole
   block(x0, hz1, x1, z1, y0, y1, floorMat); // south of it
   block(x0, hz0, h0, hz1, y0, y1, floorMat); // beside it
   block(h1, hz0, x1, hz1, y0, y1, floorMat);
   // rails along the hole, clear of the top step, and across its far end
-  const [r0, r1] = band.dir < 0 ? [hz0 + 0.6, hz1] : [hz0, hz1 - 0.6];
-  block(h0 - SPINE, r0, h0, r1, y1, y1 + 1, blockMat);
-  if (band.dir > 0) block(h1, r0, h1 + SPINE, r1, y1, y1 + 1, blockMat);
-  const end = band.dir < 0 ? hz1 - 0.1 : hz0;
-  block(h0, end, h1, end + 0.1, y1, y1 + 1, blockMat);
-  if (top) roofRails(x0, z0, x1, z1, y1);
+  const [r0, r1] = dir < 0 ? [hz0 + 0.6, hz1] : [hz0, hz1 - 0.6];
+  railing(h1, r0, h1 + SPINE, r1, y1);
+  if (dir > 0) railing(h0 - SPINE, r0, h0, r1, y1);
+  const end = dir < 0 ? hz1 - 0.1 : hz0;
+  railing(h0, end, h1, end + 0.1, y1);
 }
-
-/** railings round the edge of the roof */
-function roofRails(
-  /** @type {number} */ x0,
-  /** @type {number} */ z0,
-  /** @type {number} */ x1,
-  /** @type {number} */ z1,
-  /** @type {number} */ y,
-) {
-  const t = 0.1;
-  block(x0, z0, x1, z0 + t, y, y + 1, blockMat);
-  block(x0, z1 - t, x1, z1, y, y + 1, blockMat);
-  block(x0, z0, x0 + t, z1, y, y + 1, blockMat);
-  block(x1 - t, z0, x1, z1, y, y + 1, blockMat);
-}
-
-/**
- * A floor's extra blocks and its items.
- * @param {number} b
- * @param {number} w
- * @param {number} hx
- */
-function furnish(b, w, hx) {
-  const i = floorIndex(b, w),
-    room = ROOMS[i],
-    base = floorY(w);
-  if (!room) return;
-  for (const k of room.blocks ?? []) {
-    // optional extra steps and platforms, measured from the floor's centre
-    const [bx, bz] = [hx + k.x, k.z];
-    block(
-      bx - k.w / 2,
-      bz - k.d / 2,
-      bx + k.w / 2,
-      bz + k.d / 2,
-      base,
-      base + k.h,
-      blockMat,
-    );
-  }
-  room.loci.forEach((l, k) => placeLocus(l, k, { room, i, hx, base }));
-}
-
-for (let b = 0; b < HALL_COUNT; b++) {
-  const hx = hallX(b),
-    n = storeys(b);
-  for (let w = 0; w < n; w++) {
-    floorWalls(hx, floorY(w));
-    floorBeams(hx, floorY(w));
-    ceiling(hx, w, w === n - 1);
-    {
-      // stairs up to the next floor, or from the top floor onto the roof
-      const band = stairBand(w);
-      const tops = Array.from(
-        { length: STEPS },
-        (_, k) => ((k + 1) * FLOOR_HEIGHT) / STEPS,
-      );
-      const start = -band.dir * STAIR_START;
-      flight(hx + band.x0, hx + band.x1, start, tops, RUN, floorY(w), band.dir);
-    }
-    furnish(b, w, hx);
-  }
-  settle(); // one building at a time, so those out of view are skipped
-  const span = 2 * HALL_HALF + WALL_THICKNESS;
-  scene.add(box(span, 0.02, span, floorMat, hx, 0, 0)); // a white ground floor, 1 cm proud of the lawn (visual only)
-}
-settleBeams();
-loci.forEach((l, i) => {
-  l.i = i;
-});
-mergeItems();
-
-// -- the boards: the module over each door, and its weeks on the north walls
-MODULES.forEach((module, b) => {
-  const sign = signsFor(module),
-    hx = hallX(b);
-  scene.add(sign(0, 12, hx, 5.0, HALL_HALF + WALL_THICKNESS / 2));
-  // drawn with the floor's items, so only on the floors next to you
-  module.weeks.forEach((_, w) =>
-    itemsOn(floorY(w)).add(sign(w + 1, 7.6, hx, floorY(w) + 3, -HALL_INNER)),
+const door = (c = 0, deep = 0) =>
+  /** @type {Opening} */ ({ c, w: 3.2, y: 0, h: 3.8, look: "door", deep });
+const lancet = (/** @type {number} */ c, w = 1.5, y = 1, h = 3.2) =>
+  /** @type {Opening} */ ({ c, w, y, h, look: "arch" });
+/** the flight from floor w up */
+function stairs(/** @type {number} */ w) {
+  const { x0, x1, dir } = stairBand(w);
+  const tops = Array.from(
+    { length: STEPS },
+    (_, k) => ((k + 1) * FLOOR_HEIGHT) / STEPS,
   );
-});
-
-// -- the test course, south of the halls. Add or move anything here.
-export const slab = (
-  /** @type {number} */ x,
-  /** @type {number} */ z,
+  const from = STAIRS_Z - dir * HALF_RUN;
+  flight(x0, x1, from, tops, RUN, w * FLOOR_HEIGHT, dir);
+}
+/** how much deeper a door on floor w is: into a room it leads through the wall of
+ * wing k as well */
+const beyond = (
+  /** @type {number} */ b,
+  /** @type {number} */ k,
   /** @type {number} */ w,
-  /** @type {number} */ d,
-  /** @type {number} */ h,
-  y0 = 0,
-) => block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y0, y0 + h, blockMat);
+) => (storeysOf(b, k) > w ? WALL_THICKNESS : 0);
+/** the walls of floor w of the hall; a wing with a room or a terrace there has a door */
+function hubFloor(
+  /** @type {number} */ b,
+  /** @type {number} */ w,
+  /** @type {number} */ n,
+  /** @type {Look} */ look,
+) {
+  const base = w * FLOOR_HEIGHT,
+    t = WALL_THICKNESS / 2,
+    open = (/** @type {number} */ k) => storeysOf(b, k) >= w && storeysOf(b, k);
+  const rest = {
+    ...{ base, paints: look.paints, mat: w ? wallMat : stoneMat },
+  };
+  const side = HALL_HALF + t,
+    wide = HUB - t;
+  /** @type {[number, number, number, number, Opening[]][]} */
+  const walls = [
+    [
+      0,
+      1,
+      HALL_HALF,
+      wide,
+      w
+        ? [
+            lancet(-4.4),
+            { ...lancet(0, 3.4, 0.8, 3.7), look: "wide" },
+            lancet(4.4),
+          ]
+        : [door(), lancet(-4.6), lancet(4.6)],
+    ],
+    [
+      0,
+      -1,
+      -HALL_HALF,
+      wide,
+      open(2) ? [door(0, beyond(b, 2, w))] : [lancet(0, 2.4), lancet(4.4)],
+    ],
+    [
+      -1,
+      0,
+      -HUB,
+      side,
+      open(0) ? [door(DOORS_AT, beyond(b, 0, w))] : [lancet(DOORS_AT, 2.2)],
+    ],
+    [
+      1,
+      0,
+      HUB,
+      side,
+      [
+        open(1) ? door(DOORS_AT, beyond(b, 1, w)) : lancet(DOORS_AT, 2.2),
+        lancet(-7.6, 1.5),
+      ],
+    ],
+  ];
+  for (const [nx, nz, at, end, list] of walls)
+    openWall({ nx, nz, at, from: -end, to: end, list, ...rest });
+  hubCeiling(w);
+  stairs(w);
+  if (look.sign) hubSigns(b, w, n, look.sign);
+}
+/** over each door, the week behind it */
+function hubSigns(
+  /** @type {number} */ b,
+  /** @type {number} */ w,
+  /** @type {number} */ n,
+  /** @type {ReturnType<typeof signsFor>} */ sign,
+) {
+  const group = itemsOn(w * FLOOR_HEIGHT),
+    y = w * FLOOR_HEIGHT + 4.45;
+  WINGS.forEach((_, k) => {
+    if (w >= n || storeysOf(b, k) <= w) return;
+    const board = sign(k + w * WINGS.length + 1, 3.9, 0, y, 0),
+      turn = [1, -1, 0][k],
+      hold = new THREE.Group();
+    hold.add(board);
+    hold.position.set(
+      [-HUB + 0.3, HUB - 0.3, 0][k],
+      0,
+      k < 2 ? DOORS_AT : -HALL_INNER,
+    );
+    hold.rotation.y = (turn * Math.PI) / 2;
+    group.add(hold);
+  });
+}
+/** the hall in the middle, as high as the highest wing
+ * @param {number} b @param {Look} look */
+function hub(b, look) {
+  const n = Math.max(1, ...WINGS.map((_, k) => storeysOf(b, k))),
+    top = planetOf(b),
+    spot = { b, x: top.x, y: top.y + top.h, z: top.z, quarter: 0 };
+  for (let w = 0; w < n; w++) hubFloor(b, w, n, look);
+  const span = HALL_HALF + WALL_THICKNESS / 2;
+  still.push(box(2 * HUB + 0.6, 0.02, 2 * span, floorMat, 0, 0, 0));
+  const lamps = Array.from({ length: n }, (_, w) => [
+    { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: 3.4, power: 4 },
+    { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: -5, power: 3.6 },
+  ]);
+  const over = n * FLOOR_HEIGHT;
+  const light = buildingLight(
+    0,
+    HALL_INNER,
+    [...lamps, [{ x: 0, y: over + 3, z: 0, power: 2.5 }]],
+    gateLamps(),
+  );
+  const roll = dice(b + 70);
+  dressHub({
+    ...site(look, roll),
+    ...{ b, floors: n, half: HUB },
+    // the terraces to either side are level with the roof
+    ways: [0, 1].map((k) => storeysOf(b, k) === n),
+    at: DOORS_AT,
+  });
+  still.push(...decorateHub(n, look.hue, solid));
+  if (look.sign)
+    made.push(look.sign(0, 9, 0, 5.15, HALL_HALF + WALL_THICKNESS / 2 + 0.1));
+  worlds[b + 1].add(finish(spot, light).group);
+  covered[b + 1].push(
+    // a little wider, to take in the doorsteps to the wings
+    boxSolid(
+      ...[top.x - HUB - 1.2, top.z - span - 1, top.x + HUB + 1.2],
+      ...[top.z + span + 1.7, -1, 1],
+    ),
+  );
+  banner(b + 1, look.hue, spot.x, spot.y + over, spot.z + 4);
+}
+
+/** a whole castle */
+export function build(/** @type {number} */ b) {
+  const module = MODULES[b],
+    hue = module?.hue ?? 0,
+    { main, pale } = paintsFor(hue);
+  const look = {
+    ...{ hue, paints: { main, cloth: pale } },
+    ...{ tile: roofTile(hue), sign: module ? signsFor(module) : null },
+  };
+  hub(b, look);
+  WINGS.forEach((_, k) => wing(b, k, look));
+}
+/** build until room i is there */
+export function readyRoom(/** @type {number} */ i) {
+  while (!rooms[i] && buildNext());
+}
+/** which castles are up */
+export let done = 0;
+/** the next castle; the list of items is ready with the last one */
+export function buildNext() {
+  if (done >= BUILDINGS) return false;
+  build(done++);
+  if (done === BUILDINGS) {
+    loci.push(...found.flat());
+    loci.forEach((l, i) => {
+      l.i = i;
+    });
+  }
+  return done < BUILDINGS;
+}

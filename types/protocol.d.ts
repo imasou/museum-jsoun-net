@@ -15,6 +15,10 @@ export interface Visible {
   yaw: number;
   pitch: number;
   zoom: number;
+  /** whose axes x, y and z are in: the nearest planet (core/planets.js) */
+  on: number;
+  /** how high the seat they are on is; 0 while standing */
+  sit: number;
   grounded: boolean;
   ping: number | null;
 }
@@ -31,6 +35,8 @@ export type ClientMessage =
       yaw: number;
       pitch: number;
       zoom: number;
+      sit?: number;
+      on?: number;
       grounded?: boolean;
       seq?: number;
       /** the sender's clock (ms) when this position was true: others space their updates by it */
@@ -62,7 +68,7 @@ export type ServerMessage =
   | { type: "join"; id: number; name: string }
   | { type: "leave"; id: number; name: string }
   | { type: "reconciled"; seq: number; x: number; y: number; z: number; yaw: number; pitch: number; zoom: number }
-  | { type: "push"; vx: number; vz: number; vy: number; replace: boolean }
+  | { type: "push"; vx: number; vz: number; vy: number }
   | { type: "hurt"; id: number }
   | { type: "pong"; t: number }
   | { type: "time"; now: number; by?: string }

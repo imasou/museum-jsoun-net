@@ -2,7 +2,7 @@
 // The live connection: names, other people, saved edits and the shared clock.
 import { scene } from "../core/renderer.js";
 import { myDevice } from "../ui/devices.js";
-import { player } from "../player/physics.js";
+import { player, put } from "../player/physics.js";
 import { select } from "../core/config.js";
 import { addPeer, peerCount, peerIds, removePeer } from "./peers.js";
 import { state } from "../core/state.js";
@@ -46,10 +46,6 @@ export const serverSeconds = () => (Date.now() + clockOffset()) / 1000;
 export const currentTime = serverSeconds;
 export const isConnected = () => connected;
 
-// no server: only this window's clock changes
-export const setManualTime = (/** @type {number} */ sec) =>
-  steerClock(sec * 1000 - Date.now());
-
 // change the username: kept in this browser and told to the server
 let current = "guest";
 export const myName = () => current;
@@ -81,19 +77,15 @@ function reload() {
 
 // The server tells us how hard we were shoved or hit; our own physics, with
 // its friction and gravity, then carries it out, so it looks like real motion.
-/** @param {{ vx: number, vz: number, vy: number, replace: boolean }} push */
-function applyPush({ vx, vz, vy, replace }) {
-  if (replace) {
-    // a hit, as in Minecraft 1.7: halve what you had, add the knockback, and
-    // the upward speed may not pass the knockback's own
-    player.vx = player.vx / 2 + vx;
-    player.vz = player.vz / 2 + vz;
-    player.vy = Math.min(player.vy / 2 + vy, vy);
-    state.wasGrounded = false;
-    return;
-  }
+/** an impulse: it changes your speed by so much, whatever you were doing
+ * @param {{ vx: number, vz: number, vy: number }} push */
+function applyPush({ vx, vz, vy }) {
   player.vx += vx;
   player.vz += vz;
+  // the ground takes a push downwards
+  if (vy < 0 && state.wasGrounded) return;
+  player.vy += vy;
+  if (vy > 0) state.wasGrounded = false;
 }
 
 const note = (/** @type {string} */ message) =>
@@ -146,13 +138,8 @@ function receive(message) {
     if (message.you && !returning) {
       // the server picks where we appear: take only the position and facing
       const you = message.you;
-      Object.assign(player, {
-        x: you.x,
-        y: you.y,
-        z: you.z,
-        yaw: you.yaw,
-        pitch: you.pitch,
-      });
+      const { x, y, z, yaw, pitch } = you;
+      put({ x, y, z, yaw, pitch });
     }
     returning = true; // if the connection drops, the next welcome moves nobody
     if (message.others) {
@@ -173,16 +160,7 @@ function receive(message) {
     // only someone arriving now: the people already here send nothing
     note(`${message.name} joined`);
   }
-  if (message.type === "time") {
-    steerClock(message.now - Date.now()); // everyone, and anyone who joins later
-    if (message.by) {
-      dispatchEvent(
-        new CustomEvent("palace:chat", {
-          detail: { name: "system", message: `time set by ${message.by}` },
-        }),
-      );
-    }
-  }
+  if (message.type === "time") steerClock(message.now - Date.now());
   // plaintext chat removed; E2E only
   if (message.type === "changed") reload();
   if (message.type === "refused") {
@@ -262,7 +240,7 @@ function tick() {
 function start() {
   const spot = sessionStorage.getItem("palace-spot");
   if (spot) {
-    Object.assign(player, JSON.parse(spot));
+    put(JSON.parse(spot));
     returning = true;
   }
   sessionStorage.removeItem("palace-spot");

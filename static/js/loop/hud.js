@@ -21,6 +21,7 @@ function hintFor(item, reading) {
     return IS_TOUCH || !what ? what : `click · ${what}`;
   }
   if (item) return IS_TOUCH ? item.title : `click · ${item.title}`;
+  if (document.body.classList.contains("sit")) return "click · sit down";
   return locked() || IS_TOUCH ? "" : "click to focus";
 }
 

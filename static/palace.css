@@ -28,7 +28,26 @@
   --rule: #d9d6ce;
   --glass: rgba(244, 242, 237, 0.74);
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  /* menus and the card */
+  --panel: rgb(244 242 237 / 0.8);
+  --panel-muted: #55544f; /* darker than on the page, to read on glass */
+  --panel-rule: rgb(29 29 27 / 0.16);
+  --panel-edge: rgb(255 255 255 / 0.45);
+  --field: rgb(255 255 255 / 0.5);
   --display: "IM Fell English", Garamond, "Palatino Linotype", Georgia, serif;
+}
+:root.dark {
+  color-scheme: dark;
+  --bg: #17171a;
+  --fg: #eceae5;
+  --muted: #a5a39d;
+  --rule: #37373b;
+  --glass: rgb(24 24 28 / 0.76);
+  --panel: rgb(22 22 26 / 0.84);
+  --panel-muted: #b3b1ab;
+  --panel-rule: rgb(255 255 255 / 0.16);
+  --panel-edge: rgb(255 255 255 / 0.12);
+  --field: rgb(255 255 255 / 0.08);
 }
 * {
   box-sizing: border-box;
@@ -237,20 +256,17 @@ header button + button {
 .panel,
 .window,
 #card {
-  --muted: #55544f; /* darker than on the page, to read on glass */
-  --rule: rgb(29 29 27 / 0.16);
-  background: rgb(244 242 237 / 0.7);
+  --muted: var(--panel-muted);
+  --rule: var(--panel-rule);
+  background: var(--panel);
   backdrop-filter: blur(18px) saturate(1.5);
   -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  border: 1px solid rgb(255 255 255 / 0.45);
+  border: 1px solid var(--panel-edge);
 }
 .panel,
 .window {
   border-radius: 0.9rem;
   box-shadow: 0 0.8rem 2.5rem rgb(0 0 0 / 0.22);
-}
-body.night :is(.panel, .window, #card) {
-  background: rgb(244 242 237 / 0.8); /* a dark view behind needs more */
 }
 /* placed by js/ui/windows.js */
 .window {
@@ -277,7 +293,7 @@ body.night :is(.panel, .window, #card) {
   padding: 0.35rem 0.5rem;
   font: 0.8rem/1.4 var(--mono);
   color: var(--fg);
-  background: rgb(255 255 255 / 0.5);
+  background: var(--field);
   border: 1px solid var(--rule);
   border-radius: 0.45rem;
 }
@@ -470,10 +486,21 @@ body.night :is(.panel, .window, #card) {
   right: 0;
   top: calc(50% + 1.5rem);
   z-index: 1;
+  width: fit-content;
+  max-width: min(30rem, 90vw);
+  margin: 0 auto;
+  padding: 0.35rem 0.8rem;
   text-align: center;
-  color: var(--muted);
-  font-size: 0.8rem;
+  color: #fff;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  /* its own dark ground, to read on a bright table as well as in the dark */
+  background: rgb(12 12 16 / 0.72);
+  border-radius: 0.6rem;
   pointer-events: none;
+}
+#hint:empty {
+  display: none;
 }
 #fade {
   position: fixed;
@@ -491,17 +518,22 @@ body.night :is(.panel, .window, #card) {
 /* after dark the writing that sits straight on the view turns pale (the panels keep their own light glass) */
 body.night header,
 body.night #compass,
-body.night #hint,
-body.night #cross {
-  --fg: #ebe9e4;
-  --muted: #b4b3ae;
+body.night #cross,
+body.night #corner,
+body.night
+  > :is(#open-editor, #open-rooms, #open-study, #open-travel, #open-move) {
+  text-shadow:
+    0 0 0.2em #08090f,
+    0 0 0.5em #08090f;
+  --fg: #fff;
+  --muted: #d6d4ce;
 }
 body.night #compass,
-body.night #hint,
 body.night header {
   color: var(--muted);
 }
-body.night > :is(#open-editor, #open-rooms, #open-study),
+body.night
+  > :is(#open-editor, #open-rooms, #open-study, #open-travel, #open-move),
 body.night #corner,
 body.night header a,
 body.night header button,
@@ -617,10 +649,21 @@ header,
 #corner,
 #open-editor,
 #open-rooms,
-#open-study {
+#open-study,
+#open-travel,
+#open-move {
   transition: opacity 0.6s;
 }
-body.quiet :is(header, #corner, #open-editor, #open-rooms, #open-study) {
+body.quiet
+  :is(
+    header,
+    #corner,
+    #open-editor,
+    #open-rooms,
+    #open-study,
+    #open-travel,
+    #open-move
+  ) {
   opacity: 0;
 }
 body.quiet :is(#touchbar, #pad) {
@@ -901,6 +944,43 @@ button:disabled {
   z-index: 3;
   left: 7rem;
   bottom: 1rem;
+}
+#open-travel {
+  position: fixed;
+  z-index: 3;
+  left: 19rem;
+  bottom: 1rem;
+}
+#open-move {
+  position: fixed;
+  z-index: 3;
+  left: 25.5rem;
+  bottom: 1rem;
+}
+#open-move.held {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+/* straight to a week: a row of numbers for each module */
+#travel {
+  width: min(26rem, 94vw);
+}
+#travel-list {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+}
+#travel-list p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.3rem 0 0;
+}
+#travel-list p button {
+  min-width: 2rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.3rem;
 }
 /* ---- the edit page ---- */
 body.writing {

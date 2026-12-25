@@ -2,6 +2,7 @@
 // Constants, shared uniforms and the saved settings.
 import { MODULES } from "../../data.js";
 import * as THREE from "three";
+import { HOME, surface } from "./planets.js";
 
 /**
  * An element the page is known to have: a missing one is a bug in index.html, so it
@@ -21,32 +22,29 @@ export const NARROW_SCREEN = matchMedia(
   "(max-width: 48rem) and (min-height: 30rem)",
 );
 export const IS_TOUCH = matchMedia("(pointer: coarse)").matches; // phones and tablets
+/** how tall you are sitting, as a share of standing */
+export const SITTING = 0.52;
 // body: R collision radius, GR ground-probe radius (keep it < R), HB head height. The camera is wide (up to 150 deg), so its near plane reaches ~0.4 m above the eye (EYE)
 export const BODY_RADIUS = 0.4,
   GROUND_RADIUS = 0.25,
   BODY_HEIGHT = 2.1,
   EYE_HEIGHT = 1.7,
   STEP_HEIGHT = 0.45,
-  GRAVITY = 22,
   JUMP_SPEED = 7.0,
   TABLE_HEIGHT = 0.75,
   MAX_PITCH = Math.PI / 2;
 export const HALL_HEIGHT = 5,
   HALL_HALF = 10,
-  WALL_THICKNESS = 0.6,
-  HALL_SPACING = 26; // hall height, hall half-size (wall centre lines), wall thickness, spacing between halls
-// one building per module, one floor per week; a floor is a hall plus its slab
+  WALL_THICKNESS = 0.6; // room height, room half-size (wall centre lines), wall thickness
+// one castle per module
 export const BUILDINGS = Math.max(1, MODULES.length),
-  FLOOR_HEIGHT = HALL_HEIGHT + 0.4,
-  STOREYS = Math.max(1, ...MODULES.map((m) => m.weeks.length)),
-  PALACE_TOP = STOREYS * FLOOR_HEIGHT + 2, // the highest roof, with room to spare
-  PLATFORM_WIDTH = BUILDINGS * HALL_SPACING + 40,
-  PLATFORM_NORTH = -24,
-  PLATFORM_SOUTH = 70; // the platform: x within +-PW/2, z from PZ0 to PZ1
+  FLOOR_HEIGHT = HALL_HEIGHT + 0.4;
+/** in front of the willow, on the first planet */
+const [startX, startY, startZ] = surface(HOME, 0, 44);
 export const START = {
-  x: 0,
-  z: 62,
-  y: 0,
+  x: startX,
+  z: startZ,
+  y: startY,
   vx: 0,
   vz: 0,
   vy: 0,
@@ -54,39 +52,16 @@ export const START = {
   pitch: 0,
 };
 export const SPEED = 6.5,
-  ACCEL = 10,
-  FRICTION = 8,
+  GRIP = 1.5, // how much of your weight your shoes hold: the friction of rubber
   AIR_CAP = 0.9,
   FOCUS_ZOOM = 0.5,
   ZOOM_STEP = 1.0; // the z key zooms the view in and out (binoculars)
-export const BACKGROUND = 0xffffff;
-export const OCEAN_Y = -1;
-// day and night: the sun goes once round in DAY_LEN seconds (noon to midnight 10 min, midnight to noon 10 min). It rises in the east (+x),
-// stands in the south (+z) at noon and sets in the west. The moon is opposite it. SUNDIR points at whichever of the two is up.
-export const DAY_LEN = 1200,
-  NOON_EL = (65 * Math.PI) / 180;
-export const SUNDIR = new THREE.Vector3(
-  0,
-  Math.sin(NOON_EL),
-  Math.cos(NOON_EL),
-);
-export const SHADOW_R = new THREE.Vector3(),
-  SHADOW_U = new THREE.Vector3();
-export const U_DAY = {
-  night: { value: 0 },
-  dusk: { value: 0 },
-  moon: { value: 0 },
-  bodyUp: { value: 1 },
-};
-export const U_RAYK = { value: 0.5 }; // strength of the light shafts
-export const SUN_RAY = new THREE.Color(1.0, 0.96, 0.86),
-  MOON_RAY = new THREE.Color(0.22, 0.42, 1.0),
-  U_RAYCOL = { value: SUN_RAY.clone() };
-/**
- * @type {any[]}
- */
-export const glowMats = []; // materials whose own glow has to dim at night
-
+export const BACKGROUND = 0x010103;
+/** how far the lamps have come alight, 0 to 1: they go out as you leave a planet
+ * and light up one after another when you land on one */
+export const U_WAKE = { value: 0 };
+/** the lamps' light (world/lamps.js) */
+export const U_LAMP = { value: new THREE.Color(0, 0, 0) };
 // settings (saved in this browser)
 export const settings = {
   sens: 0.1,
@@ -95,13 +70,12 @@ export const settings = {
   bright: 1,
   scale: 1,
   shadows: 2,
-  rays: true,
-  clouds: 2,
+  dark: 2, // the menus: 0 light, 1 dark, 2 as the device has it
   grass: 2,
   auto: true,
+  approach: !REDUCED_MOTION, // walk over to an item you keep looking at
 };
-if (IS_TOUCH)
-  Object.assign(settings, { scale: 0.75, shadows: 1, clouds: 1, grass: 1 });
+if (IS_TOUCH) Object.assign(settings, { scale: 0.75, shadows: 1, grass: 1 });
 try {
   Object.assign(
     settings,

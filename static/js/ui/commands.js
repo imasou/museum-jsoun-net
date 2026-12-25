@@ -1,21 +1,14 @@
 // @ts-check
 // The command line: press / (or t) to type a command or chat, /help lists them.
 import { START, select } from "../core/config.js";
-import { GPU, onWebGPU } from "../core/renderer.js";
 import { ROOMS, VERSION } from "../../data.js";
 import { peerIds, peerList, peerName, peerNames } from "../net/peers.js";
-import {
-  currentTime,
-  isConnected,
-  myName,
-  send,
-  setManualTime,
-  setName,
-} from "../net/live.js";
-import { player, roomOf } from "../player/physics.js";
+import { myName, send, setName } from "../net/live.js";
+import { roomOf } from "../player/physics.js";
 import { loci } from "../world/halls.js";
 import { chatLines, record } from "../net/chatlog.js";
 import { open } from "./card.js";
+import { jump, nextTo } from "./teleport.js";
 
 const box = select("#cmd");
 const log = select("#cmd-log");
@@ -61,69 +54,20 @@ function find(words) {
  * @param {any} words
  */
 function tp(words) {
+  const want = words.toLowerCase();
+  const called = (/** @type {(name: string) => boolean} */ fits) =>
+    peerList().find((p) => fits(p.name.toLowerCase()));
+  const person =
+    want && (called((n) => n === want) ?? called((n) => n.startsWith(want)));
+  if (person) {
+    jump(nextTo(person.target));
+    return say(`going to ${person.name}`);
+  }
   const { room, item } = find(words);
   const target = item ?? loci.find((l) => l.roomIndex === room);
-  if (!words || !target) return say("usage: tp <floor or item>");
+  if (!words || !target) return say("usage: tp <player, floor or item>");
   open(target, true);
   say(`going to ${target.title}`);
-}
-
-// the day is 20 minutes: noon at 0, sunset 5 minutes in, midnight at 10
-const PHASES = { noon: 0, sunset: 300, midnight: 600, sunrise: 900 };
-
-/**
- * @param {string} arg
- */
-function parseTime(arg) {
-  if (arg in PHASES) return PHASES[/** @type {keyof typeof PHASES} */ (arg)];
-  const m = arg.match(/^(\d+)(?::(\d{1,2}))?$/);
-  if (!m) return null;
-  return arg.includes(":")
-    ? Number(m[1]) * 3600 + Number(m[2]) * 60
-    : Number(arg);
-}
-
-/**
- * @param {any} arg
- */
-function setTimeArg(arg) {
-  const sec = parseTime(arg);
-  if (sec === null)
-    return say("usage: time noon|sunset|midnight|sunrise|<seconds>");
-  const k = key();
-  if (!k) return say("need edit key: /key <password>");
-  if (isConnected()) send({ type: "time", sec, key: k });
-  else setManualTime(sec); // no server: only this window changes
-  say(`time set to ${arg}`);
-}
-
-/**
- * @param {string} words
- */
-function time(words) {
-  const arg = words.trim();
-  if (arg) return setTimeArg(arg);
-  const t = currentTime() % 1200;
-  const night = t >= 300 && t < 900;
-  const next = (t < 600 ? 600 : 1200) - t;
-  const mins = `${Math.floor(next / 60)}m ${Math.floor(next % 60)}s`;
-  say(
-    `${night ? "night" : "day"}; ${t < 600 ? "midnight" : "noon"} in ${mins}`,
-  );
-}
-
-/**
- * @param {string} words
- */
-function settime(words) {
-  const arg = words.trim();
-  if (!arg) return say("usage: settime <seconds or hh:mm>");
-  setTimeArg(arg);
-}
-
-function renderer_() {
-  const backend = onWebGPU ? "WebGPU" : "WebGL 2";
-  say(`drawing with ${backend}${GPU ? " (node shaders)" : ""}`);
 }
 
 /**
@@ -182,11 +126,7 @@ const COMMANDS = {
         .join("")}`,
     ),
   tp,
-  home: () => (Object.assign(player, START), say("back at the start")),
-  time,
-  settime,
-
-  renderer: renderer_,
+  home: () => (jump(START), say("back at the start")),
   add: addItem,
   newmodule: (/** @type {string} */ w) => roomOp("module", w),
   newweek: (/** @type {string} */ w) => roomOp("week", w),

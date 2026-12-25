@@ -7,16 +7,19 @@ import "./ui/elements.js";
 import "./world/light.js";
 import "./world/clouds.js";
 import "./world/materials.js";
-import "./world/shafts.js";
 import "./ui/compass.js";
 import "./world/sky.js";
 import "./world/items.js";
-import "./world/halls.js";
-import "./world/course.js";
-import { drawCloudMap } from "./world/cloudmap.js";
-import "./grass/mask.js";
-import "./grass/trail.js";
-import "./grass/blades.js";
+import { sun } from "./world/light.js";
+import { catchUp, later } from "./core/later.js";
+import { BUILDINGS, REDUCED_MOTION } from "./core/config.js";
+import { cull } from "./world/cull.js";
+import { turnWorlds } from "./world/place.js";
+import { nearest } from "./core/planets.js";
+import { growGrass } from "./grass/blades.js";
+import { groundsOf } from "./world/garden.js";
+import { stepOn } from "./world/launch.js";
+import { aimMark } from "./ui/teleport.js";
 import "./grass/motes.js";
 import "./player/physics.js";
 import "./player/keyboard.js";
@@ -28,10 +31,10 @@ import "./ui/studypanel.js";
 import "./view/panini.js";
 import "./view/quality.js";
 import "./ui/settings.js";
-import "./world/daynight.js";
-import { GPU, renderer, scene, camera } from "./core/renderer.js";
+import { renderer, scene, camera } from "./core/renderer.js";
 import { state } from "./core/state.js";
 import { updateTrail } from "./grass/trail.js";
+import { approach } from "./loop/approach.js";
 import { placeCamera } from "./loop/camera.js";
 import { updateHint } from "./loop/hud.js";
 import { readInput } from "./loop/input.js";
@@ -40,18 +43,22 @@ import { keys } from "./player/keyboard.js";
 import { close } from "./ui/card.js";
 import { updateCompass } from "./ui/compass.js";
 import { card } from "./ui/elements.js";
+import { locked } from "./player/mouse.js";
+import { target } from "./ui/aim.js";
+import { carrying } from "./ui/carry.js";
 import { postCam, postScene, renderTarget } from "./view/panini.js";
-import { drawn, watchSpeed } from "./view/quality.js";
+import { applySettings, drawn, watchSpeed } from "./view/quality.js";
 
-import { movePeers, updatePeerTrails } from "./net/peers.js";
+import { hasPeers, movePeers, updatePeerTrails } from "./net/peers.js";
 import { predict } from "./net/prediction.js";
-import { getMyId, send } from "./net/live.js";
-import { player, roomOf } from "./player/physics.js";
-import { showFloors } from "./world/halls.js";
+import { currentTime, getMyId, send } from "./net/live.js";
+import { player, stance } from "./player/physics.js";
+import { buildNext, done, showFloors } from "./world/halls.js";
 import { moveGhost } from "./ui/ghost.js";
 import "./ui/editor.js";
 import "./player/combat.js";
 import "./ui/commands.js";
+import "./ui/travel.js";
 import "./ui/tablist.js";
 import "./player/guard.js";
 import "./ui/feedback.js";
@@ -60,9 +67,14 @@ import "./ui/windows.js";
 import "./ui/fading.js";
 import { moveFeet } from "./player/feet.js";
 
-// the node (TSL) shaders only exist in the WebGPU build of Three.js, so they load only there
-const gpu = GPU ? await import("./gpu/nodes.js") : null;
-gpu?.useNodeShaders();
+// The first planet, with everything on top of it, is there from the first frame.
+// The castles come after, unless you are already at one.
+for (const job of groundsOf(0)) job();
+const here = nearest(player.x, player.y, player.z).i;
+if (here) while (done < here) buildNext();
+for (let b = done; b < BUILDINGS; b++) later(buildNext);
+for (let i = 1; i <= BUILDINGS; i++) for (const job of groundsOf(i)) later(job);
+applySettings();
 
 let last = 0;
 
@@ -77,8 +89,23 @@ function putDownIfMoved(input, reading) {
   if (reading && performance.now() > state.grace && moved) close();
 }
 
+// Nothing casts a moving shadow but the players and what the wind moves, so the
+// shadow map, the dearest thing to draw, is drawn less often while you stand still.
+let shadowAt = -Infinity;
+function refreshShadows(
+  /** @type {number} */ now,
+  /** @type {boolean} */ changed,
+) {
+  const moving =
+      hasPeers() ||
+      (!state.flight && Math.hypot(player.vx, player.vz, player.vy) > 0.05),
+    wait = moving ? 30 : 100;
+  if (!changed && now - shadowAt < wait) return;
+  shadowAt = now;
+  sun.shadow.needsUpdate = true;
+}
+
 function draw() {
-  if (gpu) return gpu.drawWide();
   renderer.setRenderTarget(renderTarget);
   renderer.render(scene, camera);
   renderer.setRenderTarget(null);
@@ -103,8 +130,10 @@ function sendState(now, seq) {
   const { x, y, z, yaw, pitch } = player;
   const grounded = state.wasGrounded;
   const zoom = state.zoom;
+  const sit = state.sitting?.high ?? 0;
+  const on = stance.p.i;
   // a new connection has a new id, and needs to hear where we are at once
-  const key = [getMyId(), x, y, z, yaw, pitch, zoom, grounded].join();
+  const key = [getMyId(), x, y, z, yaw, pitch, zoom, grounded, sit, on].join();
   const same = key === lastKey;
   if (same && repeats >= SETTLE && now - lastSent < REST_GAP) return;
   if (!same && repeats >= SETTLE && lastMove) {
@@ -127,6 +156,8 @@ function sendState(now, seq) {
     pitch,
     zoom,
     grounded,
+    sit,
+    on,
     seq,
     t: now,
   };
@@ -140,37 +171,47 @@ function growTrails(dt) {
   if (drawn.grass <= 0) return;
   const on = state.wasGrounded && !state.tween;
   updateTrail(dt, on);
-  updatePeerTrails(dt); // each player's own grounded flag decides
+  updatePeerTrails(); // each player's own grounded flag decides
 }
+
+/** the planets to where they are by the shared clock */
+const turn = () => turnWorlds(REDUCED_MOTION ? 0 : currentTime());
 
 // Errors are left to surface: a swallowed error is what hid a NaN camera.
 /**
  * @param {number} now
  */
 function frame(now) {
+  turn();
   const dt = Math.min(0.05, (now - last) / 1000);
   if (last) watchSpeed(now - last);
   last = now;
   const reading = card.classList.contains("on");
   const input = readInput();
-  const seq = predict(input, dt); // client-side prediction
+  const seq = predict(approach(input, reading, dt), dt); // client-side prediction
+  stepOn();
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);
   moveGhost(dt);
-  updateScenery();
-  showFloors(player.y, roomOf() >= 0);
-  gpu?.syncNodes(); // the node shaders read the same sky and clock
-  drawCloudMap(now);
+  const moved = updateScenery(dt);
+  showFloors(player.y, stance.p.i - 1);
+  cull(camera.position); // after showFloors
+  growGrass(stance.p);
+  aimMark(locked() && !reading && !carrying() && !target());
   updateHint(reading);
   updateCompass();
   movePeers(dt);
   moveFeet();
   growTrails(dt);
   sendState(now, seq);
+  refreshShadows(now, catchUp(6) || moved);
   draw();
 }
 
-await gpu?.warmUp();
+// every shader at once, side by side, instead of one after the other
+renderer.setRenderTarget(renderTarget);
+await renderer.compileAsync(scene, camera);
+renderer.setRenderTarget(null);
 renderer.setAnimationLoop(frame);
 
 // A hidden tab gets no animation frames and the browser slows its timers to
@@ -181,6 +222,7 @@ renderer.setAnimationLoop(frame);
 let hiddenAt = 0;
 function hiddenStep() {
   if (!document.hidden) return void (hiddenAt = 0);
+  turn();
   const now = performance.now();
   let left = Math.min(1, (now - (hiddenAt || now)) / 1000);
   hiddenAt = now;

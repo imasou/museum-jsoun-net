@@ -21,6 +21,16 @@ function line(pen, text, size, y) {
   pen.fillText(text, WIDE / 2, y, WIDE - 80);
 }
 
+/** a worn gold line round each board
+ * @param {CanvasRenderingContext2D} pen @param {number} height */
+function gild(pen, height) {
+  for (let y = 0; y < height; y += ROW) {
+    pen.strokeStyle = "rgb(222 176 92 / 0.85)";
+    pen.lineWidth = 4;
+    pen.strokeRect(12, y + 11, WIDE - 24, ROW - 22);
+  }
+}
+
 /**
  * The boards of one building share a picture and a material: row 0 names the
  * module, row w + 1 its week w.
@@ -40,7 +50,8 @@ export function signsFor(module) {
     // dark enough for white writing, whatever the hue
     pen.fillStyle = `hsl(${module.hue * 360} 48% 30%)`;
     pen.fillRect(0, 0, WIDE, canvas.height);
-    pen.fillStyle = "#fff";
+    gild(pen, canvas.height);
+    pen.fillStyle = "#fff4dc";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
     line(pen, module.name, 112, ROW * 0.57);

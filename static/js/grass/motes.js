@@ -1,16 +1,15 @@
 // @ts-check
-// Pale motes drifting downwind.
+// Small lights that drift over the grass.
 import * as THREE from "three";
-import { U_CLOUD } from "../world/clouds.js";
-import { GRASS_MASK_GLSL, U_GRASS, WIND } from "./mask.js";
-import { scene } from "../core/renderer.js";
+import { U_CLOUD, WIND_GLSL } from "../world/clouds.js";
+import { U_LAND, grass } from "./blades.js";
+import { GROUND_GLSL } from "./shader.js";
 
-// pale motes on the wind: they show its direction and speed, and give the air some depth
-const MOTES = 600;
+const MOTES = 700;
 export const moteGeo = new THREE.BufferGeometry();
 moteGeo.setAttribute(
   "position",
-  new THREE.Float32BufferAttribute(new Float32Array(MOTES * 3), 3),
+  new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3),
 );
 moteGeo.setAttribute(
   "seed",
@@ -22,25 +21,41 @@ moteGeo.setAttribute(
 export const motes = new THREE.Points(
   moteGeo,
   new THREE.ShaderMaterial({
-    uniforms: { cloudTime: U_CLOUD.cloudTime, ...U_GRASS },
-    vertexShader: `attribute vec3 seed; uniform float cloudTime; varying float vA;
-    ${GRASS_MASK_GLSL}
+    uniforms: {
+      cloudTime: U_CLOUD.cloudTime,
+      ...U_LAND,
+    },
+    vertexShader: `attribute vec3 seed; uniform float cloudTime; varying float vA; varying vec3 vTint;
+    ${WIND_GLSL}
+    ${GROUND_GLSL}
     void main() {
-      vec3 box = vec3(64.0, 8.0, 64.0);
-      vec2 drift = vec2(${WIND.x.toFixed(2)}, ${WIND.y.toFixed(2)}) * 4.5 * cloudTime;
-      vec2 off = mod(seed.xz * box.xz + drift - cameraPosition.xz + 0.5 * box.xz, box.xz) - 0.5 * box.xz;
-      vec3 wp = vec3(cameraPosition.x + off.x, 0.3 + seed.y * box.y + 0.35 * sin(cloudTime * 1.3 + seed.x * 40.0), cameraPosition.z + off.y);
-      float edge = max(abs(off.x), abs(off.y)) / (0.5 * box.x);
-      vA = (1.0 - smoothstep(0.55, 0.95, edge)) * (wp.y > 5.0 ? 1.0 : grassOk(wp.xz)) * 0.8;
-      vec4 mv = viewMatrix * vec4(wp, 1.0);
-      gl_PointSize = clamp(34.0 / max(-mv.z, 0.5), 1.5, 5.0);
+      const float box = 44.0;
+      float own = seed.x * 57.0 + seed.y * 13.0;
+      vec3 drift = windWay * 0.5 * cloudTime + 0.7 * sin(cloudTime * vec3(0.31, 0.23, 0.27) + own * vec3(1.0, 1.7, 2.3));
+      vec3 wp = eye + mod(seed * box + drift - eye + 0.5 * box, box) - 0.5 * box;
+      vec3 out_ = wp - ball; float far = length(out_);
+      // over the level top or over the ball, whichever ground is lower
+      float high = out_.y > 0.0 && length(out_.xz) < shape.x ? out_.y - shape.y : far - shape.w;
+      float edge = length(wp - eye) / (0.5 * box);
+      float beat = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(cloudTime * (0.6 + seed.z) + own), 2.0);
+      vA = (1.0 - smoothstep(0.6, 1.0, edge)) * smoothstep(0.2, 0.7, high) * (1.0 - smoothstep(3.0, 7.0, high)) * beat;
+      if (vA > 0.0) vA *= clearAt(out_ / far);   // over the grass, not indoors
+      vTint = mix(vec3(1.0, 0.86, 0.42), vec3(0.78, 1.0, 0.5), step(0.6, seed.z));
+      vec4 mv = modelViewMatrix * vec4(wp, 1.0);
+      gl_PointSize = clamp(70.0 / max(-mv.z, 0.5), 2.0, 14.0);
       gl_Position = projectionMatrix * mv;
     }`,
-    fragmentShader: `varying float vA;
-    void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(1.0, 0.96, 0.8, (1.0 - smoothstep(0.15, 0.5, d)) * vA); }`,
-    transparent: true,
+    fragmentShader: `varying float vA; varying vec3 vTint;
+    void main() {
+      float d = length(gl_PointCoord - 0.5) * 2.0, a = max(1.0 - d, 0.0);
+      gl_FragColor = vec4((vTint * a * a + smoothstep(0.35, 0.0, d)) * vA, 0.0);
+    }`,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
     depthWrite: false,
+    transparent: true,
   }),
 );
 motes.frustumCulled = false;
-scene.add(motes);
+grass.add(motes);

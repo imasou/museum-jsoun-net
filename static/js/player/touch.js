@@ -7,7 +7,10 @@ import { state } from "../core/state.js";
 import { keys, look } from "./keyboard.js";
 import { pick, target, toSource } from "../ui/aim.js";
 import { camera } from "../core/renderer.js";
-import { use } from "../ui/carry.js";
+import { carrying, use } from "../ui/carry.js";
+import { fromSpace, turnBack } from "../core/planets.js";
+import { stance } from "./physics.js";
+import { tapGo } from "../ui/teleport.js";
 import { setZoom } from "../core/state.js";
 import { pressHit, releaseHit } from "./combat.js";
 import { openChat } from "../ui/commands.js";
@@ -85,8 +88,14 @@ canvas.addEventListener("pointerup", (e) => {
     ),
     camera,
   );
+  // the items are where your planet has them
+  const { origin, direction } = ray.ray;
+  const [from, way] = [origin.toArray(), direction.toArray()];
+  origin.fromArray(fromSpace(stance.p, ...from));
+  direction.fromArray(turnBack(stance.p.q, way));
   const item = pick(ray);
-  if (item) use(item, true);
+  if (item || carrying()) use(item, true);
+  else tapGo(from, way);
 });
 
 export const jumpBtn = select("#jump"),
@@ -132,6 +141,8 @@ if (IS_TOUCH) {
   const menu = select("#menu"),
     menuButton = select("#open-menu");
   menu.append(
+    select("#open-travel"),
+    select("#open-move"),
     select("#open-study"),
     select("#open-editor"),
     select("#open-rooms"),
@@ -149,6 +160,8 @@ if (IS_TOUCH) {
   select("#open-editor").textContent = "edit"; // no keys to name on a phone
   select("#open-rooms").textContent = "rooms";
   select("#open-study").textContent = "study";
+  select("#open-travel").textContent = "travel";
+  select("#open-move").textContent = "move";
   addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement)

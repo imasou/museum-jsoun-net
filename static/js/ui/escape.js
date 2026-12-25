@@ -8,7 +8,7 @@ import { close } from "./card.js";
 import { letGo } from "./carry.js";
 import { settingsOpen } from "./elements.js";
 
-const PANELS = ["#editor", "#rooms", "#study", "#keys", "#tablist"];
+const PANELS = ["#editor", "#rooms", "#study", "#travel", "#keys", "#tablist"];
 
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
