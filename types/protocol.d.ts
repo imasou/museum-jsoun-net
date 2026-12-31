@@ -38,7 +38,6 @@ export type ClientMessage =
       sit?: number;
       on?: number;
       grounded?: boolean;
-      seq?: number;
       /** the sender's clock (ms) when this position was true: others space their updates by it */
       t?: number;
     }
@@ -67,12 +66,11 @@ export type ServerMessage =
   | ({ type: "move"; t?: number } & Visible)
   | { type: "join"; id: number; name: string }
   | { type: "leave"; id: number; name: string }
-  | { type: "reconciled"; seq: number; x: number; y: number; z: number; yaw: number; pitch: number; zoom: number }
   | { type: "push"; vx: number; vz: number; vy: number }
   | { type: "hurt"; id: number }
   | { type: "pong"; t: number }
   | { type: "time"; now: number; by?: string }
-  | { type: "changed" }
+  | { type: "changed"; by?: number }
   | { type: "refused"; why: string }
   | { type: "e2e_key"; from: number; key: string }
   | { type: "e2e_chat"; from: number; ciphertext: string; iv: string };

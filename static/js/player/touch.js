@@ -98,8 +98,7 @@ canvas.addEventListener("pointerup", (e) => {
   else tapGo(from, way);
 });
 
-export const jumpBtn = select("#jump"),
-  openBtn = select("#open");
+export const openBtn = select("#open");
 
 // a button that does something while a finger is on it
 /**

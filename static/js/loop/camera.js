@@ -64,7 +64,7 @@ function followItem(dt) {
 }
 
 // zoom in and slide the picture so the object sits in the free half
-// state.zoom is controlled by the z key (binoculars); focus zoom only applies when reading
+// state.zoom is controlled by the c key (binoculars); focus zoom only applies when reading
 let lastZoom = 1;
 /**
  * @param {boolean | undefined} reading
