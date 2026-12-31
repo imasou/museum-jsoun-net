@@ -59,6 +59,20 @@ export const candle = (
   ...flame(0.05, 0.17, x, y + h + 0.01, z, 0.36),
 ];
 
+/** wood panelling for a stretch of wall, `long` and `high`
+ * @param {number} long @param {number} high @param {THREE.Material} painted */
+export function panelling(long, high, painted) {
+  const n = Math.max(1, Math.round(long / 0.9));
+  return [
+    box(long, high, 0.05, painted, 0, high / 2, 0),
+    box(long, 0.08, 0.1, timberMat, 0, high, 0.02),
+    box(long, 0.16, 0.09, timberMat, 0, 0.1, 0.02),
+    ...Array.from({ length: n + 1 }, (_, i) =>
+      box(0.09, high, 0.08, painted, (i / n - 0.5) * long, high / 2, 0.02),
+    ),
+  ];
+}
+
 /** a bookcase `w` wide and `h` high */
 export function bookcase(/** @type {number} */ w, /** @type {number} */ h) {
   const rows = Math.floor(h / 0.45),

@@ -16,30 +16,55 @@ const CELLS = [0.3, 0.1], // metres between the spots that are tried; closer if 
   BESIDE = 1.35; // where you end up: this far from the middle of the table
 /** @typedef {[x: number, z: number]} Spot */
 
-/** @typedef {{ x0: number, x1: number, z0: number, z1: number }} Area */
+/** `uneven`: with floors at several heights, from `y` up
+ * @typedef {{ x0: number, x1: number, z0: number, z1: number, y?: number, uneven?: boolean }} Area */
 
 /** says whether you can stand at a spot in an area, by what is there at your height */
 function clearIn(
   /** @type {number} */ planet,
-  /** @type {Area} */ { x0, x1, z0, z1 },
+  /** @type {Area} */ { x0, x1, z0, z1, uneven, y: floor = 0 },
   /** @type {number} */ y,
 ) {
   const things = castles[planet].filter(
     (o) =>
       o.on &&
-      o.y1 > y + STEP_HEIGHT &&
+      (uneven ? o.y1 > floor : o.y1 > y + STEP_HEIGHT) &&
       o.y0 < y + BODY_HEIGHT &&
       o.x1 > x0 - 1 &&
       o.x0 < x1 + 1 &&
       o.z1 > z0 - 1 &&
       o.z0 < z1 + 1,
   );
+  /** how high you stand there: on the highest thing under your feet */
+  const ground = (/** @type {number} */ x, /** @type {number} */ z) =>
+    things.reduce(
+      (top, o) =>
+        o.y1 > top && o.y0 < top + STEP_HEIGHT && !beside(o, x, z) ? o.y1 : top,
+      floor,
+    );
+  /** nothing in the way there. Beside a drop or a high step there is always
+   * something, so a way only goes up and down by steps you can take. */
+  const free = (
+    /** @type {number} */ x,
+    /** @type {number} */ z,
+    /** @type {number} */ room,
+  ) => {
+    const high = ground(x, z);
+    return !things.some(
+      (o) =>
+        o.y1 > high + STEP_HEIGHT &&
+        o.y0 < high + BODY_HEIGHT &&
+        beside(o, x, z) < BODY_RADIUS + room,
+    );
+  };
   return (/** @type {number} */ x, /** @type {number} */ z, room = 0.03) =>
     x > x0 &&
     x < x1 &&
     z > z0 &&
     z < z1 &&
-    !things.some((o) => beside(o, x, z) < BODY_RADIUS + room);
+    (uneven
+      ? free(x, z, room)
+      : !things.some((o) => beside(o, x, z) < BODY_RADIUS + room));
 }
 /** can you walk straight from one spot to another? */
 function straight(

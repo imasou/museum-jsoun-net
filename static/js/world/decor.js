@@ -10,7 +10,9 @@ import * as THREE from "three";
 import { flameMat } from "./lamps.js";
 import { box, cloth, ironMat, paint, timberMat } from "./materials.js";
 import { bake } from "./merge.js";
+import { furnishCistern } from "./cistern.js";
 import * as furniture from "./furniture.js";
+import { isCistern } from "./plans.js";
 import { cyl, mesh } from "./solids.js";
 import { Tiles, boards, shades } from "./tiles.js";
 
@@ -218,7 +220,7 @@ function layFloor({ hue, w, b, base, height, rings, half }) {
 
 // ---- the room ---------------------------------------------------------------------------
 /** puts things on one floor and keeps their meshes */
-class Room {
+export class Room {
   /** @type {THREE.Mesh[]} */ things = [];
   /** @param {Floor} floor @param {Block} solid */
   constructor(floor, solid) {
@@ -265,21 +267,7 @@ function panel(room) {
     h = 1.02;
   /** one stretch of panelling, facing the room @type {(x: number, z: number, long: number, round: number) => void} */
   const stretch = (x, z, long, round) => {
-    const n = Math.max(1, Math.round(long / 0.9));
-    room.place(
-      [
-        box(long, h, 0.05, painted, 0, h / 2, 0),
-        box(long, 0.08, 0.1, timberMat, 0, h, 0.02),
-        box(long, 0.16, 0.09, timberMat, 0, 0.1, 0.02),
-        ...Array.from({ length: n + 1 }, (_, i) =>
-          box(0.09, h, 0.08, painted, (i / n - 0.5) * long, h / 2, 0.02),
-        ),
-      ],
-      x,
-      0,
-      z,
-      round,
-    );
+    room.place(furniture.panelling(long, h, painted), x, 0, z, round);
   };
   const wall = half - 0.02;
   stretch(0, -wall, 2 * half, 0);
@@ -412,9 +400,14 @@ function settleIn(room, p) {
  * @param {import("./lamps.js").LampLight} light
  */
 export function decorate(floor, solid, light) {
-  const room = new Room(floor, solid);
+  const room = new Room(floor, solid),
+    paints = paintsFor(floor.hue);
+  if (isCistern(floor.b, floor.w)) {
+    const extra = furnishCistern(room, paints, panelPaint(floor.hue));
+    return [...bake(room.things, light), ...extra];
+  }
   panel(room);
-  settleIn(room, paintsFor(floor.hue));
+  settleIn(room, paints);
   room.things.push(...layFloor(floor));
   return bake(room.things, light);
 }
@@ -491,15 +484,7 @@ function furnishHub(w, hue, solid) {
     high = 0.76; // under the window sills
   /** panelling from a to b along a wall @type {(a: number, b: number, at: number, round: number) => void} */
   const stretch = (a, b, at, round) => {
-    const [long, n] = [b - a, Math.max(1, Math.round((b - a) / 0.9))];
-    const parts = [
-      box(long, high, 0.05, painted, 0, high / 2, 0),
-      box(long, 0.08, 0.1, timberMat, 0, high, 0.02),
-      box(long, 0.16, 0.09, timberMat, 0, 0.1, 0.02),
-      ...Array.from({ length: n + 1 }, (_, i) =>
-        box(0.09, high, 0.08, painted, (i / n - 0.5) * long, high / 2, 0.02),
-      ),
-    ];
+    const parts = furniture.panelling(b - a, high, painted);
     const [mid, out] = [(a + b) / 2, at];
     if (round === 0 || round === PI) room.place(parts, mid, 0, out, round);
     else room.place(parts, out, 0, mid, round);

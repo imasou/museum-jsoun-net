@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { box, ironMat, paint, paleStoneMat, timberMat } from "./materials.js";
 import { GREENS, Sprays, clump } from "./foliage.js";
+import { isCistern } from "./plans.js";
 import { cone, cyl, mesh, turn } from "./solids.js";
 
 /**
@@ -45,6 +46,12 @@ const DOOR = /** @type {Opening} */ ({
   look: "door",
   bare: true,
 });
+/** the cistern: one big window over its channel, and small ones high up */
+const CISTERN = {
+  north: [{ ...arch(0, 3.2, 2, 2.75), bare: false }],
+  ...{ east: [round(-6.9, 1.1, 3.2), round(6.9, 1.1, 3.2)] },
+  west: [round(-6.9, 1.1, 3.2), round(6.9, 1.1, 3.2)],
+};
 const ORDER = [0, 2, 1, 3, 0, 1, 2, 3, 1, 0, 3, 2];
 const SIDES = { south: 0, east: 3, north: 5, west: 8 };
 
@@ -52,6 +59,7 @@ const SIDES = { south: 0, east: 3, north: 5, west: 8 };
  * only its door @param {Side} side @param {number} b @param {number} w */
 export function openings(side, b, w) {
   if (side === "south") return [DOOR];
+  if (isCistern(b, w)) return CISTERN[side];
   const list = side === "east" ? OPEN : ENDS;
   return list[ORDER[(w * 5 + b * 5 + SIDES[side]) % ORDER.length]];
 }

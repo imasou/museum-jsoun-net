@@ -45,6 +45,8 @@ import {
 import { lifts } from "./lifts.js";
 import { worlds } from "./place.js";
 import { roofTile } from "./roof.js";
+import { LIGHTS, STANDS, buildCistern } from "./cistern.js";
+import { isCistern, standsOf } from "./plans.js";
 
 /** @typedef {import("./bumps.js").Solid} Solid */
 /**
@@ -56,7 +58,7 @@ export const loci = [];
 const found = ROOMS.map(() => []);
 /** where each room is, in the order of ROOMS, its door, what is drawn with its
  * items and the lamplight there
- * @type {{ x0: number, x1: number, z0: number, z1: number, y: number, door: { x: number, y: number, z: number, yaw: number }, group: THREE.Group, light: import("./lamps.js").LampLight }[]} */
+ * @type {{ x0: number, x1: number, z0: number, z1: number, y: number, door: { x: number, y: number, z: number, yaw: number }, group: THREE.Group, light: import("./lamps.js").LampLight, uneven: boolean }[]} */
 export const rooms = [];
 /** the floor (index into ROOMS) of building b, week w, or -1 */
 export const floorIndex = (/** @type {number} */ b, /** @type {number} */ w) =>
@@ -270,24 +272,26 @@ export function showFloors(/** @type {number} */ y, /** @type {number} */ b) {
 /**
  * @param {any} l
  * @param {number} k
- * @param {{ room: any, i: number, base: number }} where
+ * @param {{ room: any, i: number, base: number, stand?: import("./cistern.js").Stand }} where
  */
-function placeLocus(l, k, { room, i, base }) {
-  const [ox, oz, cx, cz] = spot(k, room.loci.length);
-  const px = ox,
-    pz = oz;
+function placeLocus(l, k, { room, i, base, stand }) {
+  const [px, pz, cx, cz] = stand
+    ? [stand.x, stand.z, ...stand.to]
+    : spot(k, room.loci.length);
   const dx = cx - px,
     dz = cz - pz,
     len = Math.hypot(dx, dz);
   const sx = px + (dx / len) * READ_AT,
     sz = pz + (dz / len) * READ_AT,
-    yaw = Math.atan2(sx - px, sz - pz);
-  const g = makeTable();
-  g.position.set(px, base, pz);
-  g.rotation.y = yaw + (((k * 53 + i * 29) % 9) - 4) * 0.04; // tables a little askew
+    yaw = Math.atan2(sx - px, sz - pz),
+    lvl = base + (stand?.up ?? 0),
+    high = stand?.high ?? TABLE_HEIGHT;
+  const g = stand ? new THREE.Group().add(...stand.parts()) : makeTable();
+  g.position.set(px, lvl, pz);
+  g.rotation.y = yaw + (stand ? 0 : (((k * 53 + i * 29) % 9) - 4) * 0.04); // tables a little askew
   const color = hex(l.color ?? PALETTE[(i * 7 + k) % PALETTE.length]);
   const obj = makeObj(l.shape, color);
-  obj.position.y = TABLE_HEIGHT;
+  obj.position.y = high;
   obj.rotation.y = (((k * 37 + i * 17) % 11) - 5) * 0.05; // the item faces the reader (the table already does), a little askew
   g.add(obj);
   const tall = new THREE.Box3()
@@ -295,7 +299,7 @@ function placeLocus(l, k, { room, i, base }) {
       .getSize(new THREE.Vector3()).y,
     eye = Math.max(1.15, tall + 0.55);
   itemsOn(base).add(g);
-  solid(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5, base, base + TABLE_HEIGHT);
+  solid(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5, base, lvl + high);
   const rec = {
     ...l,
     color,
@@ -309,11 +313,11 @@ function placeLocus(l, k, { room, i, base }) {
     sz,
     yaw,
     g,
-    lvl: base,
+    lvl,
     vx: sx,
     vz: sz,
     // eye above the table, higher for a tall object, looking at its middle
-    vy: base + TABLE_HEIGHT + eye,
+    vy: lvl + high + eye,
     vp: -Math.atan2(eye - tall / 2, READ_AT),
     middle: new THREE.Vector3(), // of the object; mergeItems measures it
   };
@@ -545,7 +549,9 @@ function wing(b, k, look) {
   /** @type {import("./decor.js").Floor[]} */
   const floors = weeks.map((w, f) => ({
     ...{ hue: look.hue, b, w, base: f * FLOOR_HEIGHT, height: HALL_HEIGHT },
-    rings: ringsFor(MODULES[b]?.weeks[w]?.loci.length ?? 0),
+    rings: isCistern(b, w)
+      ? LIGHTS
+      : ringsFor(MODULES[b]?.weeks[w]?.loci.length ?? 0),
     half: HALL_INNER,
   }));
   const roofLamp = { x: 0, y: n * FLOOR_HEIGHT + 2.8, z: 0, power: 3 };
@@ -568,7 +574,7 @@ function wing(b, k, look) {
       ...{ x0: Math.min(ax, bx), x1: Math.max(ax, bx) },
       ...{ z0: Math.min(az, bz), z1: Math.max(az, bz), y },
       door: { x: dx, y, z: dz, yaw: (spot.quarter * Math.PI) / 2 },
-      ...{ group: floorItems[at].group, light },
+      ...{ group: floorItems[at].group, light, uneven: isCistern(b, floor.w) },
     };
     furnishLater(floor, spot, turn, light, at);
   });
@@ -626,6 +632,20 @@ function wingFloor({ b, w, base }, look) {
   const i = floorIndex(b, w),
     room = ROOMS[i],
     group = itemsOn(base);
+  if (isCistern(b, w)) {
+    // the board is over the door, where the window is not
+    const board = new THREE.Group();
+    if (look.sign) board.add(look.sign(w + 1, 4.4, 0, 4.42, -HALL_INNER));
+    board.position.y = base;
+    board.rotation.y = Math.PI;
+    group.add(board);
+    still.push(...buildCistern(base, look.hue, solid));
+    const stands = standsOf(b, w);
+    room?.loci.forEach((l, k) =>
+      placeLocus(l, k, { room, i, base, stand: STANDS[stands[k]] }),
+    );
+    return;
+  }
   if (look.sign) group.add(look.sign(w + 1, 7.6, 0, base + 3, -HALL_INNER));
   if (!room) return;
   room.loci.forEach((l, k) => placeLocus(l, k, { room, i, base }));

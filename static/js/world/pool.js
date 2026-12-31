@@ -3,6 +3,7 @@
 // saved/day-night-sky) made small, and the sheet of water that falls into it.
 import * as THREE from "three";
 import { GRAVITY } from "../core/orbit.js";
+import { U_WAKE } from "../core/config.js";
 import { U_CLOUD } from "./clouds.js";
 import { footing, worlds } from "./place.js";
 
@@ -53,6 +54,73 @@ const surfaceMat = (/** @type {number} */ r, /** @type {number} */ foot) =>
       gl_FragColor = vec4(col, 1.0);
     }`,
   });
+/** the bright net that waves draw on whatever is under or over them */
+const NET_GLSL = `${NOISE_GLSL}
+    float net(vec2 p, float t) {
+      vec2 q = p + 0.7 * vec2(fbm(p * 0.9 + t * 0.13), fbm(p * 0.9 - t * 0.11 + 4.0));
+      float a = 1.0 - abs(2.0 * noise(q * 1.7 + t * 0.21) - 1.0), b = 1.0 - abs(2.0 * noise(q * 2.3 - t * 0.17 + 9.0) - 1.0);
+      return pow(a * b, 3.0);
+    }`;
+const indoors = (/** @type {string} */ body, /** @type {any} */ uniforms) =>
+  new THREE.ShaderMaterial({
+    uniforms: { time: U_CLOUD.cloudTime, wake: U_WAKE, ...uniforms },
+    vertexShader: `varying vec2 at; varying vec3 toYou;
+    void main() {
+      at = position.xz; vec4 p = modelMatrix * vec4(position, 1.0);
+      toYou = (vec4(cameraPosition - p.xyz, 0.0) * modelMatrix).xyz;
+      gl_Position = projectionMatrix * viewMatrix * p;
+    }`,
+    fragmentShader: `uniform float time, wake; uniform vec2 size, flow; varying vec2 at; varying vec3 toYou;
+    ${NET_GLSL}
+    void main() { ${body} }`,
+    ...{ transparent: true, depthWrite: false },
+  });
+const flat = (/** @type {number} */ w, /** @type {number} */ d) =>
+  new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
+/** clear water in a basin indoors, w by d; `flow`: which way it runs, in m/s
+ * @param {number} w @param {number} d @param {[number, number]} [flow] */
+export function indoorWater(w, d, flow = [0, 0]) {
+  const mat = indoors(
+    `vec2 p = at - flow * time;
+      vec3 V = normalize(toYou); float e = 0.06;
+      vec2 slope = 0.05 * vec2(fbm(p * 2.2 + vec2(e, time * 0.4)) - fbm(p * 2.2 + vec2(-e, time * 0.4)), fbm(p * 2.2 + vec2(0.0, time * 0.4 + e)) - fbm(p * 2.2 + vec2(0.0, time * 0.4 - e))) / e;
+      vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+      float edge = min(size.x * 0.5 - abs(at.x), size.y * 0.5 - abs(at.y));
+      vec3 col = mix(vec3(0.015, 0.17, 0.2), vec3(0.06, 0.36, 0.37), exp(-edge * 0.8));
+      col += vec3(0.3, 0.6, 0.52) * net(p * 0.8, time * 2.0) * 0.5;
+      float f = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 4.0);
+      col = mix(col, vec3(0.62, 0.5, 0.36) * (0.35 + 0.65 * wake), f * 0.75);   // the lit room above, at grazing angles
+      vec3 back = reflect(-V, n);
+      col += wake * vec3(1.0, 0.72, 0.42) * pow(max(dot(back, normalize(vec3(0.25, 0.8, -0.5))), 0.0), 90.0) * 0.7;
+      col += 0.16 * smoothstep(0.07, 0.0, edge + 0.03 * sin(time * 1.4 + noise(at * 3.0) * 6.0));
+      gl_FragColor = vec4(col, mix(0.72, 0.96, f));`,
+    {
+      size: { value: new THREE.Vector2(w, d) },
+      flow: { value: new THREE.Vector2(...flow) },
+    },
+  );
+  const m = new THREE.Mesh(flat(w, d), mat);
+  m.renderOrder = 4;
+  m.userData.moves = true;
+  return m;
+}
+/** the light that water throws on a ceiling, w by d */
+export function ripplesOver(/** @type {number} */ w, /** @type {number} */ d) {
+  const mat = indoors(
+    `vec2 far = abs(at) / (size * 0.5);
+      float fade = (1.0 - smoothstep(0.35, 1.0, far.x)) * (1.0 - smoothstep(0.35, 1.0, far.y));
+      gl_FragColor = vec4(vec3(0.62, 0.95, 0.85) * net(at * 0.62, time * 1.6) * fade * (0.3 + 0.7 * wake) * 0.75, 1.0);`,
+    {
+      size: { value: new THREE.Vector2(w, d) },
+      flow: { value: new THREE.Vector2() },
+    },
+  );
+  mat.blending = THREE.AdditiveBlending;
+  const m = new THREE.Mesh(flat(w, d).rotateX(Math.PI), mat);
+  m.renderOrder = 4;
+  m.userData.moves = true;
+  return m;
+}
 /** @param {import("./place.js").Planet} p @param {{ x: number, z: number }} o */
 function lay(p, { x, z }, high = 0, /** @type {THREE.Mesh} */ m) {
   const { at, up, q } = footing(p, x, z);
