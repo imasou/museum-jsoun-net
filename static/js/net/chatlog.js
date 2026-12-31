@@ -6,6 +6,15 @@ const LIMIT = 100;
  */
 const lines = [];
 
+// a saved change reloads the page: the chat comes along, in this tab only
+const KEPT = "palace-chat";
+const kept = sessionStorage.getItem(KEPT);
+sessionStorage.removeItem(KEPT);
+if (kept) lines.push(...JSON.parse(kept));
+addEventListener("palace:reload", () =>
+  sessionStorage.setItem(KEPT, JSON.stringify(lines)),
+);
+
 export const chatLines = () => lines.slice();
 
 /**
@@ -30,6 +39,7 @@ const valid = (
  * @param {any[]} older
  */
 export function recordHistory(older) {
+  if (kept) return; // we still have our own
   const clean = older.filter(valid).slice(-50);
   lines.unshift(...clean.map(({ name, text }) => ({ name, text })));
   while (lines.length > LIMIT) lines.shift();

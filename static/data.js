@@ -1,7 +1,9 @@
 // @ts-check
 // The shared palace from the server, or the built-in sample when there is none.
-import { MODULES as SAMPLE } from "./content.js";
 import { asModules, floorsOf } from "./modules.js";
+
+// the built-in palace, fetched only when the server does not send one
+const sample = async () => (await import("./content.js")).MODULES;
 
 /** which state of the palace this page holds: a save made from an older one is refused */
 export let VERSION = "";
@@ -12,9 +14,9 @@ async function load() {
     const reply = await fetch("/api/palace");
     const saved = reply.ok && asModules(await reply.json());
     VERSION = reply.headers.get("Palace-Version") ?? "";
-    return saved || SAMPLE;
+    return saved || (await sample());
   } catch (e) {
-    return SAMPLE; // no server: a plain static preview
+    return sample(); // no server: a plain static preview
   }
 }
 

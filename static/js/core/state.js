@@ -36,7 +36,7 @@ export const state = {
   tier: 0,
 };
 
-// the z key: hold to zoom (binoculars), release to unzoom
+// the c key: hold to zoom (binoculars), release to unzoom
 /**
  * @param {boolean} hold
  */

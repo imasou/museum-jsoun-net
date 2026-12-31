@@ -3,7 +3,7 @@
 import { VERSION } from "../../data.js";
 import { select } from "../core/config.js";
 import { SHAPES, fixColours, hueFor } from "../../modules.js";
-import { fromText, toText } from "../net/format.js";
+import { fromText, textProblem, toText } from "../net/format.js";
 import { fillShapes, stepShape } from "../ui/shapes.js";
 import { typeset } from "../ui/tex.js";
 import "../ui/theme.js";
@@ -158,7 +158,9 @@ function readText() {
 }
 field.mode.addEventListener("click", () => {
   if (!readText()) return;
-  note.textContent = "";
+  const why = text.hidden ? textProblem(draft.modules) : "";
+  note.textContent = why;
+  if (why) return;
   text.hidden = !text.hidden;
   select("#tree").hidden = !text.hidden;
   field.undo.hidden = !text.hidden;

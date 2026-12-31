@@ -6,7 +6,6 @@ import { player, put } from "../player/physics.js";
 import { select } from "../core/config.js";
 import { addPeer, peerCount, peerIds, removePeer } from "./peers.js";
 import { handleE2EMessage, setMyId } from "./e2e.js";
-import { reconcile } from "./prediction.js";
 import { shove } from "../loop/movement.js";
 
 /**
@@ -48,6 +47,8 @@ export const isConnected = () => connected;
 
 // change the username: kept in this browser and told to the server
 let current = "guest";
+/** why the server turned us away, while it does */
+let refusal = "";
 export const myName = () => current;
 
 /**
@@ -70,7 +71,11 @@ export function send(message) {
 // come back to the same spot after the palace is rebuilt
 /** back from a reload after a saved edit, or from a lost connection: stay where we were */
 let returning = false;
-function reload() {
+/** @param {number} [by] whose save caused it */
+function reload(by) {
+  // open forms and the chat keep what they hold (editor.js, chatlog.js)
+  const own = by !== undefined && by === myId;
+  dispatchEvent(new CustomEvent("palace:reload", { detail: { own } }));
   sessionStorage.setItem("palace-spot", JSON.stringify(player));
   location.reload();
 }
@@ -107,7 +112,6 @@ function simple(message) {
     shove(message); // our own physics carries it out
   else if (message.type === "e2e_key" || message.type === "e2e_chat")
     handleE2EMessage(message);
-  else if (message.type === "reconciled") reconcile(message, message.seq);
   else return false;
   return true;
 }
@@ -122,6 +126,7 @@ function receive(message) {
     }
     steerClock(message.now - Date.now()); // includes any time command
     connected = true;
+    refusal = "";
     note(`${myName()} joined`); // so you see your own arrival too
     if (message.you && !returning) {
       // the server picks where we appear: take only the position and facing
@@ -150,7 +155,7 @@ function receive(message) {
   }
   if (message.type === "time") steerClock(message.now - Date.now());
   // plaintext chat removed; E2E only
-  if (message.type === "changed") reload();
+  if (message.type === "changed") reload(message.by);
   if (message.type === "refused") {
     dispatchEvent(
       new CustomEvent("palace:refused", { detail: { why: message.why } }),
@@ -199,7 +204,10 @@ function connect(name) {
   socket.addEventListener("close", (e) => {
     console.warn("[live] WebSocket closed:", e.code, e.reason);
     connected = false;
-    if (!leaving) setTimeout(() => connect(current), 3000);
+    const refused = e.code === 4001;
+    if (refused && refusal !== e.reason) note(e.reason);
+    if (refused) refusal = e.reason;
+    if (!leaving) setTimeout(() => connect(current), refused ? 30000 : 3000);
   });
 }
 
@@ -222,7 +230,7 @@ function tick() {
   const live = socket?.readyState === WebSocket.OPEN;
   select("#online").textContent = live
     ? `online: ${peerCount() + 1}`
-    : "offline (no server)";
+    : `offline (${refusal || "no server"})`;
 }
 
 function start() {

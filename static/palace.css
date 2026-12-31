@@ -58,6 +58,7 @@ body {
   color: var(--fg);
   font: 0.9rem/1.7 var(--mono);
   overflow: hidden;
+  touch-action: manipulation; /* two quick taps are two taps, not a zoom */
 }
 #c {
   position: fixed;

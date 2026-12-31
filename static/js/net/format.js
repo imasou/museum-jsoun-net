@@ -22,6 +22,31 @@ const item = (/** @type {Locus} */ l) =>
     .filter(Boolean)
     .join("\n");
 
+/** what in an item the text form would change or refuse, or "" */
+function misfit(/** @type {Locus} */ l) {
+  if ([l.title, l.image, l.recall].some((v) => String(v ?? "").includes("\n")))
+    return "a line break";
+  if (l.title.includes("|")) return "a | in its title";
+  if (/^\s*(#|picture:|recall:)/i.test(l.title))
+    return "a title that starts like a heading or a field";
+  return "";
+}
+
+/**
+ * Why this palace cannot be edited as text without changing it, or "".
+ * @param {Module[]} modules
+ */
+export function textProblem(modules) {
+  for (const m of modules)
+    for (const w of m.weeks)
+      for (const l of w.loci) {
+        const why = misfit(l);
+        if (why)
+          return `edit as text would change “${l.title}” (${m.name}, ${w.name}): it has ${why}`;
+      }
+  return "";
+}
+
 /** @param {Module[]} modules */
 export function toText(modules) {
   return modules

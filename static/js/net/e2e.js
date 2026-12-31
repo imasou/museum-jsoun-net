@@ -300,6 +300,3 @@ export async function fingerprint(peerId) {
     bytesToHex(new Uint8Array(hash).slice(0, 6)).match(/.{4}/g)?.join(" ") ?? ""
   );
 }
-
-// Export for debugging
-export { myId, myPublicKeyRaw, peerPublicKeys, sharedSecrets };
