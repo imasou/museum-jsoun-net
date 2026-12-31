@@ -47,8 +47,9 @@ import { roofTile } from "./roof.js";
 export const loci = [];
 /** the items of each room as they are made @type {any[][]} */
 const found = ROOMS.map(() => []);
-/** where each room is, in the order of ROOMS, and its door
- * @type {{ x0: number, x1: number, z0: number, z1: number, y: number, door: { x: number, y: number, z: number, yaw: number } }[]} */
+/** where each room is, in the order of ROOMS, its door, what is drawn with its
+ * items and the lamplight there
+ * @type {{ x0: number, x1: number, z0: number, z1: number, y: number, door: { x: number, y: number, z: number, yaw: number }, group: THREE.Group, light: import("./lamps.js").LampLight }[]} */
 export const rooms = [];
 /** the floor (index into ROOMS) of building b, week w, or -1 */
 export const floorIndex = (/** @type {number} */ b, /** @type {number} */ w) =>
@@ -554,13 +555,15 @@ function wing(b, k, look) {
     const [ax, az] = turn(-HALL_INNER, -HALL_INNER),
       [bx, bz] = turn(HALL_INNER, HALL_INNER),
       [dx, dz] = turn(0, HALL_INNER - 1.2);
-    const y = spot.y + floor.base;
+    const y = spot.y + floor.base,
+      at = floorItems.length - n + f;
     rooms[i] = {
       ...{ x0: Math.min(ax, bx), x1: Math.max(ax, bx) },
       ...{ z0: Math.min(az, bz), z1: Math.max(az, bz), y },
       door: { x: dx, y, z: dz, yaw: (spot.quarter * Math.PI) / 2 },
+      ...{ group: floorItems[at].group, light },
     };
-    furnishLater(floor, spot, turn, light, floorItems.length - n + f);
+    furnishLater(floor, spot, turn, light, at);
   });
   const out = HALL_HALF + WALL_THICKNESS / 2 + 1.1;
   keep([boxSolid(-out, -out, out, out, -1, 1)], spot, turn, covered[b + 1]);

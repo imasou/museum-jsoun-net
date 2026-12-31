@@ -9,6 +9,7 @@ import { roomOf } from "../player/physics.js";
 import { target } from "../ui/aim.js";
 import { carryHint, carrying } from "../ui/carry.js";
 import { typeset } from "../ui/tex.js";
+import { isCovered } from "../world/sheets.js";
 
 let shown = "";
 
@@ -22,6 +23,8 @@ function hintFor(item, reading) {
     const what = carryHint(item);
     return IS_TOUCH || !what ? what : `click · ${what}`;
   }
+  if (item && isCovered(item))
+    return IS_TOUCH ? "tap to recall it" : "click to recall it";
   if (item) return IS_TOUCH ? item.title : `click to read · ${item.title}`;
   if (document.body.classList.contains("sit"))
     return IS_TOUCH ? "tap to sit down" : "click to sit down";

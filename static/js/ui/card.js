@@ -9,7 +9,8 @@ import { hallOf } from "../world/halls.js";
 import { state } from "../core/state.js";
 import { lockIn, unlock } from "../player/mouse.js";
 import { typeset } from "./tex.js";
-import { dueNow, grade, inRoute, preview, saveScope, scope } from "./study.js";
+import { grade, inRoute, preview, saveScope, scope, toStudy } from "./study.js";
+import { coverAll, covering, drop, lift } from "../world/sheets.js";
 
 // ---- maths: $…$ inline and $$…$$ on its own line, drawn by KaTeX ----------------------
 // ---- card, travel --------------------------------------------------------------------
@@ -31,10 +32,10 @@ export function open(l, travel) {
   const was = card.classList.contains("on");
   state.current = l;
   select("#c-meta").textContent = `${l.room} · ${l.k}/${l.of}`;
-  typeset(select("#c-title"), l.title);
+  if (covering()) drop(l);
   select("#c-image").textContent = l.image ?? "";
   typeset(select("#c-recall"), l.recall);
-  card.classList.toggle("answer", !scope.study);
+  showAnswer(!scope.study);
   showDue();
   card.classList.add("on");
   state.grace = performance.now() + 500;
@@ -74,8 +75,18 @@ export function nav(d) {
 }
 
 // ---- studying: hide the answer, recall, reveal, grade ---------------------------------
+/** show the answer, or only what you have to go by: the title, or under a sheet
+ * not even that @param {boolean} on */
+function showAnswer(on) {
+  card.classList.toggle("answer", on);
+  state.recalling = !on;
+  typeset(
+    select("#c-title"),
+    on || !covering() ? state.current.title : "what is under this sheet?",
+  );
+}
 function showDue() {
-  const n = dueNow(state.current).length;
+  const n = toStudy(state.current).length;
   select("#c-due").textContent = scope.study ? `${n} due` : "";
   card.classList.toggle("study", scope.study);
   if (!state.current) return;
@@ -85,18 +96,19 @@ function showDue() {
   });
 }
 export function reveal() {
-  if (scope.study && card.classList.contains("on"))
-    card.classList.add("answer");
+  if (!state.recalling || !card.classList.contains("on")) return;
+  if (covering()) lift(state.current);
+  showAnswer(true);
 }
 /** @param {number} g 0 again, 1 hard, 2 good, 3 easy */
 export function rate(g) {
   const l = state.current;
   if (!scope.study || !l || !card.classList.contains("answer")) return;
   grade(l, g);
-  const next = dueNow(l)[0];
+  if (g === 0 && covering()) drop(l);
+  const next = toStudy(l)[0];
   if (next) open(next, true);
   else {
-    card.classList.add("answer");
     showDue();
     select("#c-due").textContent = "nothing due here: well done";
   }
@@ -112,6 +124,8 @@ const scopeSelect = /** @type {HTMLSelectElement} */ (select("#c-scope")),
 export function syncStudy() {
   scopeSelect.value = scope.mode;
   studyBox.checked = scope.study;
+  coverAll(scope.study && scope.cover);
+  if (state.current) showAnswer(!state.recalling);
   showDue();
 }
 syncStudy();
@@ -123,7 +137,8 @@ scopeSelect.onchange = () => {
 studyBox.onchange = () => {
   scope.study = studyBox.checked;
   saveScope();
-  const next = scope.study && dueNow(state.current)[0];
+  coverAll(scope.study && scope.cover);
+  const next = scope.study && toStudy(state.current)[0];
   if (next && card.classList.contains("on")) open(next, true);
   else if (state.current) open(state.current, false);
 };

@@ -9,8 +9,8 @@ import { state } from "../core/state.js";
 import { card } from "./elements.js";
 import { open, syncStudy } from "./card.js";
 import {
-  dueNow,
   exportCards,
+  firstOf,
   importCards,
   reset,
   saveScope,
@@ -36,7 +36,7 @@ function start(notes) {
   saveScope();
   syncStudy();
   panel.hidden = true;
-  open(dueNow(notes[0])[0] ?? notes[0], true);
+  open(firstOf(notes), true);
 }
 
 /**
@@ -49,6 +49,20 @@ function studyThis(m, w) {
   if (!notes.length) return;
   scope.mode = w === undefined ? "module" : "week";
   start(notes);
+}
+
+// ---- how to study ----------------------------------------------------------------------
+for (const [id, name] of /** @type {const} */ ([
+  ["#study-cover", "cover"],
+  ["#study-shuffle", "shuffle"],
+])) {
+  const box = /** @type {HTMLInputElement} */ (select(id));
+  box.checked = scope[name];
+  box.onchange = () => {
+    scope[name] = box.checked;
+    saveScope();
+    syncStudy();
+  };
 }
 
 // ---- ticking the weeks to study -------------------------------------------------------

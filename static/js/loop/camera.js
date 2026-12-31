@@ -15,7 +15,21 @@ import { body, inspect, player, stance, wrap } from "../player/physics.js";
 import { post } from "../view/panini.js";
 import { updateRenderTargetForZoom } from "../view/quality.js";
 
-let focus = 0;
+let focus = 0,
+  close = 0; // how far you lean in to it: not until you see the answer
+const BACK = { away: 3.7, high: 2.25 }; // metres from the table and above the floor
+/**
+ * Where an item is seen from while you try to recall it: some steps back, so that
+ * you see the place it is in, which is what is to bring it back.
+ * @param {{ px: number, pz: number, yaw: number, lvl: number, middle: THREE.Vector3 }} item
+ */
+const fromAfar = ({ px, pz, yaw, lvl, middle }) => ({
+  vx: px + Math.sin(yaw) * BACK.away,
+  vy: lvl + BACK.high,
+  vz: pz + Math.cos(yaw) * BACK.away,
+  yaw,
+  vp: Math.atan2(middle.y - lvl - BACK.high, BACK.away),
+});
 /** the way up as it is shown: over a ledge it follows yours in a moment */
 const shown = { up: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() },
   yours = new THREE.Vector3(),
@@ -55,12 +69,13 @@ const up = new THREE.Quaternion(),
 function followItem(dt) {
   const item = state.current;
   if (!item) return;
-  const k = 1 - Math.exp(-7 * dt);
-  inspect.x += (item.vx - inspect.x) * k;
-  inspect.y += (item.vy - inspect.y) * k;
-  inspect.z += (item.vz - inspect.z) * k;
-  inspect.yaw += wrap(item.yaw - inspect.yaw) * k;
-  inspect.pitch += (item.vp - inspect.pitch) * k;
+  const k = 1 - Math.exp(-7 * dt),
+    { vx, vy, vz, yaw, vp } = state.recalling ? fromAfar(item) : item;
+  inspect.x += (vx - inspect.x) * k;
+  inspect.y += (vy - inspect.y) * k;
+  inspect.z += (vz - inspect.z) * k;
+  inspect.yaw += wrap(yaw - inspect.yaw) * k;
+  inspect.pitch += (vp - inspect.pitch) * k;
 }
 
 // zoom in and slide the picture so the object sits in the free half
@@ -71,8 +86,10 @@ let lastZoom = 1;
  * @param {number} dt
  */
 function frameItem(reading, dt) {
-  focus += ((reading ? 1 : 0) - focus) * (1 - Math.exp(-8 * dt));
-  const focusZoom = 1 + FOCUS_ZOOM * focus;
+  const k = 1 - Math.exp(-8 * dt);
+  focus += ((reading ? 1 : 0) - focus) * k;
+  close += ((reading && !state.recalling ? 1 : 0) - close) * k;
+  const focusZoom = 1 + FOCUS_ZOOM * close;
   const effectiveZoom = state.zoom * focusZoom;
   post.uniforms.zoom.value = effectiveZoom;
   // update render target size when zoom changes

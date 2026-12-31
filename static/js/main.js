@@ -55,6 +55,7 @@ import { currentTime, getMyId, send } from "./net/live.js";
 import { player, stance } from "./player/physics.js";
 import { buildNext, done, showFloors } from "./world/halls.js";
 import { moveGhost } from "./ui/ghost.js";
+import { moveSheets } from "./world/sheets.js";
 import "./ui/editor.js";
 import "./player/combat.js";
 import "./ui/commands.js";
@@ -213,6 +214,7 @@ function frame(now) {
   moveGhost(dt);
   const moved = updateScenery(dt);
   showFloors(player.y, stance.p.i - 1);
+  moveSheets(dt); // after showFloors
   cull(camera.position); // after showFloors
   growGrass(stance.p);
   aimMark(locked() && !reading && !carrying() && !target());

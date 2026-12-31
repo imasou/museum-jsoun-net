@@ -91,6 +91,8 @@ A palace is a list of **modules**, each with a list of **weeks**, each with a li
 
 The stairs stand back to back along the east wall, and the corner towers hold launchers that send you up or down (`lifts.js`, `launch.js`). A board over the door names the module, and one on each floor's north wall names the week, in the module's colour (the slider on the edit page). Rooms take turns as a library, a sitting room and a potion kitchen (`decor.js`, `furniture.js`). The world looks natural and the objects of the notes look like toys. Fire, smoke and sparks are pictures that turn to face you (`fire.js`). Lamplight is worked out once for each corner of every mesh (`lamps.js`), so it costs little to draw.
 
+Studying goes along the route from where you are, with the notes you just failed at the end; it can be shuffled (`ui/study.js`). Until you ask for the answer the camera stands back, so you see the place the note is in. The objects can also be covered with sheets, so that you have only the place to go by (`sheets.js`).
+
 Items stand on tables round each floor, clockwise from the door, with gaps for the door and the stairs; the order of the items on a floor is the route. Only the floors next to you have their items drawn. Limits: 8 modules, 14 weeks a module, 30 items a week.
 
 A palace saved before modules (a list of rooms) still loads: each old room becomes a module with one week. It is saved in the new shape (storage key `modules`) the next time something is edited, and the old `rooms` entry is left as it was.
