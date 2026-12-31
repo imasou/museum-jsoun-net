@@ -34,7 +34,14 @@ import { boxSolid, castles, covered, roundSolid } from "./bumps.js";
 import { buildingLight } from "./lamps.js";
 import { openings, windowParts } from "./windows.js";
 import { signsFor } from "./signs.js";
-import { decorate, decorateHub, dice, lampsOn, paintsFor } from "./decor.js";
+import {
+  decorate,
+  decorateHub,
+  dice,
+  lampsOn,
+  paintsFor,
+  planked,
+} from "./decor.js";
 import { lifts } from "./lifts.js";
 import { worlds } from "./place.js";
 import { roofTile } from "./roof.js";
@@ -677,6 +684,18 @@ function hubCeiling(/** @type {number} */ w) {
   block(x0, hz1, x1, z1, y0, y1, floorMat); // south of it
   block(x0, hz0, h0, hz1, y0, y1, floorMat); // beside it
   block(h1, hz0, x1, hz1, y0, y1, floorMat);
+  // planks on it and under it, inside the walls
+  const [wide, deep] = [HUB - t, HALL_INNER];
+  for (const [a, b, c, d] of [
+    [-wide, -deep, wide, hz0],
+    [-wide, hz1, wide, deep],
+    [h1, hz0, wide, hz1],
+    [-wide, hz0, h0, hz1],
+  ]) {
+    if (c - a < 0.3 || d - b < 0.3) continue;
+    const area = { x0: a, z0: b, x1: c, z1: d };
+    still.push(planked(area, y1), planked(area, y0, true));
+  }
   // rails along the hole, clear of the top step, and across its far end
   const [r0, r1] = dir < 0 ? [hz0 + 0.6, hz1] : [hz0, hz1 - 0.6];
   railing(h1, r0, h1 + SPINE, r1, y1);
@@ -799,9 +818,11 @@ function hub(b, look) {
   for (let w = 0; w < n; w++) hubFloor(b, w, n, look);
   const span = HALL_HALF + WALL_THICKNESS / 2;
   still.push(box(2 * HUB + 0.6, 0.02, 2 * span, floorMat, 0, 0, 0));
+  const [wide, deep] = [HUB - WALL_THICKNESS / 2, HALL_INNER];
+  still.push(planked({ x0: -wide, z0: -deep, x1: wide, z1: deep }, 0.01));
   const lamps = Array.from({ length: n }, (_, w) => [
-    { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: 3.4, power: 4 },
-    { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: -5, power: 3.6 },
+    { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: 3.4, power: 5.4 },
+    { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: -5, power: 5 },
   ]);
   const over = n * FLOOR_HEIGHT;
   const light = buildingLight(

@@ -24,14 +24,19 @@ export const KINDS = [
   { often: [1, 1, 1], strong: [0, 0, 0], rough: 0, tint: 0 },
   {
     often: [0.09, 0.5, 2.6],
-    strong: [0.26, 0.24, 0.4],
+    strong: [0.13, 0.15, 0.3],
     rough: 0.02,
     tint: 0.16,
   },
-  { often: [0.35, 1.7, 4.5], strong: [0.3, 0.5, 0.4], rough: 0.008, tint: 0.1 },
+  {
+    often: [0.35, 1.7, 4.5],
+    strong: [0.16, 0.34, 0.3],
+    rough: 0.008,
+    tint: 0.1,
+  },
   {
     often: [0.06, 0.3, 1.6],
-    strong: [0.3, 0.16, 0.14],
+    strong: [0.1, 0.07, 0.09],
     rough: 0.01,
     tint: 0.1,
   },

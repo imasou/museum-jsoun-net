@@ -8,7 +8,7 @@ import { halo } from "./fire.js";
 import { rosette, scroll, set } from "./ornament.js";
 import * as THREE from "three";
 import { flameMat } from "./lamps.js";
-import { box, cloth, ironMat, paint, timberMat, woodMat } from "./materials.js";
+import { box, cloth, ironMat, paint, timberMat } from "./materials.js";
 import { bake } from "./merge.js";
 import * as furniture from "./furniture.js";
 import { cyl, mesh } from "./solids.js";
@@ -35,6 +35,8 @@ export const paintsFor = (hue) => ({
   main: cloth(hsl(hue, 0.5, 0.38)),
   pale: cloth(hsl(hue, 0.38, 0.7)),
 });
+/** the painted wood of its panelling @param {number} hue */
+const panelPaint = (hue) => paint(hsl(hue, 0.3, 0.44), "wood");
 /** repeatable random numbers, 0 to 1 @param {number} seed */
 export function dice(seed) {
   let s = Math.imul(seed + 1, 2654435761);
@@ -50,7 +52,7 @@ export const lampsOn = ({ base, rings, half }) => [
     x: x,
     y: base + LAMP_AT + 0.2,
     z,
-    power: 2.4,
+    power: 3.1,
   })),
   { x: -half + 1.1, y: base + 0.8, z: 0, power: 2 },
   ...[-4.25, 4.25].map((x) => ({
@@ -107,8 +109,17 @@ export class Flat {
   }
 }
 
-const FLOOR = shades(new THREE.Color(0xb58c5e), [1, 0.96, 1.04, 0.98]),
-  CEILING = shades(new THREE.Color(0xb8966a), [1, 0.97, 1.02]);
+const FLOOR = shades(new THREE.Color(0xcfa673), [1, 0.96, 1.04, 0.98]),
+  CEILING = shades(new THREE.Color(0xeadfc8), [1, 0.97, 1.02]);
+
+/** planks over a level place in a hall, or under its ceiling
+ * @param {{ x0: number, z0: number, x1: number, z1: number }} area */
+export function planked(area, /** @type {number} */ y, ceiling = false) {
+  const planks = new Tiles();
+  if (ceiling) boards(planks, area, y - 0.005, CEILING, -1, 0.5, 2.1);
+  else boards(planks, area, y + 0.01, FLOOR);
+  return planks.mesh(paint(0xffffff, "wood"), 2);
+}
 
 /** a rug of rings of colour, with `sides` corners */
 function layRug(
@@ -249,18 +260,19 @@ class Room {
 
 /** wood panels low on the walls, beams, and a string of lights @param {Room} room */
 function panel(room) {
-  const { half } = room.floor,
-    h = 0.92;
+  const { half, hue } = room.floor,
+    painted = panelPaint(hue),
+    h = 1.02;
   /** one stretch of panelling, facing the room @type {(x: number, z: number, long: number, round: number) => void} */
   const stretch = (x, z, long, round) => {
     const n = Math.max(1, Math.round(long / 0.9));
     room.place(
       [
-        box(long, h, 0.05, woodMat, 0, h / 2, 0),
+        box(long, h, 0.05, painted, 0, h / 2, 0),
         box(long, 0.08, 0.1, timberMat, 0, h, 0.02),
         box(long, 0.16, 0.09, timberMat, 0, 0.1, 0.02),
         ...Array.from({ length: n + 1 }, (_, i) =>
-          box(0.07, h, 0.08, timberMat, (i / n - 0.5) * long, h / 2, 0.02),
+          box(0.09, h, 0.08, painted, (i / n - 0.5) * long, h / 2, 0.02),
         ),
       ],
       x,
@@ -445,10 +457,10 @@ export function decorateHub(
         [-r, -9.2 - r / 8],
       ];
       carpet.add(ring, y + up, c);
-      if (up < 0.03) carpet.skirt(ring, y + up, 0.024, c);
+      if (up < 0.06) carpet.skirt(ring, y + up, 0.024, c);
     };
-    strip(1.1, 0.025, edge);
-    strip(0.96, 0.034, field);
+    strip(1.1, 0.052, edge);
+    strip(0.96, 0.061, field);
   }
   return [...parts, carpet.mesh()];
 }
@@ -475,6 +487,40 @@ function furnishHub(w, hue, solid) {
     room.place(furniture.plant(kind), x, 0, z);
     room.stop(x, z, 0.8, 0.8, 1);
   }
+  const painted = panelPaint(hue),
+    high = 0.76; // under the window sills
+  /** panelling from a to b along a wall @type {(a: number, b: number, at: number, round: number) => void} */
+  const stretch = (a, b, at, round) => {
+    const [long, n] = [b - a, Math.max(1, Math.round((b - a) / 0.9))];
+    const parts = [
+      box(long, high, 0.05, painted, 0, high / 2, 0),
+      box(long, 0.08, 0.1, timberMat, 0, high, 0.02),
+      box(long, 0.16, 0.09, timberMat, 0, 0.1, 0.02),
+      ...Array.from({ length: n + 1 }, (_, i) =>
+        box(0.09, high, 0.08, painted, (i / n - 0.5) * long, high / 2, 0.02),
+      ),
+    ];
+    const [mid, out] = [(a + b) / 2, at];
+    if (round === 0 || round === PI) room.place(parts, mid, 0, out, round);
+    else room.place(parts, out, 0, mid, round);
+  };
+  stretch(-9.7, 2.2, wall, -PI / 2);
+  stretch(5.8, 9.7, wall, -PI / 2);
+  stretch(5.8, 9.7, -wall, PI / 2);
+  for (const s of [-1, 1]) {
+    const [a, b] = s < 0 ? [-wall, -1.8] : [1.8, wall];
+    if (s > 0) stretch(a, b, -9.7, 0); // the stairs are on the other side
+    stretch(a, b, 9.7, PI);
+  }
+  if (w) stretch(-1.8, 1.8, 9.7, PI);
+  // beams, clear of the stairs
+  for (const z of [-7.2, -2.4, 2.4, 7.2])
+    room.place(
+      [box(wall + 3.2, 0.3, 0.3, timberMat, (wall - 3.2) / 2)],
+      0,
+      4.85,
+      z,
+    );
   room.place(furniture.globe(p), -wall + 0.8, 0, 6.6);
   room.stop(-wall + 0.8, 6.6, 0.9, 0.9, 1);
   return room.things;

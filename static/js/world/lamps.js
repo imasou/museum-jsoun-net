@@ -87,7 +87,7 @@ export function buildingLight(hx, half, floors, outside) {
   return all;
 }
 
-const CANDLE = new THREE.Color(1.0, 0.6, 0.3).multiplyScalar(1.7);
+const CANDLE = new THREE.Color(1.0, 0.7, 0.43).multiplyScalar(1.7);
 /** flames and bulbs, which glow by themselves */
 export const flameMat = new THREE.MeshStandardMaterial({
   color: 0xffc878,

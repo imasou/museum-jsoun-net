@@ -24,6 +24,8 @@ export const post = new THREE.ShaderMaterial({
     "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
   fragmentShader: `
     uniform sampler2D tex; uniform float aspect, d, xe, tm, zoom, expo; uniform vec2 shift; varying vec2 vUv;
+    // what is nearly white keeps its shape: the brightest part bends over slowly
+    vec3 soft(vec3 c) { return mix(c, 1.0 - 0.35 * exp((0.65 - c) / 0.35), step(0.65, c)); }
     void main() {
       float A = d + 1.0;
       vec2 n = vUv * 2.0 - 1.0;
@@ -32,7 +34,7 @@ export const post = new THREE.ShaderMaterial({
       float phi = atan(X, A) + asin(clamp(X * d / sqrt(A * A + X * X), -1.0, 1.0));   // inverse panini
       float c = cos(phi);
       vec2 st = vec2(tan(phi), Y * (d + c) / A / c * aspect) / tm * 0.5 + 0.5;
-      gl_FragColor = linearToOutputTexel(vec4(texture2D(tex, st).rgb * expo, 1.0));
+      gl_FragColor = linearToOutputTexel(vec4(soft(texture2D(tex, st).rgb * expo), 1.0));
     }`,
   depthTest: false,
   depthWrite: false,

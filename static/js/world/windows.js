@@ -3,7 +3,8 @@
 // of four arrangements, never the one below it, so a tower does not repeat
 // itself like a block of flats.
 import * as THREE from "three";
-import { box, ironMat, paleStoneMat, timberMat } from "./materials.js";
+import { box, ironMat, paint, paleStoneMat, timberMat } from "./materials.js";
+import { GREENS, Sprays, clump } from "./foliage.js";
 import { cone, cyl, mesh, turn } from "./solids.js";
 
 /**
@@ -183,6 +184,60 @@ function bars({ w, h, look }) {
   return parts;
 }
 
+/** shutters folded back on the wall outside, where a window is wide enough
+ * @param {Opening} o @param {THREE.Material} painted */
+function shutters({ w, h, look }, painted) {
+  if (look === "round" || w < 1.3) return [];
+  const wide = Math.min(0.78, w * 0.32),
+    tall = look === "wide" ? h - 0.7 : h - w * 0.55,
+    parts = [];
+  for (const s of [-1, 1]) {
+    const x = s * (w / 2 + 0.2 + wide / 2);
+    parts.push(box(wide, tall, 0.07, painted, x, tall / 2, 0.4));
+    for (const y of [0.16, tall * 0.5, tall - 0.16])
+      parts.push(box(wide - 0.04, 0.11, 0.05, painted, x, y, 0.45));
+    parts.push(
+      cyl(0.035, 0.06, ironMat, x - s * wide * 0.4, tall * 0.42, 0.47),
+    );
+  }
+  return parts;
+}
+const PETALS = [0xe0566b, 0xf2b8c6, 0xfaf3e4, 0xf0b64a].map((c) => paint(c));
+/** a box of flowers under a big window @param {Opening} o @param {THREE.Material} painted */
+function windowBox({ c, w, y, look }, painted) {
+  if (look === "round" || w < 2 || y < 0.8) return [];
+  const long = w + 0.1,
+    roll = dice(c * 7 + w * 3 + y),
+    leaves = new Sprays(),
+    n = Math.round(long / 0.3),
+    /** @type {THREE.Mesh[]} */
+    parts = [
+      box(long, 0.28, 0.3, painted, 0, -0.22, 0.64),
+      box(long + 0.08, 0.06, 0.36, painted, 0, -0.07, 0.64),
+    ];
+  for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) / n - 0.5) * (long - 0.1),
+      at = new THREE.Vector3(x, 0.02 + roll() * 0.06, 0.66);
+    clump(leaves, at, 0.15, GREENS[i % 2], roll, 0.2, 0.6);
+    for (let k = 0; k < 3; k++) {
+      const bloom = mesh(
+        BLOOM,
+        PETALS[Math.floor(roll() * 2 + (c < 0 ? 0 : 2))],
+        x + (roll() - 0.5) * 0.26,
+        0.12 + roll() * 0.14,
+        0.7 + roll() * 0.14,
+      );
+      bloom.scale.setScalar(0.05 + roll() * 0.03);
+      parts.push(bloom);
+    }
+  }
+  return [...parts, leaves.sprays()];
+}
+const BLOOM = new THREE.IcosahedronGeometry(1, 0);
+/** repeatable random numbers, 0 to 1 @param {number} seed */
+const dice = (seed) => () =>
+  Math.abs(Math.sin((seed += 12.9898) * 43.7585)) % 1;
+
 /** a curtain in folds, tied back towards the wall */
 function drape(
   /** @type {number} */ x,
@@ -230,7 +285,7 @@ function curtains({ w, h, look }, cloth) {
  * @param {Opening} o
  * @param {{ main: THREE.Material, cloth: THREE.Material }} paints
  */
-export function windowParts(o, { cloth }) {
+export function windowParts(o, { main, cloth }) {
   if (o.look === "door") {
     const deep = o.deep ?? 0;
     return [
@@ -249,5 +304,7 @@ export function windowParts(o, { cloth }) {
     keystone(o),
     ...bars(o),
     ...curtains(o, cloth),
+    ...shutters(o, main),
+    ...windowBox(o, timberMat),
   ];
 }

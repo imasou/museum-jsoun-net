@@ -29,6 +29,7 @@ import {
 } from "./materials.js";
 import { flatWalls, roundWall } from "./masonry.js";
 import { share, tiledRoof } from "./roof.js";
+import { Sprays, ivySprig } from "./foliage.js";
 import { cone, cyl, ring, turn } from "./solids.js";
 import { Tiles, boards, shades } from "./tiles.js";
 
@@ -128,8 +129,33 @@ export function tower(
   put(...tiledRoof({ ...roof, rows, sides: 20, turned: 0 }, tile, roll));
   put(finial(1.1, ironMat, x, tall + spire + 0.05, z));
   slits(part, x, z, Math.atan2(x, z || 1), r);
+  climb(part, x, z, r, tall);
   pillar(x, z, r, -DEEP, tall + 0.3);
   slopes(part, x, z, tall + 0.24, r + 0.7, spire);
+}
+/** ivy up a tower, thinner the higher it gets */
+function climb(
+  /** @type {Part} */ { put, roll },
+  /** @type {number} */ x,
+  /** @type {number} */ z,
+  /** @type {number} */ r,
+  /** @type {number} */ tall,
+) {
+  const leaves = new Sprays(),
+    top = tall * (0.35 + roll() * 0.4),
+    first = roll() * 6.28;
+  for (let trail = 0; trail < 5; trail++) {
+    let a = first + (trail - 2) * 0.3;
+    const high = top * (1 - Math.abs(trail - 2) * 0.24);
+    for (let y = 0.2; y < high; y += 0.3) {
+      a += (roll() - 0.5) * 0.24;
+      const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)),
+        at = out.clone().multiplyScalar(r + 0.06);
+      at.add(new THREE.Vector3(x, y, z));
+      ivySprig(leaves, at, out, roll, 0.75 - (0.3 * y) / high, trail % 3);
+    }
+  }
+  put(leaves.sprays());
 }
 /** slits of light on the way up a turret, each in a stone frame */
 function slits(

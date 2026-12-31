@@ -51,14 +51,14 @@ export const glowPaint = (color) => {
   m.userData.glows = true;
   return m;
 };
-export const wallMat = paint(0xd9ccb2, "stone"),
-  stoneMat = paint(0xa89c88, "stone"),
+export const wallMat = paint(0xf0e6d2, "plaster"),
+  stoneMat = paint(0xbdb09a, "stone"),
   rockMat = paint(0x8f877b, "stone"),
-  paleStoneMat = paint(0xd3c8b2, "stone"),
+  paleStoneMat = paint(0xece2cd, "stone"),
   timberMat = paint(0x553c29, "wood"),
-  floorMat = paint(0xa2815a, "wood"),
-  blockMat = paint(0x87633f, "wood"), // stairs, rails and blocks: lighter wood
-  woodMat = paint(0x85603c, "wood"),
+  floorMat = paint(0xc09a6c, "wood"),
+  blockMat = paint(0x9c7448, "wood"), // stairs, rails and blocks: lighter wood
+  woodMat = paint(0x996c42, "wood"),
   ironMat = paint(0x3d3a3c);
 
 /** the corners and triangles of a box with its edges taken off: each face is
