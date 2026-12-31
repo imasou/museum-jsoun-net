@@ -133,7 +133,14 @@ const mooring = () => [
 /** a row of stands
  * @param {number} n @param {(k: number) => [number, number]} at @param {[number, number]} way they face
  * @param {number} high @param {(k: number) => () => THREE.Object3D[]} parts @returns {Stand[]} */
-const row = (n, at, way, high, parts, up = (/** @type {number} */ _) => DECK) =>
+const row = (
+  n,
+  at,
+  way,
+  high,
+  parts,
+  up = /** @type {(k: number) => number} */ (() => DECK),
+) =>
   span(n).map((k) => {
     const [x, z] = at(k);
     return {

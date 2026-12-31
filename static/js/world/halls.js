@@ -37,6 +37,7 @@ import { signsFor } from "./signs.js";
 import {
   HUB_SCONCES,
   decorate,
+  besideCarpet,
   decorateHub,
   dice,
   lampsOn,
@@ -720,7 +721,8 @@ function hubCeiling(/** @type {number} */ w) {
   ]) {
     if (c - a < 0.3 || d - b < 0.3) continue;
     const area = { x0: a, z0: b, x1: c, z1: d };
-    still.push(planked(area, y1), planked(area, y0, true));
+    for (const part of besideCarpet(area)) still.push(planked(part, y1));
+    still.push(planked(area, y0, true));
   }
   // rails along the hole, clear of the top step, and across its far end
   const [r0, r1] = dir < 0 ? [hz0 + 0.6, hz1] : [hz0, hz1 - 0.6];
@@ -845,7 +847,8 @@ function hub(b, look) {
   const span = HALL_HALF + WALL_THICKNESS / 2;
   still.push(box(2 * HUB + 0.6, 0.02, 2 * span, floorMat, 0, 0, 0));
   const [wide, deep] = [HUB - WALL_THICKNESS / 2, HALL_INNER];
-  still.push(planked({ x0: -wide, z0: -deep, x1: wide, z1: deep }, 0.01));
+  for (const part of besideCarpet({ x0: -wide, z0: -deep, x1: wide, z1: deep }))
+    still.push(planked(part, 0.01));
   const lamps = Array.from({ length: n }, (_, w) => [
     { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: 3.4, power: 5.4 },
     { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: -5, power: 5 },

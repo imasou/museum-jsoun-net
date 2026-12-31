@@ -409,6 +409,20 @@ export function decorate(floor, solid, light) {
   return bake(room.things, light);
 }
 
+/** what is left of a level place in the hall of stairs around its carpet:
+ * planks seen edge on would show through the cloth
+ * @param {{ x0: number, z0: number, x1: number, z1: number }} area */
+export function besideCarpet({ x0, z0, x1, z1 }) {
+  const [a, b] = [Math.max(x0, -1), Math.min(x1, 1)];
+  const [c, d] = [Math.max(z0, -9.2), Math.min(z1, 9.4)];
+  if (a >= b || c >= d) return [{ x0, z0, x1, z1 }];
+  return [
+    { x0, z0, x1: a, z1 },
+    { x0: b, z0, x1, z1 },
+    { x0: a, z0, x1: b, z1: c },
+    { x0: a, z0: d, x1: b, z1 },
+  ].filter((r) => r.x1 - r.x0 > 0.05 && r.z1 - r.z0 > 0.05);
+}
 /** the lights and a long carpet in the hall of stairs @returns {THREE.Mesh[]} */
 export function decorateHub(
   /** @type {number} */ n,
