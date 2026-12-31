@@ -22,6 +22,8 @@ export const state = {
   /** the open item: a locus with its view point */
   /** @type {any} */
   current: null,
+  /** studying it, with the answer not shown yet */
+  recalling: false,
   grace: 0,
   wantLock: false,
   scripted: false,

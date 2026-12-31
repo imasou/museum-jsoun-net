@@ -25,11 +25,15 @@ const save = (key, value) => {
 };
 
 /** @typedef {"all" | "module" | "week" | "picked"} Mode */
-/** `picked`: the names of the ticked floors @type {{ mode: Mode, picked: string[], study: boolean }} */
+/** `picked`: the names of the ticked floors; `shuffle`: study in any order, not along
+ * the route; `cover`: with sheets over the objects (world/sheets.js)
+ * @type {{ mode: Mode, picked: string[], study: boolean, shuffle: boolean, cover: boolean }} */
 export const scope = {
   mode: "all",
   picked: ROOMS.map((r) => r.name),
   study: false,
+  shuffle: false,
+  cover: false,
   ...load(SCOPE_KEY),
 };
 // whole modules used to be picked: take one as all of its weeks
@@ -139,12 +143,46 @@ const span = (days) =>
         ? `${Math.round(days)}d`
         : `${Math.round(days / 30)}mo`;
 
-/** the scope's notes due now, most overdue first (route order among new ones) */
-export function dueNow(/** @type {any} */ from) {
-  const now = Date.now();
-  return inRoute(from)
-    .filter((l) => dueAt(l) <= now)
-    .sort((a, b) => dueAt(a) - dueAt(b) || a.i - b.i);
+const AHEAD = 20 / 1440; // days: a note you just failed may come back this much early
+/** a note's place in the shuffled order, new on every visit @type {Map<any, number>} */
+const lot = new Map();
+const lotOf = (/** @type {any} */ l) => {
+  const drawn = lot.get(l) ?? Math.random();
+  lot.set(l, drawn);
+  return drawn;
+};
+/**
+ * The scope's notes to study: those due now, along the route from `from` on and
+ * round to it again, so that you walk little and go over the route as well. The
+ * ones you failed a moment ago come last.
+ */
+export function toStudy(/** @type {any} */ from) {
+  const now = Date.now(),
+    here = from?.i ?? 0,
+    notes = inRoute(from),
+    due = notes.filter((l) => dueAt(l) <= now);
+  const failed = notes.filter((l) => {
+    const c = cardOf(l);
+    return c?.reps === 0 && c.due > now && c.due <= now + AHEAD * DAY;
+  });
+  if (scope.shuffle) due.sort((a, b) => lotOf(a) - lotOf(b));
+  else due.sort((a, b) => Number(a.i < here) - Number(b.i < here) || a.i - b.i);
+  return [...due, ...failed.sort((a, b) => dueAt(a) - dueAt(b))];
+}
+/**
+ * The note to begin with: the first one due in the week that has waited longest,
+ * or else in the first week. So no week is left out if you always stop early.
+ * @param {any[]} notes in route order
+ */
+export function firstOf(notes) {
+  const now = Date.now(),
+    late = notes
+      .filter((l) => cardOf(l) && dueAt(l) <= now)
+      .sort((a, b) => dueAt(a) - dueAt(b))[0];
+  const from = late
+    ? notes.find((l) => l.roomIndex === late.roomIndex)
+    : notes[0];
+  return toStudy(from)[0] ?? notes[0];
 }
 
 // ---- the study panel's numbers and housekeeping ---------------------------------------

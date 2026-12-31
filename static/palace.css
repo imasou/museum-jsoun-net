@@ -1006,7 +1006,7 @@ body.touch #corner {
   display: none;
 }
 #study {
-  grid-template-rows: auto auto minmax(5rem, 1fr) auto; /* the list scrolls */
+  grid-template-rows: auto auto minmax(5rem, 1fr) auto auto; /* the list scrolls */
   width: min(42rem, 94vw);
   font-size: 0.8rem;
 }
@@ -1016,6 +1016,15 @@ body.touch #corner {
 #study-sum {
   margin: 0;
   color: var(--muted);
+}
+#study-how {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.5rem;
+  margin: 0;
+}
+#study-how input {
+  accent-color: var(--fg);
 }
 .study-scroll {
   overflow: auto;
