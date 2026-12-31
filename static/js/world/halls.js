@@ -45,7 +45,7 @@ import {
 import { lifts } from "./lifts.js";
 import { worlds } from "./place.js";
 import { roofTile } from "./roof.js";
-import { LIGHTS, STANDS, buildCistern } from "./cistern.js";
+import { LIGHTS, STANDS, buildCistern, waterWheel } from "./cistern.js";
 import { isCistern, standsOf } from "./plans.js";
 
 /** @typedef {import("./bumps.js").Solid} Solid */
@@ -640,6 +640,11 @@ function wingFloor({ b, w, base }, look) {
     board.rotation.y = Math.PI;
     group.add(board);
     still.push(...buildCistern(base, look.hue, solid));
+    if (!base) {
+      const { wheel, hold } = waterWheel(solid);
+      made.push(wheel);
+      still.push(...hold);
+    }
     const stands = standsOf(b, w);
     room?.loci.forEach((l, k) =>
       placeLocus(l, k, { room, i, base, stand: STANDS[stands[k]] }),

@@ -7,9 +7,12 @@
 import * as THREE from "three";
 import { HALL_HALF, HALL_HEIGHT, WALL_THICKNESS } from "../core/config.js";
 import { blaze } from "./fire.js";
-import { flameMat } from "./lamps.js";
+import { U_CLOUD } from "./clouds.js";
+import { DARK, flameMat } from "./lamps.js";
+import { merge } from "./merge.js";
 import * as furniture from "./furniture.js";
 import {
+  bakedMat,
   box,
   floorMat,
   ironMat,
@@ -182,7 +185,7 @@ export const STANDS = [
 ];
 
 // ---- the stone ----------------------------------------------------------------------
-const FLAGS = shades(new THREE.Color(0xd9ccb3), [1, 0.95, 1.04, 0.98]),
+const FLAGS = shades(new THREE.Color(0xe6d6b8), [1, 0.95, 1.04, 0.98]),
   TILES = (/** @type {number} */ hue) =>
     shades(
       new THREE.Color().setHSL(hue, 0.34, 0.5, THREE.SRGBColorSpace),
@@ -242,6 +245,54 @@ export function buildCistern(base, hue, solid) {
   solid(j.x0, j.z0, j.x1, j.z1, base, base + DECK);
   const stone = paint(0xffffff, "stone");
   return [...parts, flags.mesh(stone, 2), tiles.mesh(paint(0xffffff), 2)];
+}
+
+/** the water wheel outside the big window, turning slowly. Gives the wheel, and
+ * what holds it.
+ * @param {(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number) => void} solid */
+export function waterWheel(solid) {
+  const [r, wide, y, z] = [2.45, 0.85, 2.95, -HALL_HALF - 1.55],
+    /** @type {THREE.Mesh[]} */ parts = [];
+  for (const s of [-1, 1]) {
+    for (const [at, thick] of [
+      [r - 0.1, 0.1],
+      [r - 0.62, 0.06],
+    ])
+      parts.push(ring(at, thick, woodMat, 0, 0, (s * wide) / 2));
+    for (let i = 0; i < 4; i++)
+      parts.push(
+        turn(
+          box(0.14, 2 * r - 0.2, 0.1, timberMat, 0, 0, (s * wide) / 2),
+          ...[0, 0, (i * PI) / 4],
+        ),
+      );
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * 2 * PI,
+      paddle = box(0.07, 0.72, wide, woodMat);
+    paddle.position.set(Math.sin(a) * (r - 0.36), Math.cos(a) * (r - 0.36), 0);
+    paddle.rotation.z = -a + 0.35;
+    parts.push(paddle);
+  }
+  parts.push(cyl(0.2, wide + 0.3, ironMat, 0, 0, 0, 0.2, 12).rotateX(PI / 2));
+  const wheel = merge(parts, bakedMat, DARK, false);
+  wheel.position.set(0, y, z);
+  wheel.userData.moves = true;
+  wheel.onBeforeRender = () => {
+    wheel.rotation.z = -0.32 * U_CLOUD.cloudTime.value;
+    wheel.updateMatrixWorld();
+  };
+  solid(-r, z - 0.6, r, z + 0.6, 0, y + r);
+  const hold = [-1, 1].flatMap((s) => [
+    turn(
+      box(0.24, 3.2, 0.2, timberMat, s * 0.62, 1.45, z - 0.75),
+      0,
+      0,
+      s * 0.4,
+    ),
+    box(0.3, 0.3, 1.9, timberMat, 0, y, z),
+  ]);
+  return { wheel, hold };
 }
 
 // ---- and what stands on it ----------------------------------------------------------
