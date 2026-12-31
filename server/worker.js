@@ -59,7 +59,12 @@ class RateLimiter {
  * @typedef {{ at: number, x: number, y: number, z: number }} Spot
  */
 
-const MAX_PER_IP = 3;
+// a house or a campus can share one address
+const MAX_PER_IP = 10;
+const MAX_JOINS = 30; // from one address, a minute
+const MAX_PLAYERS = 32;
+/** close code for a refused connection: the page shows the reason */
+const REFUSED = 4001;
 // a page sends about 25 messages a second at most; the rest is room for chat
 const MAX_MESSAGES = 600; // from one connection
 const MESSAGES_MS = 10000; // in this long
@@ -171,17 +176,18 @@ export class Palace {
     return Date.now() + this.timeShift * 1000;
   }
 
-  // null if this address may connect, otherwise the refusal
+  // why this address may not join, or null if it may
   /**
    * @param {Request} request
    */
   refuse(request) {
+    if (this.players.size >= MAX_PLAYERS) return "the palace is full";
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     if (ip === "unknown") return null; // local development
-    if (!this.rateLimiter.check(ip, 10, 60000))
-      return new Response("rate limited", { status: 429 });
+    if (!this.rateLimiter.check(ip, MAX_JOINS, 60000))
+      return "too many joins from this network, wait a minute";
     if ((this.ipCounts.get(ip) ?? 0) >= MAX_PER_IP)
-      return new Response("too many connections", { status: 429 });
+      return "too many players on this network";
     return null;
   }
 
@@ -192,15 +198,25 @@ export class Palace {
     const path = new URL(request.url).pathname;
     if (path === "/api/palace")
       return request.method === "PUT" ? this.put(request) : this.palace();
-    const wrong = request.headers.get("Upgrade") !== "websocket";
-    if (wrong || this.players.size >= 32)
+    if (request.headers.get("Upgrade") !== "websocket")
       return new Response("unavailable", { status: 426 });
-    const refused = this.refuse(request);
-    if (refused) return refused;
+    const why = this.refuse(request);
     const [client, socket] = Object.values(new WebSocketPair());
     socket.accept();
-    this.join(socket, request);
+    // a browser is not told why an upgrade failed, but it can read a close
+    if (why) socket.close(REFUSED, why);
+    else this.join(socket, request);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // a dead connection is dropped, and must not stop anything else
+  /** @param {WebSocket} socket @param {string} data */
+  post(socket, data) {
+    try {
+      socket.send(data);
+    } catch (e) {
+      this.drop(socket);
+    }
   }
 
   /**
@@ -210,12 +226,7 @@ export class Palace {
   send(message, except) {
     const data = JSON.stringify(message);
     for (const socket of this.players.keys()) {
-      if (socket === except) continue;
-      try {
-        socket.send(data);
-      } catch (e) {
-        this.drop(socket); // a dead connection must not stop the rest
-      }
+      if (socket !== except) this.post(socket, data);
     }
   }
 
@@ -261,7 +272,7 @@ export class Palace {
     this.players.set(socket, player);
     const you = this.visible(player);
     const now = this.now();
-    socket.send(JSON.stringify({ type: "welcome", now, you, others }));
+    this.post(socket, JSON.stringify({ type: "welcome", now, you, others }));
     socket.addEventListener("message", (/** @type {{ data: unknown; }} */ e) =>
       this.receive(socket, e.data),
     );
@@ -340,7 +351,7 @@ export class Palace {
    * @param {Record<string, any>} message
    */
   move(socket, player, message) {
-    const { x, y, z, yaw, pitch, zoom, seq } = message;
+    const { x, y, z, yaw, pitch, zoom } = message;
     if (![x, y, z, yaw].every(finite)) return;
     if ([x, y, z].some((v) => Math.abs(v) > 1000)) return;
     const on = number(message.on, 0);
@@ -355,9 +366,6 @@ export class Palace {
     player.zoom = number(zoom, 1);
     player.sit = Math.max(0, Math.min(1, number(message.sit, 0)));
     // Position is the client's; the server decides who pushes whom (collide).
-    const own = { x, y, z, yaw, pitch: player.pitch, zoom: player.zoom };
-    const reply = { type: "reconciled", ...own, seq: number(seq, 0) };
-    socket.send(JSON.stringify(reply));
     this.collide(socket, player);
     const now = Date.now();
     if (!player.named || now - player.sent < RELAY_GAP) return;
@@ -376,7 +384,10 @@ export class Palace {
   ping(socket, player, message) {
     const ms = Number(message.ms);
     player.ping = finite(ms) && ms >= 0 && ms < 10000 ? Math.round(ms) : null;
-    socket.send(JSON.stringify({ type: "pong", t: number(message.t, 0) }));
+    this.post(
+      socket,
+      JSON.stringify({ type: "pong", t: number(message.t, 0) }),
+    );
   }
 
   /**
@@ -420,7 +431,7 @@ export class Palace {
       iv,
     });
     for (const [other, p] of this.players)
-      if (p.id === to && other !== socket) other.send(reply);
+      if (p.id === to && other !== socket) this.post(other, reply);
   }
 
   /** @param {WebSocket} socket @param {unknown} data */
@@ -519,11 +530,7 @@ export class Palace {
   push(socket, vx, vz, vy = 0) {
     const cap = (/** @type {number} */ v) => Math.max(-12, Math.min(12, v));
     const message = { type: "push", vx: cap(vx), vz: cap(vz), vy };
-    try {
-      socket.send(JSON.stringify(message));
-    } catch (e) {
-      this.drop(socket);
-    }
+    this.post(socket, JSON.stringify(message));
   }
 
   // Overlapping players trade momentum and are eased apart, with no walls
@@ -729,15 +736,16 @@ export class Palace {
    * @param {string} why
    */
   refused(socket, why) {
-    socket.send(JSON.stringify({ type: "refused", why }));
+    this.post(socket, JSON.stringify({ type: "refused", why }));
   }
 
   /**
    * @param {import("../static/modules.js").Module[]} modules
+   * @param {number} [by] the player who saved, if it was one
    */
-  async store(modules) {
+  async store(modules, by) {
     await this.state.storage.put("modules", modules);
-    this.send({ type: "changed" });
+    this.send({ type: "changed", by });
   }
 
   /**
@@ -751,7 +759,7 @@ export class Palace {
     if (message.version !== versionOf(now))
       return this.refused(socket, "the palace has changed, reload the page");
     const rooms = change(now, message);
-    if (rooms) await this.store(rooms);
+    if (rooms) await this.store(rooms, this.players.get(socket)?.id);
     else this.refused(socket, "a limit was reached, or a name is missing");
   }
 

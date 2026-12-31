@@ -2,7 +2,11 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -21,4 +25,5 @@ jobs:
       - run: npm ci # @types/three, for tsc only
       - run: npx --yes -p typescript@5.7.2 tsc -p .
       - run: node tools/check-shapes.mjs
+      - run: node --test tests/*.test.mjs
       - run: python3 build.py

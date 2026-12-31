@@ -28,10 +28,11 @@ function preview() {
   typeset(select("#edit-preview"), field.recall.value);
 }
 
-function show() {
+/** @param {any} [chosen] the item to edit; left out, the one you face */
+function show(chosen = target()) {
   letGo();
   card.classList.remove("on");
-  item = target();
+  item = chosen;
   const room = item ? item.roomIndex : Math.max(0, roomOf());
   const choices = ROOMS.map((r, i) => new Option(r.name, String(i)));
   field.room.replaceChildren(...choices);
@@ -54,6 +55,42 @@ function show() {
   preview();
   field.heading.focus();
 }
+
+// A save by someone else reloads the page: what is typed here is kept, and the
+// form opens with it again.
+const DRAFT = "palace-draft";
+const TYPED = ["heading", "shape", "color", "image", "recall"];
+addEventListener("palace:reload", (e) => {
+  if (form.hidden || e.detail.own) return;
+  const draft = {
+    room: Number(field.room.value),
+    index: item ? item.k - 1 : -1,
+    was: item?.title,
+    typed: TYPED.map((name) => field[name].value),
+  };
+  sessionStorage.setItem(DRAFT, JSON.stringify(draft));
+});
+function restore() {
+  const kept = sessionStorage.getItem(DRAFT);
+  sessionStorage.removeItem(DRAFT);
+  if (!kept) return;
+  const { room, index, was, typed } = JSON.parse(kept);
+  const loci = ROOMS[room]?.loci ?? [];
+  let k = index;
+  if (index >= 0 && loci[k]?.title !== was)
+    k = loci.findIndex((l) => l.title === was); // it has moved along
+  show(k < 0 ? null : { ...loci[k], k: k + 1, roomIndex: room });
+  if (k < 0 && ROOMS[room]) field.room.value = String(room);
+  TYPED.forEach((name, i) => (field[name].value = typed[i]));
+  field.move.hidden = true; // carrying needs the item itself: close and face it
+  const gone = index >= 0 && k < 0;
+  select("#edit-note").textContent = gone
+    ? "that note was changed or removed: saving adds yours as a new one"
+    : "someone saved a change: your typing is kept, check before saving";
+  preview();
+}
+// after the other files have set themselves up
+setTimeout(restore);
 
 function hide() {
   form.hidden = true;
@@ -115,7 +152,7 @@ addEventListener("palace:place", (e) => {
   const { detail } = /** @type {CustomEvent} */ (e);
   send({ type: "place", key, version: VERSION, ...detail });
 });
-select("#open-editor").addEventListener("click", show);
+select("#open-editor").addEventListener("click", () => show());
 
 addEventListener("keyup", (e) => {
   const typing = /** @type {Element | null} */ (e.target)?.closest?.(

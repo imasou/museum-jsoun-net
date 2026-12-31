@@ -16,10 +16,10 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - A welcome menu with a guide to everything (**h**), and short hints as you go, each only until you have done it
 - Settings for sensitivity, field of view, shadows and grass, and light or dark menus
 - Three.js and fonts are bundled
-- **Multiplayer** — shared palace via WebSocket (Durable Object), 32 players, 50 Hz sync
-- **End-to-end encrypted chat** — ECDH + AES-GCM, server relays ciphertext only
+- **Multiplayer** — shared palace via WebSocket (Durable Object), 32 players (10 from one network address), up to 25 position updates a second
+- **End-to-end encrypted chat** — ECDH + AES-GCM; compare `/fingerprint` codes to be sure nobody is in between
 - **Player avatars** — matte white capsules with pitch-tracking eyes, squint on zoom
-- **Client-side prediction & server reconciliation** — 50 Hz, authoritative collision
+- **Movement** — each page decides where its player is; the server passes that on and decides who pushes or hits whom
 - **Zoom/binoculars** — hold `c` for 2×, render scale adapts, eyes squint
 
 It needs JavaScript and WebGL (WebGPU is planned to replace WebGL).
@@ -47,6 +47,8 @@ static/
   js/grass/       mask, blades, shader, trail, motes
   js/player/      physics, keyboard, mouse, touch
   js/loop/        the per-frame steps: input, movement, camera, scenery, hints
+  js/net/         the live connection, chat, other players, the text form of a palace
+  js/edit/        the page at edit.html
   js/ui/          card, compass, settings
   js/view/        wide-angle pass, graphics scaling
   fonts/, vendor/ bundled fonts, Three.js and KaTeX, with their licences
@@ -67,12 +69,13 @@ Before committing, install the tools once with `pip install -r requirements-dev.
 ```sh
 black .
 ruff check .
+node --test tests/*.test.mjs
 npx --yes eslint@9.17.0 .
 npx --yes prettier@3.3.3 --write "static/**/*.{js,css,html}"
 npx --yes -p typescript@5.7.2 tsc -p .
 ```
 
-Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted by Prettier. Keep functions under 60 lines and leave no linter warnings. CI runs the same checks on every push.
+Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted by Prettier. Keep functions under 60 lines and leave no linter warnings. CI runs the same checks on pull requests and on pushes to `main`. `tests/` covers the plain logic: the rules for saved content, the palace's shape and its text form.
 
 ### Type checking
 
@@ -121,7 +124,11 @@ The `title` can hold LaTeX too. A new cue object is a builder in `static/js/worl
 | `v`, then click         | go to the spot you face; the mouse wheel moves it up or down a floor                                                                              |
 | right click             | hit a player you are looking at (an impulse that also pushes you back; 3.2 m reach to a rounded body, half a second before they can be hit again) |
 | `x`                     | close                                                                                                                                             |
-| wheel                   | move the spot up or down a floor                                                                                                                  |
+| `i`                     | edit the item you face, or add one                                                                                                                |
+| `g`                     | pick the item up and move it                                                                                                                      |
+| `r`                     | add, rename or remove modules and weeks                                                                                                           |
+| `o`                     | study: your progress and what is due                                                                                                              |
+| enter, `1`–`4`          | while studying: show the answer, then again, hard, good, easy                                                                                     |
 | `m`                     | travel to any module and week                                                                                                                     |
 | `n`, `p`                | next, previous                                                                                                                                    |
 | left alt                | free the cursor (hold)                                                                                                                            |
@@ -143,7 +150,7 @@ python3 build.py && npx wrangler dev  # http://localhost:8787
 
 Open `http://localhost:8787/?name=ann` and `http://localhost:8787/?name=bob` in two windows (`python3 build.py --serve` has no server, so it shows `offline`). On the deployed site the edit key is the value you gave `npx wrangler secret put EDIT_KEY`.
 
-**Chat:** press `t` or `/` to open command line; type message and Enter to send (E2E encrypted).
+**Chat:** press `t` or `/` to open command line; type message and Enter to send (E2E encrypted). The server hands out the public keys, so to be sure none was swapped, compare `/fingerprint <name>` codes out loud.
 
 **Zoom:** hold `c` for binoculars (2×); peer eyes squint while zoomed.
 
@@ -170,7 +177,7 @@ Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
 
 Everyone joins one palace with a username. Press `i` (or `edit`) facing an item to change it, or in a hall to add one; the object floats beside the form and changes as you type. Press `g` facing an item to pick it up, walk anywhere in the palace, and click another item to swap the two, or an empty spot to put it last on that floor. Press `r` (or `rooms`) to add, rename or remove modules and weeks. Saving needs the edit key; after ten wrong keys in a minute, an address has to wait. An edit made from an older copy of the palace is refused, so two people cannot undo each other's changes unseen.
 
-Other players are drawn 100 ms in the past, blended between their updates (`static/js/net/smoothing.js`), so they move evenly however the network bunches the updates. Each update carries the sender's clock for this. A player who stands still sends one update a second. Because of that delay, the server checks a swing against where the target was over the last moment (your ping plus 200 ms, at most 600 ms), and uses the direction you were looking when you swung (`hitAlong` in `server/worker.js`).
+Other players are drawn 100 ms in the past, blended between their updates (`static/js/net/smoothing.js`), so they move evenly however the network bunches the updates. Each update carries the sender's clock for this. A player who stands still sends one update a second. Each page works out its own movement, and the server does not check it: this is a space shared among friends. Because of that delay, the server checks a swing against where the target was over the last moment (your ping plus 200 ms, at most 600 ms), and uses the direction you were looking when you swung (`hitAlong` in `server/worker.js`).
 
 For bigger changes, open `/edit.html`: the whole palace as an outline (drag items between weeks, reorder and rename weeks and modules, undo) or as text, saved in one go. `static/content.js` is only the starting content.
 
@@ -225,14 +232,15 @@ Create a **Pages** project, choose **Connect to Git**, set the build command to 
 
 ## Privacy
 
-The site makes no requests to third parties. The browser stores the settings, username and edit key. The server keeps the palace content and relays names, positions, and encrypted chat (ciphertext only) without saving them. Chat is end-to-end encrypted (ECDH P-256 + AES-256-GCM); the server cannot read messages.
+The site makes no requests to third parties. The browser stores the settings, username and edit key. The server keeps the palace content and relays names, positions, and encrypted chat (ciphertext only) without saving them. Chat is end-to-end encrypted (ECDH P-256 + AES-256-GCM): the server relays only ciphertext. It also hands out the public keys, so only comparing `/fingerprint` codes shows that it did not swap them.
+
+`static/_headers` sends a Content-Security-Policy in report-only mode: the browser console names anything the policy would block, and nothing is blocked. `node --test` keeps its import map hashes current.
 
 ## Licences and credits
 
+- The code is under the [MIT License](LICENSE). The content (`static/content.js` and anything saved in the palace) is not: all rights are reserved.
 - Fonts in `static/fonts/` are [IM Fell English](https://fonts.google.com/specimen/IM+Fell+English)
   and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License 1.1.
   Their licence texts sit beside the font files and must stay with them.
 - [Three.js](https://threejs.org/) is bundled under the MIT licence (`static/vendor/LICENSE-three.txt`).
 - [KaTeX](https://katex.org/) 0.19.1 is bundled under the MIT licence (`static/vendor/katex/LICENSE.txt`), with only its woff2 fonts.
-
-`/fingerprint <name>` shows a code to compare out loud with that player, to check their chat key was not swapped.

@@ -50,7 +50,7 @@ import { postCam, postScene, renderTarget } from "./view/panini.js";
 import { applySettings, drawn, watchSpeed } from "./view/quality.js";
 
 import { hasPeers, movePeers, updatePeerTrails } from "./net/peers.js";
-import { predict } from "./net/prediction.js";
+import { movePlayer } from "./loop/movement.js";
 import { currentTime, getMyId, send } from "./net/live.js";
 import { player, stance } from "./player/physics.js";
 import { buildNext, done, showFloors } from "./world/halls.js";
@@ -125,9 +125,8 @@ let lastMove = null;
  * At most 25 updates a second go to the server, whatever the frame rate, and
  * one a second while you stand still.
  * @param {number} now
- * @param {number} seq
  */
-function sendState(now, seq) {
+function sendState(now) {
   if (now - lastSent < 40) return; // a hidden tab's timer is 50 ms, give or take
   const { x, y, z, yaw, pitch } = player;
   const grounded = state.wasGrounded;
@@ -160,7 +159,6 @@ function sendState(now, seq) {
     grounded,
     sit,
     on,
-    seq,
     t: now,
   };
   send(lastMove);
@@ -187,16 +185,15 @@ function advance(now, most) {
   turn();
   const reading = card.classList.contains("on"),
     input = readInput();
-  let left = Math.max(0, Math.min(most, (now - (steppedAt || now)) / 1000)),
-    seq = 0;
+  let left = Math.max(0, Math.min(most, (now - (steppedAt || now)) / 1000));
   steppedAt = now;
   do {
     const dt = Math.min(0.05, left);
-    seq = predict(approach(input, reading, dt), dt); // client-side prediction
+    movePlayer(approach(input, reading, dt), dt);
     stepOn();
     left -= dt;
   } while (left > 1e-3);
-  return { reading, input, seq };
+  return { reading, input };
 }
 
 // Errors are left to surface: a swallowed error is what hid a NaN camera.
@@ -207,7 +204,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   if (last) watchSpeed(now - last);
   last = now;
-  const { reading, input, seq } = advance(now, 0.05);
+  const { reading, input } = advance(now, 0.05);
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);
   moveGhost(dt);
@@ -222,7 +219,7 @@ function frame(now) {
   movePeers(dt);
   moveFeet();
   growTrails(dt);
-  sendState(now, seq);
+  sendState(now);
   refreshShadows(now, catchUp(6) || moved);
   draw();
 }
@@ -244,7 +241,8 @@ function unseenStep() {
   const now = performance.now();
   if (!document.hidden && now - last < UNSEEN) return;
   if (now - steppedAt < 25) return; // messages that queued up behind a slow frame
-  sendState(now, advance(now, 1).seq);
+  advance(now, 1);
+  sendState(now);
 }
 const tickerSource = "setInterval(() => postMessage(0), 50)";
 const ticker = new Worker(

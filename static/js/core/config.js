@@ -55,7 +55,7 @@ export const SPEED = 6.5,
   GRIP = 1.5, // how much of your weight your shoes hold: the friction of rubber
   AIR_CAP = 0.9,
   FOCUS_ZOOM = 0.5,
-  ZOOM_STEP = 1.0; // the z key zooms the view in and out (binoculars)
+  ZOOM_STEP = 1.0; // the c key zooms the view in and out (binoculars)
 export const BACKGROUND = 0x010103;
 /** how far the lamps have come alight, 0 to 1: they go out as you leave a planet
  * and light up one after another when you land on one */
