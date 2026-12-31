@@ -13,12 +13,12 @@ import { Tiles, shades } from "./tiles.js";
 export const share = (/** @type {number} */ t) =>
   0.93 * (1 - t) + 0.07 * (1 - t) ** 6;
 
-/** the slates of a module: blue grey with a little of its colour in it */
+/** the slates of a module: its colour, a little greyed */
 export const roofTile = (/** @type {number} */ hue) =>
   paint(
     new THREE.Color()
-      .setHSL(hue, 0.36, 0.31, THREE.SRGBColorSpace)
-      .lerp(new THREE.Color(0x3f4560), 0.3),
+      .setHSL(hue, 0.42, 0.38, THREE.SRGBColorSpace)
+      .lerp(new THREE.Color(0x3f4560), 0.14),
     "stone",
   );
 /** one row of shingles @type {(tiles: Tiles, roof: Roof, i: number, at: (q: number, r: number, y: number) => THREE.Vector3, tones: THREE.Color[], roll: () => number) => void} */

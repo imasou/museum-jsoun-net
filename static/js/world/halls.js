@@ -35,6 +35,7 @@ import { buildingLight } from "./lamps.js";
 import { openings, windowParts } from "./windows.js";
 import { signsFor } from "./signs.js";
 import {
+  HUB_SCONCES,
   decorate,
   decorateHub,
   dice,
@@ -848,6 +849,10 @@ function hub(b, look) {
   const lamps = Array.from({ length: n }, (_, w) => [
     { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: 3.4, power: 5.4 },
     { x: 1.6, y: w * FLOOR_HEIGHT + 3.7, z: -5, power: 5 },
+    ...HUB_SCONCES.map(({ x, z }) => ({
+      ...{ x: x * 0.86, z: z * 0.95 },
+      ...{ y: w * FLOOR_HEIGHT + 2.7, power: 1.7 },
+    })),
   ]);
   const over = n * FLOOR_HEIGHT;
   const light = buildingLight(

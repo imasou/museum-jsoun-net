@@ -352,6 +352,14 @@ const USES = [
   },
 ];
 
+/** a candle on a bracket, on a wall behind it */
+const sconce = () => [
+  ...rosette(0.09, ironMat, 0, -0.12, 0.02),
+  ...set(scroll(0.3, -1, ironMat, 0.014), 0, -0.1, 0.02, -PI / 2),
+  cyl(0.075, 0.025, ironMat, 0, -0.08, 0.22, 0.04, 8),
+  ...furniture.candle(0, -0.07, 0.22, 0.2),
+];
+
 /** what every room has @param {Room} room @param {Paints} p */
 function settleIn(room, p) {
   const { half, height, rings, b, w } = room.floor;
@@ -366,18 +374,7 @@ function settleIn(room, p) {
     room.place(furniture.bench(p), x, 0, half - 0.32, PI);
     room.stop(x, half - 0.3, 1.9, 0.6, 0.5, PI);
   }
-  for (const x of [-4.25, 4.25])
-    room.place(
-      [
-        ...rosette(0.09, ironMat, 0, -0.12, 0.02),
-        ...set(scroll(0.3, -1, ironMat, 0.014), 0, -0.1, 0.02, -PI / 2),
-        cyl(0.075, 0.025, ironMat, 0, -0.08, 0.22, 0.04, 8),
-        ...furniture.candle(0, -0.07, 0.22, 0.2),
-      ],
-      x,
-      2.7,
-      -half,
-    );
+  for (const x of [-4.25, 4.25]) room.place(sconce(), x, 2.7, -half);
   USES[(w + b) % USES.length](room, p);
   // a frame round the board
   const [bw, bh] = [7.6, 7.6 * 0.15625];
@@ -457,6 +454,15 @@ export function decorateHub(
   }
   return [...parts, carpet.mesh()];
 }
+/** the candles on the walls of the hall of stairs */
+export const HUB_SCONCES = [
+  { x: 6.7, z: -2.4, round: -PI / 2 },
+  { x: 6.7, z: 7.6, round: -PI / 2 },
+  { x: -6.7, z: 1.4, round: PI / 2 },
+  { x: -6.7, z: 7.6, round: PI / 2 },
+  { x: 3.4, z: -9.7, round: 0 },
+  { x: -2.6, z: -9.7, round: 0 },
+];
 /** seats under hangings along the east wall, and green in the corners
  * @param {number} w @param {number} hue @param {Block} solid */
 function furnishHub(w, hue, solid) {
@@ -498,6 +504,8 @@ function furnishHub(w, hue, solid) {
     stretch(a, b, 9.7, PI);
   }
   if (w) stretch(-1.8, 1.8, 9.7, PI);
+  for (const { x, z, round } of HUB_SCONCES)
+    room.place(sconce(), x, 2.5, z, round);
   // beams, clear of the stairs
   for (const z of [-7.2, -2.4, 2.4, 7.2])
     room.place(
