@@ -1490,17 +1490,31 @@ iframe.leaving {
 #start-choice,
 #loading,
 #welcome-body p,
-#cards-view,
 .cards main,
 .cards #study,
 .cards #flash,
 .cards #flash.shown #answer {
   animation: appear var(--fade);
 }
+#cards-view,
 iframe.leaving {
   opacity: 0;
-  pointer-events: none;
   transition: opacity var(--fade);
+}
+#cards-view.shown {
+  opacity: 1;
+}
+iframe.leaving {
+  pointer-events: none;
+}
+.theme-toggle {
+  position: absolute;
+  top: 1rem;
+  right: 1.5rem;
+}
+.dark .to-dark,
+:root:not(.dark) .to-light {
+  display: none;
 }
 /* from one page to the next, where the browser can */
 @view-transition {

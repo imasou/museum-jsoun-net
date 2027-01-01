@@ -10,7 +10,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - First-person walking and jumping, with a card for each item and a set route through them
 - Newtonian gravity towards the planets: walk all the way round one, and fly between them in free fall; walking, bumping and hits are forces and impulses on the same body
 - Press `v` and click to go to a spot, through floors and ceilings too; click a seat to sit on it
-- A first screen with two ways in: walk the palace, which is built behind a loading bar, or study the flashcards alone (`cards.html`), which loads none of the 3D world and shares its progress. Inside the palace the flashcards open over it, and it waits, paused. Links from the blog (`?from=blog`) and the portfolio (`?from=portfolio`) get a way back on that screen. The screen can be opened again from inside the palace, and holds a changelog, kept by hand in `static/index.html`
+- A first screen with two ways in: walk the palace, which is built behind a loading bar, or study the flashcards alone (`cards.html`), which loads none of the 3D world and shares its progress. Inside the palace the flashcards open over it, and it waits, paused. Links from the blog (`?from=blog`) and the portfolio (`?from=portfolio`) get a way back on that screen. The screen can be opened again from inside the palace, and holds a changelog, kept by hand in `static/index.html`, and a light or dark toggle: the palace's own setting, which `?theme=light` or `?theme=dark` in a link also sets
 - A starry sky; castles stand at random places and angles, the same for everyone (seeded in `core/planets.js`); the planets turn slowly by the shared clock
 - Touch controls on phones, played in landscape
 - Graphics that step down by themselves when frames are slow

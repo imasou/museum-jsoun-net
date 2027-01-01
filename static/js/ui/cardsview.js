@@ -1,42 +1,29 @@
 // @ts-check
-// The flashcards and the first screen laid over the palace. The palace stops
-// drawing but stays in memory, so that going back to it costs no loading.
+// What the palace does while the flashcards or the first screen are over it: it
+// stops drawing but stays in memory, so that going back to it costs no loading.
 import { select } from "../core/config.js";
 import { unlock } from "../player/mouse.js";
 import { syncStudy } from "./card.js";
+import { cardsShown } from "./overlay.js";
 import { reloadProgress } from "./study.js";
 
 const start = select("#start");
-/** @type {HTMLIFrameElement | null} */
-let view = null;
 /** whether something is laid over the palace */
-export const covered = () => view !== null || !start.hidden;
+export const covered = () => cardsShown() || !start.hidden;
 
-function open() {
-  if (view) return;
+addEventListener("palace:cards-opened", () => {
   unlock();
-  view = Object.assign(document.createElement("iframe"), {
-    ...{ id: "cards-view", title: "flashcards", src: "cards.html" },
-  });
-  view.onload = () => view?.contentWindow?.focus();
-  document.body.append(view);
+  select("#study").hidden = true;
   dispatchEvent(new Event("palace:pause"));
-}
-
-function close() {
-  if (!view) return;
-  const old = view;
-  view = null;
-  old.removeAttribute("id"); // the next one may open while this one fades
-  old.classList.add("leaving");
-  setTimeout(() => old.remove(), 250);
+});
+addEventListener("palace:cards-closed", () => {
   // what was graded over there
   reloadProgress();
   syncStudy();
-  if (!start.hidden) return select("#walk").focus();
+  if (!start.hidden) return;
   dispatchEvent(new Event("palace:resume"));
   window.focus();
-}
+});
 
 /** the first screen, over the palace as it is */
 function showStart() {
@@ -66,17 +53,3 @@ for (const type of ["keydown", "keyup"])
     },
     true,
   );
-
-for (const link of document.querySelectorAll('a[href="cards.html"]'))
-  link.addEventListener("click", (e) => {
-    const click = /** @type {MouseEvent} */ (e);
-    // a click meant for a new tab stays a link, and so does the first screen's
-    // until the palace is there to wait behind it
-    const loading = !select("#loading").hidden;
-    if ((link.closest("#start") && loading) || click.ctrlKey || click.metaKey)
-      return;
-    e.preventDefault();
-    select("#study").hidden = true;
-    open();
-  });
-addEventListener("palace:cards-close", close);

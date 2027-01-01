@@ -1,6 +1,7 @@
 // @ts-check
 // The first screen: nothing of the 3D world is fetched until you ask for it.
 import { select } from "./core/dom.js";
+import "./ui/overlay.js";
 
 const choice = select("#start-choice"),
   loading = select("#loading"),

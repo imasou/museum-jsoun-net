@@ -10,6 +10,7 @@
     <link rel="icon" href="favicon.ico" sizes="32x32" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <meta name="color-scheme" content="light dark" />
+    <script src="js/theme-early.js"></script>
     <link rel="stylesheet" href="palace.css" />
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
     <script defer src="vendor/katex/katex.min.js"></script>
@@ -515,6 +516,10 @@
     <div id="fade"></div>
     <section id="start" aria-label="start">
       <div id="start-top">
+        <button class="theme-toggle" title="light or dark" type="button">
+          <span class="to-dark">dark mode</span
+          ><span class="to-light">light mode</span>
+        </button>
         <h1>memory palace</h1>
         <div id="start-choice">
           <button id="walk" title="load the 3D palace" type="button">
@@ -540,8 +545,9 @@
           <dt>1 January 2027</dt>
           <dd>
             This first screen, a loading bar, flashcards on their own, and
-            screens that fade into one another. The planets turn more slowly,
-            and other players turn smoothly between them.
+            screens that fade into one another, with a dark mode toggle. The
+            planets turn more slowly, and other players turn smoothly between
+            them.
           </dd>
           <dt>31 December 2026</dt>
           <dd>

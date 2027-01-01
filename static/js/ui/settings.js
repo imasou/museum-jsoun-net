@@ -96,6 +96,10 @@ OPTS.forEach(([key, label, what, a, b, step]) => {
     applySettings();
   };
   read();
+  if (key === "dark")
+    addEventListener("palace:theme", (e) => {
+      input.value = String(/** @type {CustomEvent} */ (e).detail);
+    });
   if (key === "tips")
     addEventListener("palace:settings", () => {
       input.checked = settings.tips;

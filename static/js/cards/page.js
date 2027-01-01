@@ -14,20 +14,7 @@ const list = select("#study"),
 /** @type {any} */
 let note = null;
 
-// the theme chosen in the palace's settings, or else the device's
-const dark = matchMedia("(prefers-color-scheme: dark)");
-function theme() {
-  let chosen;
-  try {
-    chosen = JSON.parse(localStorage.getItem("palace-settings") ?? "{}").dark;
-  } catch (e) {}
-  const on = chosen === 0 ? false : chosen === 1 || dark.matches;
-  document.documentElement.classList.toggle("dark", on);
-}
-dark.addEventListener("change", theme);
-theme();
-
-// inside the palace (ui/cardsview.js), the way back closes this view
+// laid over another page (ui/overlay.js), the way back closes this view
 const over = window.parent !== window;
 const back = () => window.parent.dispatchEvent(new Event("palace:cards-close"));
 if (over)
