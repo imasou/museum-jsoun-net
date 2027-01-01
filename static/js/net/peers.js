@@ -9,14 +9,15 @@ import {
   fromSpace,
   nearest,
   toSpace,
-  turnBy,
 } from "../core/planets.js";
+import { follow } from "../core/upright.js";
 import { tread } from "../grass/trail.js";
 import { CAPSULE_CENTER_Y, makeBody } from "../world/figure.js";
 import { drawDevice } from "../ui/devices.js";
 import { newTrack, record, shownPose } from "./smoothing.js";
 
 /** @typedef {import("../../../types/protocol").Device} Device */
+/** @typedef {import("../core/planets.js").Quat} Quat */
 /**
  * @typedef {object} Peer
  * @property {number} id
@@ -29,6 +30,8 @@ import { newTrack, record, shownPose } from "./smoothing.js";
  * @property {import("./smoothing.js").Track} track their recent updates
  * @property {import("../core/planets.js").Planet} on the planet their track is on
  * @property {{ x: number, y: number, z: number }} target their feet, as drawn, on that planet
+ * @property {THREE.Vector3} up their way up as drawn, in space
+ * @property {THREE.Vector3} at where their feet were last drawn, in space
  * @property {number} zoom
  * @property {number} shownZoom eased copy
  * @property {number} sit how high their seat is, or the last one was
@@ -39,7 +42,10 @@ import { newTrack, record, shownPose } from "./smoothing.js";
  * @property {number} [hurt] seconds of red flash left
  */
 const UP = new THREE.Vector3(0, 1, 0),
-  leaning = new THREE.Quaternion();
+  leaning = new THREE.Quaternion(),
+  goal = new THREE.Vector3(),
+  off = new THREE.Vector3(),
+  feet = new THREE.Vector3();
 /** @type {Map<number, Peer>} */
 const peers = new Map();
 export const hasPeers = () => peers.size > 0;
@@ -88,17 +94,15 @@ function makeFigure(name, device) {
 
 /**
  * @param {THREE.Scene} scene
- * @param {import("../../../types/protocol").Visible & { t?: number }} peer
+ * @param {import("../../../types/protocol").Visible & { t?: number }} visible
  */
-export function addPeer(
-  scene,
-  { id, name, device, x, y, z, yaw, pitch, zoom, sit, on, grounded, ping, t },
-) {
+export function addPeer(scene, visible) {
+  const { id, name, device, x, y, z, yaw, pitch, zoom, sit, on, t } = visible;
+  const { grounded, ping, tilt } = visible;
   let peer = peers.get(id);
   if (!peer) {
     const made = makeFigure(name, device);
     made.figure.position.set(x, y + CAPSULE_CENTER_Y, z);
-    made.figure.rotation.y = yaw;
     scene.add(made.figure);
     peer = {
       id,
@@ -110,6 +114,8 @@ export function addPeer(
       label: made.nameLabel,
       track: newTrack(),
       target: { x, y, z },
+      up: new THREE.Vector3(),
+      at: new THREE.Vector3(Infinity),
       on: PLANETS[on] ?? nearest(x, y, z),
       zoom: zoom ?? 1,
       shownZoom: zoom ?? 1,
@@ -128,7 +134,10 @@ export function addPeer(
     peer.device = device;
   }
   moveTo(peer, PLANETS[on] ?? nearest(x, y, z));
-  record(peer.track, { x, y, z, yaw, pitch: pitch ?? 0 }, t);
+  const way =
+      /** @type {Quat | undefined} */ (tilt) ?? frameAt(x, y, z, peer.on).q,
+    q = both(way, [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)]);
+  record(peer.track, { x, y, z, q, pitch: pitch ?? 0 }, t);
   peer.zoom = zoom ?? 1;
   if (sit) peer.sit = sit;
   peer.seated = Boolean(sit);
@@ -140,8 +149,10 @@ export function addPeer(
 function moveTo(peer, p) {
   if (peer.on === p) return;
   for (const pose of peer.track.poses) {
-    const { x, y, z } = pose;
+    const { x, y, z } = pose,
+      [a, b, c, d] = p.q;
     [pose.x, pose.y, pose.z] = fromSpace(p, ...toSpace(peer.on, x, y, z));
+    pose.q = both([-a, -b, -c, d], both(peer.on.q, pose.q));
   }
   peer.on = p;
 }
@@ -175,8 +186,9 @@ export const peerIds = () => [...peers.values()].map((p) => p.id);
 /**
  * @param {Peer} peer
  * @param {number} k
+ * @param {number} dt
  */
-function placeFigure(peer, k) {
+function placeFigure(peer, k, dt) {
   // sitting makes them shorter, and lifts them onto the seat
   peer.low += ((peer.seated ? 1 : 0) - peer.low) * k * 0.6;
   const tall = 1 - (1 - SITTING) * peer.low;
@@ -190,16 +202,18 @@ function placeFigure(peer, k) {
       { x: a, y: b, z: c } = pose,
       at = toSpace(p, a, b, c);
     peer.target = { x: a, y: b, z: c };
-    const q = both(p.q, frameAt(a, b, c, p).q),
-      [x, y, z] = turnBy(q, [
-        0,
-        CAPSULE_CENTER_Y * tall + peer.sit * peer.low,
-        0,
-      ]);
-    peer.figure.position.set(at[0] + x, at[1] + y, at[2] + z);
-    peer.figure.quaternion
-      .setFromAxisAngle(UP, pose.yaw) // body only yaws
-      .premultiply(leaning.fromArray(q));
+    peer.figure.quaternion.fromArray(both(p.q, pose.q));
+    goal.copy(UP).applyQuaternion(peer.figure.quaternion);
+    // put somewhere else: no turn to show
+    if (peer.at.distanceTo(feet.fromArray(at)) > 50) peer.up.copy(goal);
+    else follow(peer.up, goal, dt);
+    peer.at.copy(feet);
+    peer.figure.quaternion.premultiply(
+      leaning.setFromUnitVectors(goal, peer.up),
+    );
+    off.copy(peer.up);
+    off.multiplyScalar(CAPSULE_CENTER_Y * tall + peer.sit * peer.low);
+    peer.figure.position.copy(feet).add(off);
     peer.eyeGroup.rotation.x = pose.pitch; // eyes only pitch
   }
   peer.shownZoom += (peer.zoom - peer.shownZoom) * k;
@@ -248,7 +262,7 @@ export function movePeers(dt) {
   const k = 1 - Math.exp(-20 * dt);
   for (const peer of peers.values()) {
     tint(peer, dt);
-    placeFigure(peer, k);
+    placeFigure(peer, k, dt);
   }
   squintEyes();
 }

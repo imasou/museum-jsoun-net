@@ -284,7 +284,7 @@ export class Palace {
   /** @param {Player} player @returns {Visible} */
   visible(player) {
     const { id, name, device, x, y, z, yaw, pitch, zoom, sit, on } = player;
-    const { grounded, ping } = player;
+    const { grounded, ping, tilt } = player;
     return {
       id,
       name,
@@ -298,6 +298,7 @@ export class Palace {
       sit,
       on,
       grounded,
+      tilt,
       ping,
     };
   }
@@ -365,6 +366,10 @@ export class Palace {
     player.pitch = number(pitch, 0);
     player.zoom = number(zoom, 1);
     player.sit = Math.max(0, Math.min(1, number(message.sit, 0)));
+    const { tilt } = message;
+    const turns =
+      Array.isArray(tilt) && tilt.length === 4 && tilt.every(finite);
+    player.tilt = turns ? tilt : undefined;
     // Position is the client's; the server decides who pushes whom (collide).
     this.collide(socket, player);
     const now = Date.now();

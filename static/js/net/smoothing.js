@@ -20,7 +20,9 @@ const COAST = 120; // ms an update may be extrapolated when the next is late
 const DRIFT = 0.5; // ms the mapping may grow per update
 
 /**
- * @typedef {{ t: number, x: number, y: number, z: number, yaw: number, pitch: number }} Pose
+ * @typedef {import("../core/planets.js").Quat} Quat
+ * @typedef {{ t: number, x: number, y: number, z: number, q: Quat, pitch: number }} Pose
+ *   q: how the body is turned, in the same axes as x, y and z
  * @typedef {{ poses: Pose[], gap: number | null }} Track
  */
 
@@ -47,9 +49,15 @@ export function record(track, pose, sent) {
   while (poses.length > 2 && poses[1].t < now - KEEP) poses.shift();
 }
 
-// the short way round from a to b, as a fraction k of the turn
-const turn = (/** @type {number} */ a, /** @type {number} */ b, k = 1) =>
-  a + (((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * k;
+/** the short way round from a to b, as a fraction k of the turn
+ * @param {Quat} a @param {Quat} b @param {number} k @returns {Quat} */
+function turn(a, b, k) {
+  const way =
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1;
+  const q = a.map((v, i) => v + (way * b[i] - v) * k),
+    long = Math.hypot(...q);
+  return /** @type {Quat} */ (q.map((v) => v / long));
+}
 
 /**
  * @param {Pose} a
@@ -64,7 +72,7 @@ function blend(a, b, k) {
     x: mix(a.x, b.x),
     y: mix(a.y, b.y),
     z: mix(a.z, b.z),
-    yaw: turn(a.yaw, b.yaw, k),
+    q: turn(a.q, b.q, k),
     pitch: mix(a.pitch, b.pitch),
   };
 }
