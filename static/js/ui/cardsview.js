@@ -25,8 +25,11 @@ function open() {
 
 function close() {
   if (!view) return;
-  view.remove();
+  const old = view;
   view = null;
+  old.removeAttribute("id"); // the next one may open while this one fades
+  old.classList.add("leaving");
+  setTimeout(() => old.remove(), 250);
   // what was graded over there
   reloadProgress();
   syncStudy();

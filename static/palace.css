@@ -302,10 +302,6 @@ header span {
   border: 1px solid var(--rule);
   border-radius: 0.45rem;
 }
-#keys[hidden],
-#settings[hidden] {
-  display: none;
-}
 #keys {
   width: min(34rem, calc(100vw - 2rem));
   padding: 0.8rem 1.1rem;
@@ -773,7 +769,6 @@ body.touch header {
   width: min(38rem, 94vw);
   padding: 1.4rem 1.6rem;
 }
-#welcome[hidden],
 #join[hidden],
 #welcome button[hidden] {
   display: none;
@@ -895,9 +890,6 @@ body.touch #tip {
 }
 #rooms a {
   justify-self: center;
-}
-.panel[hidden] {
-  display: none;
 }
 #editor {
   width: min(20rem, 50vw);
@@ -1283,9 +1275,6 @@ body.writing {
   text-align: center;
   font-size: 0.9rem;
 }
-#tablist[hidden] {
-  display: none;
-}
 #tablist div {
   display: flex;
   justify-content: space-between;
@@ -1351,7 +1340,6 @@ body.writing {
   gap: 1.5rem;
   padding: 3rem 1rem;
 }
-#start[hidden],
 #start [hidden] {
   display: none;
 }
@@ -1413,7 +1401,8 @@ body.writing {
 }
 
 /* the flashcards over the paused palace (js/ui/cardsview.js) */
-#cards-view {
+#cards-view,
+iframe.leaving {
   position: fixed;
   inset: 0;
   z-index: 10;
@@ -1460,4 +1449,60 @@ body.writing {
   #start {
     scroll-behavior: smooth;
   }
+}
+
+/* screens and menus fade in and out. A hidden one stays laid out, out of sight:
+   a browser can't fade out what has display: none */
+:root {
+  --fade: 200ms;
+}
+#start,
+.window,
+#tablist {
+  transition:
+    opacity var(--fade),
+    visibility 0s;
+}
+#start[hidden],
+#keys[hidden],
+#settings[hidden],
+#welcome[hidden],
+.panel[hidden],
+#tablist[hidden] {
+  display: block;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--fade),
+    visibility 0s var(--fade);
+}
+.panel[hidden],
+#tablist[hidden] {
+  display: grid;
+}
+/* what comes anew only needs to fade in */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+#start-top,
+#start-choice,
+#loading,
+#welcome-body p,
+#cards-view,
+.cards main,
+.cards #study,
+.cards #flash,
+.cards #flash.shown #answer {
+  animation: appear var(--fade);
+}
+iframe.leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade);
+}
+/* from one page to the next, where the browser can */
+@view-transition {
+  navigation: auto;
 }

@@ -38,6 +38,8 @@ export function open(l, travel) {
   showAnswer(!scope.study);
   showDue();
   card.classList.add("on");
+  // the card itself slides in; from one note to the next only its text changes
+  if (was) select("#c-body").animate({ opacity: [0, 1] }, 200);
   state.grace = performance.now() + 500;
   unlock(); // free the cursor so the card's buttons can be clicked
   if (!was)

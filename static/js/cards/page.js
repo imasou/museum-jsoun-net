@@ -64,6 +64,8 @@ function open(l) {
   list.hidden = true;
   flash.hidden = false;
   show(false);
+  // each new card fades in, not only the first
+  flash.animate({ opacity: [0, 1] }, 200);
   select("#c-meta").textContent = `${l.room} · ${l.k}/${l.of}`;
   typeset(select("#c-title"), l.title);
   typeset(select("#c-image"), l.image ?? "");
