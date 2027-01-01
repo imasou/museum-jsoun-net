@@ -2,7 +2,9 @@
 // The grounds of a castle: an outer wall you can walk on, with towers and a gate,
 // and inside it a garden court, a well, a small market and two quiet corners.
 import * as THREE from "three";
+import { CAT_PLANET, PLAN } from "../core/cat-garden.js";
 import { boxSolid, roundSolid } from "./bumps.js";
+import { furnishCatYard } from "./cat-yard.js";
 import { tower } from "./castle.js";
 import { dice, paintsFor } from "./decor.js";
 import { barrels } from "./furniture.js";
@@ -454,8 +456,7 @@ function summerHouse(
 }
 /** the pond in the western corner @param {Planet} p @param {Tools} tools */
 function pond(p, { seat, grown }) {
-  const [x, z] = [-YARD.x, YARD.z],
-    r = 2.7;
+  const { x, z, r } = PLAN.pond;
   place(
     p,
     [
@@ -483,10 +484,7 @@ function pond(p, { seat, grown }) {
     const [s, t] = polar(a + 0.5, r + 0.9);
     place(p, grown("bloom"), { x: x + s, z: z + t });
   }
-  for (const a of [1.55, 3.5]) {
-    const [u, v] = polar(a, 4.6);
-    seat(p, x + u, z + v, Math.atan2(-u, -v));
-  }
+  for (const o of PLAN.benches) seat(p, o.x, o.z, o.turn);
 }
 
 /** a tree, as solid as it looks @param {Planet} p @param {Tools} tools
@@ -567,15 +565,19 @@ export function furnishCourt(p, hue, tools) {
     tools.seat(p, YARD.x + x, YARD.z + z, Math.atan2(-x, -z));
   }
   pond(p, tools);
-  for (const s of [-1, 1])
-    for (const [x, z] of [
+  const cats = p.i === CAT_PLANET;
+  for (const s of [-1, 1]) {
+    const spots = [
       [14.5, -13],
       [31.5, -13.5],
       [33, -21],
       [15.5, -31.5],
       [22, -33],
-    ])
-      tree(p, tools, {
-        ...{ x: s * x, z, size: 1 + roll() * 0.35, round: roll() * 6 },
-      });
+    ].map(([x, z]) => ({ x: s * x, z }));
+    // three of them stand inside the cat's garden, where there is room
+    if (cats && s < 0) spots.splice(0, 3, ...PLAN.trees);
+    for (const { x, z } of spots)
+      tree(p, tools, { x, z, size: 1 + roll() * 0.35, round: roll() * 6 });
+  }
+  if (cats) furnishCatYard(p, tile);
 }

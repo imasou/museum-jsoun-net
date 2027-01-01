@@ -128,6 +128,6 @@ export const CASTLE_POSTS = [
     .map((a) => polar((a * Math.PI) / 180, WALK - 1.7)),
   ...[-1, 1].flatMap((s) => [
     /** @type {Spot} */ ([s * 11.5, CROSS + 1.8]),
-    /** @type {Spot} */ ([s * (YARD.x + 3.2), YARD.z + 3.2]),
+    /** @type {Spot} */ ([s * (YARD.x + 3.4), YARD.z + 3.6]),
   ]),
 ];

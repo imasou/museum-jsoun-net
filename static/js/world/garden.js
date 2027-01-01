@@ -3,6 +3,7 @@
 // launchers, and the woods round the back.
 import * as THREE from "three";
 import { MODULES } from "../../data.js";
+import { CAT_PLANET, inGarden } from "../core/cat-garden.js";
 import { later } from "../core/later.js";
 import {
   HOME,
@@ -148,6 +149,8 @@ function layPaths(/** @type {Planet} */ p) {
         z = (Math.floor(j) * 0.87 + between(-0.12, 0.12)) * SIZE;
       // not through the halls
       if (p.i && Math.abs(x) < 29 && z > -8 && z < 12.2) continue;
+      // the cat's garden is all lawn: it would stumble on cobbles
+      if (p.i === CAT_PLANET && inGarden(x, z)) continue;
       if (fromPath(p.i, x, z) < -0.22) cobble(p, x, z, to);
     }
   const { index, ...corners } = to,
