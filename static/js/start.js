@@ -16,9 +16,11 @@ const from =
   sessionStorage.getItem("palace-from");
 if (from && Object.hasOwn(SITES, from)) {
   sessionStorage.setItem("palace-from", from);
-  const link = /** @type {HTMLAnchorElement} */ (select("#came-from"));
-  [link.textContent, link.href] = SITES[from];
-  link.hidden = false;
+  for (const id of ["#came-from", "#way-back"]) {
+    const link = /** @type {HTMLAnchorElement} */ (select(id));
+    [link.textContent, link.href] = SITES[from];
+    link.hidden = false;
+  }
 }
 
 async function enter() {

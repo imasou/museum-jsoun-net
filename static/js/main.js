@@ -70,7 +70,7 @@ import "./ui/escape.js";
 import "./ui/windows.js";
 import { showDue } from "./ui/welcome.js"; // after windows.js, which gives it its place
 import "./ui/fading.js";
-import { cardsOpen } from "./ui/cardsview.js";
+import { covered } from "./ui/cardsview.js";
 import { moveFeet } from "./player/feet.js";
 
 // All of it is made behind the loading screen, the planet you are on first.
@@ -206,8 +206,8 @@ function advance(now, most) {
   steppedAt = now;
   do {
     const dt = Math.min(0.05, left);
-    // behind the flashcards, nobody is looking at a note to walk to
-    movePlayer(cardsOpen() ? input : approach(input, reading, dt), dt);
+    // behind another screen, nobody is looking at a note to walk to
+    movePlayer(covered() ? input : approach(input, reading, dt), dt);
     stepOn();
     left -= dt;
   } while (left > 1e-3);

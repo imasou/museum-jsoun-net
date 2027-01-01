@@ -41,11 +41,15 @@
       <span id="compass-deg"></span>
     </div>
     <header>
-      <a href="https://ima.jsoun.net/" title="go to ima.jsoun.net"
-        >← ima.jsoun.net</a
-      >
+      <a id="way-back" href="https://ima.jsoun.net/">← ima.jsoun.net</a>
       <div>
         <span>f3 · controls · tab · players</span
+        ><button
+          class="to-start"
+          title="the first screen; the palace waits behind it"
+          type="button"
+        >
+          start page</button
         ><a
           id="to-cards"
           href="cards.html"
@@ -502,7 +506,9 @@
           href="cards.html"
           title="the flashcards alone; the palace waits behind them"
           >flashcards</a
-        >
+        ><button class="to-start" title="the first screen" type="button">
+          start page
+        </button>
       </div>
     </div>
     <div id="rotate"><p>turn your phone sideways</p></div>
@@ -520,6 +526,33 @@
         >
       </div>
       <a id="came-from" hidden></a>
+      <details id="changes">
+        <summary title="what has changed lately">what’s new</summary>
+        <dl>
+          <dt>1 January 2027</dt>
+          <dd>
+            This first screen, a loading bar, and flashcards on their own. The
+            planets turn more slowly, and other players turn smoothly between
+            them.
+          </dd>
+          <dt>31 December 2026</dt>
+          <dd>
+            Study mode follows the route, and can cover the objects to test you.
+          </dd>
+          <dt>25 December 2026</dt>
+          <dd>
+            A planet with a castle for each module, flight between them, and a
+            guide to it all.
+          </dd>
+          <dt>23 December 2026</dt>
+          <dd>Fluid mechanics and strength of materials, and movable menus.</dd>
+          <dt>22 December 2026</dt>
+          <dd>
+            Study mode with flashcards, an object of its own for every note, and
+            editing rooms in place.
+          </dd>
+        </dl>
+      </details>
       <div id="loading" hidden>
         <p id="loading-what" role="status">building the palace…</p>
         <progress id="loading-bar" max="1" value="0"></progress>
