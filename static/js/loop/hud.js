@@ -7,6 +7,7 @@ import { padNear } from "../world/launch.js";
 import { openBtn } from "../player/touch.js";
 import { roomOf } from "../player/physics.js";
 import { target } from "../ui/aim.js";
+import { catHint } from "../ui/cat.js";
 import { carryHint, carrying } from "../ui/carry.js";
 import { typeset } from "../ui/tex.js";
 import { isCovered } from "../world/sheets.js";
@@ -31,7 +32,7 @@ function hintFor(item, reading) {
   if (state.sitting) return "walk to get up";
   const pad = padNear();
   if (pad) return `step on it · ${pad.name}`;
-  return locked() || IS_TOUCH ? "" : "click to look around";
+  return locked() || IS_TOUCH ? catHint() : "click to look around";
 }
 
 /**

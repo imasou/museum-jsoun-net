@@ -10,6 +10,8 @@ import {
   turnBack,
   turnBy,
 } from "../static/js/core/planets.js";
+import { CAT_PLANET } from "../static/js/core/cat-garden.js";
+import { CatLink } from "./cat.js";
 import { change, replace, text, versionOf } from "./content.js";
 
 // Simple in-memory rate limiter (per Durable Object instance)
@@ -55,7 +57,9 @@ class RateLimiter {
  * What the server keeps for each connection: what others see, plus its own books.
  * @typedef {Visible & { sent: number, seen: number, named?: boolean, at?: number,
  *   vx?: number, vz?: number, lastSwing?: number,
- *   hurtUntil?: number, past?: Spot[] }} Player
+ *   hurtUntil?: number, past?: Spot[], pushed?: number, fed?: number,
+ *   met?: import("../types/protocol").CatNews | null }} Player
+ *   pushed, fed: when they last did that to the cat; met: the cat they were told of
  * @typedef {{ at: number, x: number, y: number, z: number }} Spot
  */
 
@@ -152,6 +156,9 @@ export class Palace {
     this.messages = new RateLimiter(); // by socket
     this.wrongKeys = new RateLimiter(); // by address
     this.publicKeys = new Map(); // player id -> hex public key
+    this.cat = new CatLink(env, this.players, (socket, data) =>
+      this.post(socket, data),
+    );
     state.blockConcurrencyWhile(async () => {
       this.timeShift = (await state.storage.get("timeShift")) ?? 0;
     });
@@ -210,7 +217,7 @@ export class Palace {
   }
 
   // a dead connection is dropped, and must not stop anything else
-  /** @param {WebSocket} socket @param {string} data */
+  /** @param {WebSocket} socket @param {string | ArrayBuffer} data */
   post(socket, data) {
     try {
       socket.send(data);
@@ -358,7 +365,7 @@ export class Palace {
     const on = number(message.on, 0);
     // gone over to another planet: the old places are in that one's axes
     if (on !== player.on)
-      Object.assign(player, { at: undefined, past: [], on });
+      Object.assign(player, { at: undefined, past: [], met: undefined, on });
     this.track(player, x, y, z);
     this.remember(player, x, y, z);
     Object.assign(player, { x, y, z, yaw });
@@ -372,6 +379,7 @@ export class Palace {
     player.tilt = turns ? tilt : undefined;
     // Position is the client's; the server decides who pushes whom (collide).
     this.collide(socket, player);
+    if (player.named && on === CAT_PLANET) this.cat.wake();
     const now = Date.now();
     if (!player.named || now - player.sent < RELAY_GAP) return;
     player.sent = now;
@@ -467,6 +475,7 @@ export class Palace {
       e2e_key: () => this.relayKey(socket, player, message),
       e2e_chat: () => this.relayChat(socket, player, message),
       hit: () => this.hit(socket, player, message),
+      feed: () => this.cat.feed(player, number(message.yaw, player.yaw)),
       ping: () => this.ping(socket, player, message),
       edit: () => this.save(socket, message),
       place: () => this.save(socket, message),
@@ -713,7 +722,8 @@ export class Palace {
     if (!a.named || now - (a.lastSwing ?? 0) < 50) return; // one tick of spam guard
     a.lastSwing = now;
     const best = this.target(socket, a, message);
-    if (!best || now < (best.b.hurtUntil ?? 0)) return; // missed, or still protected
+    if (!best) return this.cat.push(a, number(message.yaw, a.yaw));
+    if (now < (best.b.hurtUntil ?? 0)) return; // still protected
     best.b.hurtUntil = now + HURT_TIME;
     this.strike(socket, a, best.other, best.b);
     this.send({ type: "hurt", id: best.b.id }); // everyone sees the red flash

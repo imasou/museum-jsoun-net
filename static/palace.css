@@ -96,6 +96,10 @@ body {
   filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7));
   transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1); /* the fade after a hold */
 }
+#hitmark:not(.cat) svg + svg,
+#hitmark.cat svg:first-child {
+  display: none;
+}
 #hitmark.held {
   opacity: 1;
   animation: none;
@@ -578,7 +582,8 @@ body.touch #pad {
 #zoom {
   grid-area: zoom;
 }
-#open {
+#open,
+#feed {
   grid-area: open;
 }
 #hit {
@@ -588,7 +593,8 @@ body.touch #pad {
   grid-area: jump;
 }
 #pad #zoom,
-#pad #open {
+#pad #open,
+#pad #feed {
   width: 3.4rem;
   height: 3.4rem;
 }

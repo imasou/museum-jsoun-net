@@ -52,6 +52,7 @@ import { postCam, postScene, renderTarget } from "./view/panini.js";
 import { applySettings, drawn, watchSpeed } from "./view/quality.js";
 
 import { hasPeers, movePeers, updatePeerTrails } from "./net/peers.js";
+import { catStirs, drawCat } from "./world/cat.js";
 import { movePlayer } from "./loop/movement.js";
 import { currentTime, getMyId, send } from "./net/live.js";
 import { player, stance } from "./player/physics.js";
@@ -62,6 +63,7 @@ import "./ui/editor.js";
 import "./player/combat.js";
 import "./ui/commands.js";
 import "./ui/travel.js";
+import { updateCatHelp } from "./ui/cat.js";
 import { updateTips } from "./ui/tips.js";
 import "./ui/tablist.js";
 import "./player/guard.js";
@@ -103,6 +105,7 @@ function refreshShadows(
 ) {
   const moving =
       hasPeers() ||
+      catStirs() ||
       (!state.flight && Math.hypot(player.vx, player.vz, player.vy) > 0.05),
     wait = moving ? 30 : 100;
   if (!changed && now - shadowAt < wait) return;
@@ -222,6 +225,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   if (last) watchSpeed(now - last);
   last = now;
+  drawCat(now); // before you move, as you cannot walk through it
   const { reading, input } = advance(now, 0.05);
   putDownIfMoved(input, reading);
   placeCamera(reading, dt);
@@ -232,6 +236,7 @@ function frame(now) {
   cull(camera.position); // after showFloors
   growGrass(stance.p);
   aimMark(locked() && !reading && !carrying() && !target());
+  updateCatHelp(reading);
   updateHint(reading);
   updateTips(dt);
   updateCompass();
