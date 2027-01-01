@@ -24,6 +24,18 @@ if (from && Object.hasOwn(SITES, from)) {
   }
 }
 
+// "what's new" scrolls without naming itself in the address, and a reload starts
+// at the top again, also for an address that still names it
+select("#to-changes").onclick = (e) => {
+  e.preventDefault();
+  select("#changes").scrollIntoView();
+};
+if (location.hash === "#changes")
+  history.replaceState(history.state, "", location.pathname + location.search);
+const toTop = () => select("#start").scrollTo({ top: 0, behavior: "instant" });
+toTop();
+addEventListener("load", toTop);
+
 async function enter() {
   choice.hidden = true;
   loading.hidden = false;
