@@ -1450,3 +1450,9 @@ body.writing {
 #changes dd {
   margin: 0 0 0.7rem;
 }
+/* too narrow for the key hint beside the buttons */
+@media (max-width: 56rem) {
+  body header span {
+    display: none;
+  }
+}

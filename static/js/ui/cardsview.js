@@ -39,6 +39,7 @@ function close() {
 function showStart() {
   unlock();
   start.hidden = false;
+  start.scrollTop = 0;
   select("#start-choice").hidden = false;
   select("#loading").hidden = true;
   const back = select("#walk");
