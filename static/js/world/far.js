@@ -18,12 +18,15 @@ function only(
   /** @type {THREE.BufferGeometry} */ geo,
   /** @type {ArrayLike<number>} */ list,
 ) {
-  const place = new Map(),
+  // a Map would say the same, many times more slowly
+  const place = new Int32Array(geo.attributes.position.count).fill(-1),
+    kept = new Uint32Array(Math.min(place.length, list.length)),
     index = new Uint32Array(list.length);
+  let size = 0;
   for (let i = 0; i < list.length; i++) {
-    let v = place.get(list[i]);
-    if (v === undefined) place.set(list[i], (v = place.size));
-    index[i] = v;
+    const from = list[i];
+    if (place[from] < 0) kept[(place[from] = size++)] = from;
+    index[i] = place[from];
   }
   const out = new THREE.BufferGeometry();
   out.setIndex(new THREE.BufferAttribute(index, 1));
@@ -31,10 +34,10 @@ function only(
     const { array, itemSize, normalized } =
       /** @type {THREE.BufferAttribute} */ (a);
     const Kind = /** @type {any} */ (array).constructor,
-      to = new Kind(place.size * itemSize);
-    for (const [from, v] of place)
+      to = new Kind(size * itemSize);
+    for (let v = 0; v < size; v++)
       for (let k = 0; k < itemSize; k++)
-        to[v * itemSize + k] = array[from * itemSize + k];
+        to[v * itemSize + k] = array[kept[v] * itemSize + k];
     out.setAttribute(name, new THREE.BufferAttribute(to, itemSize, normalized));
   }
   return out;

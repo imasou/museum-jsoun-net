@@ -109,6 +109,8 @@ function block() {
 }
 export const NOISE = { value: block() };
 
+const p0 = new THREE.Matrix4(); // leaves a piece in its own space
+
 /**
  * Where each corner of a solid is in its material. Stone, plaster and earth run
  * on from piece to piece; wood and bark follow the length of their own piece.
@@ -140,14 +142,22 @@ export function grainOn(g, grain, out, first, matrix) {
       .applyMatrix4(matrix)
       .toArray()
       .forEach((v, k) => (far[k] = 100 * Math.round(v / 100)));
-  for (let i = 0; i < count; i++) {
-    p.fromArray(array, i * 3);
-    if (!own) p.applyMatrix4(matrix);
-    const k = (first + i) * 4;
-    out[k] = ((p.x - far[0]) * squeeze[0] + shift) * pack;
-    out[k + 1] = (p.y - far[1]) * squeeze[1] * pack;
-    out[k + 2] = ((p.z - far[2]) * squeeze[2] + shift) * pack;
-    out[k + 3] = (kind / 8) * 32767;
+  // written out: one call a corner would take far longer
+  const m = (own ? p0 : matrix).elements,
+    [sx, sy, sz] = squeeze,
+    [fx, fy, fz] = far,
+    tag = (kind / 8) * 32767;
+  for (let i = 0, k = first * 4; i < count * 3; i += 3, k += 4) {
+    const x = array[i],
+      y = array[i + 1],
+      z = array[i + 2];
+    const u = m[0] * x + m[4] * y + m[8] * z + m[12],
+      v = m[1] * x + m[5] * y + m[9] * z + m[13],
+      w = m[2] * x + m[6] * y + m[10] * z + m[14];
+    out[k] = ((u - fx) * sx + shift) * pack;
+    out[k + 1] = (v - fy) * sy * pack;
+    out[k + 2] = ((w - fz) * sz + shift) * pack;
+    out[k + 3] = tag;
   }
 }
 

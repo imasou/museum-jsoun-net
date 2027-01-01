@@ -56,6 +56,18 @@ function lightUp(
   }
 }
 
+/** give n corners from `first` one colour, copying what is done already: far
+ * quicker than writing them one by one
+ * @param {Float32Array} color @param {THREE.Color} colour @param {number} first @param {number} n */
+function paint(color, colour, first, n) {
+  const from = first * 3,
+    to = from + n * 3;
+  if (n <= 0) return;
+  colour.toArray(color, from);
+  for (let done = 3; done < to - from; done *= 2)
+    color.copyWithin(from + done, from, Math.min(from + done, to - done));
+}
+
 const turned = new THREE.Matrix3();
 /** copy a solid's corners to `position` and `normal`, from corner `first`, where it stands */
 function stand(
@@ -145,7 +157,7 @@ export function merge(meshes, material, light = null, indoors = true) {
     if (color) {
       const m = /** @type {THREE.MeshStandardMaterial} */ (mesh.material);
       if (g.attributes.color) color.set(g.attributes.color.array, v * 3);
-      else for (let i = 0; i < n; i++) m.color.toArray(color, (v + i) * 3);
+      else paint(color, m.color, v, n);
     }
     if (light && color) {
       const { foot } = mesh.userData;
