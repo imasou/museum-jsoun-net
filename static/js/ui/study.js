@@ -3,7 +3,7 @@
 // weeks), and spaced-repetition flashcards: each note is scheduled again
 // after you grade how well you recalled it. Both are kept in this browser.
 import { MODULES, ROOMS } from "../../data.js";
-import { loci } from "../world/halls.js";
+import { loci } from "../core/loci.js";
 
 const SCOPE_KEY = "palace-scope",
   CARDS_KEY = "palace-cards",
@@ -77,9 +77,9 @@ const keyOf = (l) => `${l.room} | ${l.title}`;
 /** @param {any} l */
 export const cardOf = (l) => cards[keyOf(l)];
 
-// A note moved to another floor, or whose module or week was renamed, keeps
-// its grades: they are found again by its title.
-{
+/** a note moved to another floor, or whose module or week was renamed, keeps
+ * its grades: they are found again by its title. Call once the list is full. */
+export function keepGrades() {
   const titleOf = (/** @type {string} */ key) =>
     key.slice(key.indexOf(" | ") + 3);
   const known = new Set(loci.map(keyOf));

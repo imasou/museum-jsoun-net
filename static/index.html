@@ -16,7 +16,7 @@
     <script type="importmap">
       { "imports": { "three": "./vendor/three.module.min.js" } }
     </script>
-    <script type="module" src="js/main.js"></script>
+    <script type="module" src="js/start.js"></script>
   </head>
   <body class="night">
     <canvas id="c"></canvas>
@@ -46,6 +46,11 @@
       >
       <div>
         <span>f3 · controls · tab · players</span
+        ><a
+          id="to-cards"
+          href="cards.html"
+          title="leave the 3D palace for the flashcards alone"
+          >flashcards</a
         ><button
           id="open-welcome"
           title="how everything here works (h)"
@@ -334,6 +339,11 @@
         >
           reset all
         </button>
+        <a
+          href="cards.html"
+          title="leave the 3D palace for the flashcards alone"
+          >flashcards only</a
+        >
         <button id="study-close" title="close the study panel" type="button">
           close
         </button>
@@ -487,12 +497,34 @@
         <button id="open-chat" title="chat and commands" type="button">
           chat</button
         ><button id="open-players" title="who is here" type="button">
-          players
-        </button>
+          players</button
+        ><a
+          href="cards.html"
+          title="leave the 3D palace for the flashcards alone"
+          >flashcards</a
+        >
       </div>
     </div>
     <div id="rotate"><p>turn your phone sideways</p></div>
     <div id="fade"></div>
+    <section id="start" aria-label="start">
+      <h1>memory palace</h1>
+      <div id="start-choice">
+        <button id="walk" title="load the 3D palace" type="button">
+          walk the palace
+        </button>
+        <a
+          href="cards.html"
+          title="study the notes without loading the 3D palace"
+          >flashcards only</a
+        >
+      </div>
+      <div id="loading" hidden>
+        <p id="loading-what" role="status">building the palace…</p>
+        <progress id="loading-bar" max="1" value="0"></progress>
+        <div id="loading-glow"></div>
+      </div>
+    </section>
     <noscript
       ><p style="position: fixed; top: 40%; width: 100%; text-align: center">
         this page needs javascript and webgl.

@@ -10,6 +10,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - First-person walking and jumping, with a card for each item and a set route through them
 - Newtonian gravity towards the planets: walk all the way round one, and fly between them in free fall; walking, bumping and hits are forces and impulses on the same body
 - Press `v` and click to go to a spot, through floors and ceilings too; click a seat to sit on it
+- A first screen with two ways in: walk the palace, which is built behind a loading bar, or study the flashcards alone (`cards.html`), which loads none of the 3D world and shares its progress
 - A starry sky; castles stand at random places and angles, the same for everyone (seeded in `core/planets.js`); the planets turn slowly by the shared clock
 - Touch controls on phones, played in landscape
 - Graphics that step down by themselves when frames are slow
@@ -22,7 +23,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - **Movement** — each page decides where its player is; the server passes that on and decides who pushes or hits whom
 - **Zoom/binoculars** — hold `c` for 2×, render scale adapts, eyes squint
 
-It needs JavaScript and WebGL (WebGPU is planned to replace WebGL).
+It needs JavaScript and WebGL (WebGPU is planned to replace WebGL). The flashcards need only JavaScript.
 
 ## Quick start
 
@@ -37,10 +38,12 @@ No packages to install. Reload the page to pick up edits in `static/`.
 ```
 static/
   index.html      page and HUD
+  cards.html      the flashcards alone (cards.css, js/cards/)
   palace.css      HUD styling
   content.js      the palace shipped with the site (modules, weeks, items)
   modules.js      the palace's shape, shared with the server
   data.js         loads the saved palace (or the sample)
+  js/start.js     the first screen; loads main.js when asked
   js/main.js      loads everything, runs the frame loop
   js/core/        constants, shared state, renderer
   js/world/       light, sky, wind, castles, halls, items and their cue objects (things.js, things-more.js), planets' ground and gardens

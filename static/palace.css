@@ -252,6 +252,9 @@ header span {
 header button + button {
   margin-left: 1.5rem;
 }
+#to-cards {
+  margin-right: 1.5rem;
+}
 
 /* menus and the card: frosted glass, the view showing through softly */
 .panel,
@@ -1013,6 +1016,11 @@ body.touch #corner {
 #study .nav {
   gap: 0.4rem 1.5rem;
 }
+#study .nav a {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-decoration: none;
+}
 #study-sum {
   margin: 0;
   color: var(--muted);
@@ -1320,4 +1328,80 @@ body.writing {
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.75;
+}
+
+/* the first screen: what to load, then the loading bar */
+#start {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1rem;
+  text-align: center;
+  background: var(--bg);
+  color: var(--fg);
+}
+#start[hidden],
+#start [hidden] {
+  display: none;
+}
+#start h1 {
+  margin: 0;
+  font: 400 2.8rem/1.1 var(--display);
+}
+#start-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+}
+#start-choice > * {
+  padding: 0.7rem 1.2rem;
+  font: 0.85rem/1.4 var(--mono);
+  color: var(--fg);
+  text-decoration: none;
+  border: 1px solid var(--rule);
+  border-radius: 0.45rem;
+}
+#walk {
+  color: var(--bg);
+  background: var(--fg);
+}
+#walk:hover,
+#walk:focus-visible {
+  color: var(--bg);
+}
+#loading p {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+#loading-bar {
+  width: min(18rem, 80vw);
+  accent-color: var(--fg);
+}
+/* moves by transform alone, so it goes on while a castle is being built */
+#loading-glow {
+  width: 2rem;
+  height: 2px;
+  margin: 0.8rem auto 0;
+  background: var(--muted);
+  animation: glow 1.4s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from {
+    transform: translateX(-4rem);
+  }
+  to {
+    transform: translateX(4rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading-glow {
+    display: none;
+  }
 }

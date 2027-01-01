@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>flashcards · memory palace</title>
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="palace.css" />
+    <link rel="stylesheet" href="cards.css" />
+    <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+    <script defer src="vendor/katex/katex.min.js"></script>
+    <script type="module" src="js/cards/page.js"></script>
+  </head>
+  <body class="cards">
+    <main>
+      <nav>
+        <a href="/" title="walk through the palace">← the palace</a>
+        <span id="c-due"></span>
+      </nav>
+      <section id="study">
+        <h1>flashcards</h1>
+        <p id="study-sum">loading the notes…</p>
+        <div class="study-scroll"><table id="study-table"></table></div>
+        <p id="study-how">
+          <label title="in any order, instead of along the route"
+            ><input type="checkbox" id="study-shuffle" /> shuffle</label
+          >
+        </p>
+        <div class="nav">
+          <button
+            id="study-picked"
+            type="button"
+            title="study what is due in the ticked weeks"
+          >
+            study ticked weeks
+          </button>
+          <button
+            id="study-export"
+            title="download your study progress as a file"
+            type="button"
+          >
+            save progress
+          </button>
+          <button
+            id="study-import"
+            title="load study progress from a file"
+            type="button"
+          >
+            load progress
+          </button>
+          <button
+            id="study-reset"
+            title="forget your progress on every note"
+            type="button"
+          >
+            reset all
+          </button>
+        </div>
+        <input
+          id="study-file"
+          type="file"
+          accept=".json,application/json"
+          hidden
+        />
+      </section>
+      <section id="flash" hidden>
+        <p id="c-meta"></p>
+        <h1 id="c-title"></h1>
+        <div id="answer">
+          <p id="c-image"></p>
+          <p id="c-recall"></p>
+        </div>
+        <div class="grades">
+          <button id="reveal" title="show the answer (space)" type="button">
+            show answer
+          </button>
+          <button type="button" data-grade="0" title="didn’t remember it (1)">
+            again <small></small>
+          </button>
+          <button
+            type="button"
+            data-grade="1"
+            title="remembered with effort (2)"
+          >
+            hard <small></small>
+          </button>
+          <button type="button" data-grade="2" title="remembered it (3)">
+            good <small></small>
+          </button>
+          <button
+            type="button"
+            data-grade="3"
+            title="remembered it at once (4)"
+          >
+            easy <small></small>
+          </button>
+        </div>
+        <button id="back" title="back to the list (esc)" type="button">
+          stop
+        </button>
+      </section>
+    </main>
+    <noscript><p>this page needs javascript.</p></noscript>
+  </body>
+</html>

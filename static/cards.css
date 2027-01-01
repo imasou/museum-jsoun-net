@@ -1,0 +1,78 @@
+/* flashcards without the 3D world (cards.html), on top of palace.css */
+body.cards {
+  overflow: auto;
+}
+.cards main {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.cards nav {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+.cards nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.cards h1 {
+  margin: 1.5rem 0 1rem;
+  font: 400 2.4rem/1.1 var(--display);
+}
+.cards #study {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: auto;
+}
+.cards #study h1 {
+  margin-bottom: 0;
+}
+.cards #c-title {
+  margin: 1rem 0 1.5rem;
+}
+.cards #c-recall {
+  overflow-x: auto;
+}
+.cards #study-table td:last-child {
+  display: table-cell;
+  white-space: nowrap;
+}
+.cards #study-table td:last-child button {
+  margin-left: 0.6rem;
+}
+/* the buttons keep their place under short answers */
+.cards #answer {
+  min-height: 14rem;
+}
+.cards #flash:not(.shown) #answer {
+  visibility: hidden;
+}
+.grades {
+  display: flex;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.grades button {
+  flex: 1;
+  min-height: 3rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.45rem;
+  color: var(--fg);
+}
+.grades small {
+  display: block;
+  color: var(--muted);
+}
+#flash:not(.shown) [data-grade],
+#flash.shown #reveal,
+#flash[hidden],
+.cards #study[hidden] {
+  display: none;
+}
+@media (max-width: 40rem) {
+  .cards #study-table :is(th, td):nth-child(n + 4):nth-child(-n + 6) {
+    display: none;
+  }
+}

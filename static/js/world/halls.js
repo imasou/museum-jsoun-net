@@ -38,13 +38,10 @@ import { decorate, decorateHub, dice, lampsOn, paintsFor } from "./decor.js";
 import { lifts } from "./lifts.js";
 import { worlds } from "./place.js";
 import { roofTile } from "./roof.js";
+import { loci } from "../core/loci.js";
 
 /** @typedef {import("./bumps.js").Solid} Solid */
-/**
- * every item, in the order of the rooms
- * @type {any[]}
- */
-export const loci = [];
+export { loci };
 /** the items of each room as they are made @type {any[][]} */
 const found = ROOMS.map(() => []);
 /** where each room is, in the order of ROOMS, its door, what is drawn with its

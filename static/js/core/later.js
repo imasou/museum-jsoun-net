@@ -5,11 +5,15 @@
 /** @type {(() => void)[]} */
 const waiting = [];
 export const later = (/** @type {() => void} */ job) => waiting.push(job);
-/** do waiting jobs for about `ms` milliseconds; says whether it did any */
+export const left = () => waiting.length;
+/** do waiting jobs for about `ms` milliseconds; says how many it did */
 export function catchUp(/** @type {number} */ ms) {
-  if (!waiting.length) return false;
+  if (!waiting.length) return 0;
   const end = performance.now() + ms;
-  do waiting.shift()?.();
-  while (waiting.length && performance.now() < end);
-  return true;
+  let n = 0;
+  do {
+    waiting.shift()?.();
+    n++;
+  } while (waiting.length && performance.now() < end);
+  return n;
 }

@@ -205,3 +205,33 @@ export function cull(/** @type {THREE.Vector3} */ { x, y, z }) {
   }
   give();
 }
+
+/** whether every planet has its simpler meshes and its view from afar */
+export function settled() {
+  for (const { p } of BALLS) survey(p.i);
+  return (
+    !queue.length &&
+    !asked.size &&
+    afar.every((f) => !f.busy && f.of === f.seen)
+  );
+}
+
+/** draw everything once, seen or not, so that the graphics card has it all and
+ * none of it has to be sent to it while you walk */
+export function uploadAll(
+  /** @type {THREE.Scene} */ scene,
+  /** @type {() => void} */ draw,
+) {
+  /** @type {(() => void)[]} */
+  const undo = [];
+  scene.traverse((o) => {
+    // showing a light would ask for other shaders than the ones in use
+    if (/** @type {any} */ (o).isLight) return;
+    const { visible, frustumCulled } = o;
+    Object.assign(o, { visible: true, frustumCulled: false });
+    undo.push(() => Object.assign(o, { visible, frustumCulled }));
+  });
+  draw();
+  for (const back of undo) back();
+  fresh.length = 0;
+}
