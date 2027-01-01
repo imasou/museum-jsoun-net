@@ -3,12 +3,14 @@
 // stones. A crisp map of the middle of each planet's plan; further out
 // the coarse one of the ground (world/land.js) is enough.
 import * as THREE from "three";
+import { CAT_PLANET, PLAN, inGarden } from "../core/cat-garden.js";
 import { PLANETS, planAt, surface, turnBack } from "../core/planets.js";
 import { castles, covered, beside, isCircle, props } from "../world/bumps.js";
 import { fromPath } from "../world/paths.js";
 
 export const HALF = 58, // metres of the plan it covers, either way
-  PX = 6; // pixels a metre
+  PX = 6, // pixels a metre
+  MOWN = 111; // grass at about a fifth of its height (grass/shader.js)
 const W = 2 * HALF * PX;
 
 /** @typedef {import("../world/bumps.js").Solid} Solid */
@@ -52,6 +54,18 @@ function clearPaths(/** @type {Uint8Array} */ mask, /** @type {number} */ i) {
     }
 }
 const SHADE = 18; // metres: how far the willow's crown reaches
+/** the cat's garden is mown short enough to see it in, and bare at its dishes */
+function mowGarden(/** @type {Uint8Array} */ mask) {
+  for (let v = 0, k = 0; v < W; v++)
+    for (let u = 0; u < W; u++, k++) {
+      const [x, z] = [(u + 0.5) / PX - HALF, (v + 0.5) / PX - HALF];
+      if (!inGarden(x, z)) continue;
+      const bare = [...PLAN.dishes, ...PLAN.bowls, PLAN.shelter].some(
+        (o) => Math.hypot(x - o.x, z - o.z) < 0.5,
+      );
+      mask[k] = bare ? 0 : MOWN;
+    }
+}
 /** little grass grows in the shade of the willow, in tufts */
 function thinUnderWillow(/** @type {Uint8Array} */ mask) {
   const out = Math.ceil(SHADE * PX);
@@ -72,6 +86,7 @@ export function makeMask(/** @type {number} */ i) {
   const p = PLANETS[i],
     mask = new Uint8Array(W * W).fill(255);
   clearPaths(mask, i);
+  if (i === CAT_PLANET) mowGarden(mask);
   if (!i) thinUnderWillow(mask);
   const floor = p.y + p.h + 0.1;
   const walls = castles[i].filter((o) => o.y0 < floor && o.y1 > floor);

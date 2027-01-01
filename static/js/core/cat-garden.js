@@ -27,7 +27,9 @@ const MIDDLE = spot(-22, -17),
 /** where the scenery stands what; the list below is made from the same numbers */
 export const PLAN = {
   pond: { ...pond, r: 2.7 },
-  benches: [spot(-26.4, -22.4), spot(-19.8, -27.1)].map((at) => stood(at, pond)),
+  benches: [spot(-26.4, -22.4), spot(-19.8, -27.1)].map((at) =>
+    stood(at, pond),
+  ),
   trees: [spot(-14.5, -13), spot(-30.3, -13.8), spot(-29, -20)],
   lamp: spot(-24.9, -18.9),
   // the three landmarks, 16 to 17 metres from one another
@@ -50,6 +52,17 @@ const outline = /** @type {[number, number][]} */ ([
   [-12.8, -30],
 ]);
 export const KERB = { wide: 0.3, high: 0.14 };
+
+/** whether a place on the plan is inside the kerb */
+export function inGarden(/** @type {number} */ x, /** @type {number} */ z) {
+  let inside = false;
+  outline.forEach(([bx, bz], i) => {
+    const [ax, az] = outline[(i || outline.length) - 1];
+    if (az > z !== bz > z && x < ax + ((bx - ax) * (z - az)) / (bz - az))
+      inside = !inside;
+  });
+  return inside;
+}
 
 /** the kerb's sides: the middle of each, how long it is and how it is turned */
 export const KERB_SIDES = outline.map(([ax, az], i) => {
@@ -160,12 +173,8 @@ const things = [
 
 export const CAT_GARDEN = {
   things,
-  /** single pieces; those of one dish lie together */
-  food: PLAN.dishes.flatMap(({ x, z }) => [
-    spot(x - 0.1, z - 0.04),
-    spot(x + 0.09, z - 0.07),
-    spot(x + 0.01, z + 0.1),
-  ]),
+  /** each dish, and how far from its middle food may lie */
+  food: PLAN.dishes.map(({ x, z }) => ({ x, z, r: 0.25 })),
   water: PLAN.bowls.map(({ x, z }) => ({ x, z, r: 0.2, high: 0.04 })),
   spawn: { x: -19, z: -15, turn: 0 },
   outline,
