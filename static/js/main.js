@@ -256,10 +256,15 @@ await renderer.compileAsync(scene, camera);
 renderer.setRenderTarget(null);
 sun.shadow.needsUpdate = true;
 uploadAll(scene, draw);
-loaded();
 renderer.setAnimationLoop(frame);
 addEventListener("palace:pause", () => renderer.setAnimationLoop(null));
 addEventListener("palace:resume", () => renderer.setAnimationLoop(frame));
+// the first frames are the slowest: drawn behind the first screen, or they would
+// swallow its fade
+await new Promise((drawn) =>
+  requestAnimationFrame(() => requestAnimationFrame(drawn)),
+);
+loaded();
 
 // A page nobody sees gets no animation frames: a hidden tab, but also a window
 // that is covered or on another desktop, which may still count as visible. The
