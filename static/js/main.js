@@ -133,9 +133,22 @@ function sendState(now) {
   const grounded = state.wasGrounded;
   const zoom = state.zoom;
   const sit = state.sitting?.high ?? 0;
-  const on = stance.p.i;
+  const on = stance.p.i,
+    tilt = stance.q;
   // a new connection has a new id, and needs to hear where we are at once
-  const key = [getMyId(), x, y, z, yaw, pitch, zoom, grounded, sit, on].join();
+  const key = [
+    getMyId(),
+    x,
+    y,
+    z,
+    yaw,
+    pitch,
+    zoom,
+    grounded,
+    sit,
+    on,
+    tilt,
+  ].join();
   const same = key === lastKey;
   if (same && repeats >= SETTLE && now - lastSent < REST_GAP) return;
   if (!same && repeats >= SETTLE && lastMove) {
@@ -160,6 +173,7 @@ function sendState(now) {
     grounded,
     sit,
     on,
+    tilt,
     t: now,
   };
   send(lastMove);

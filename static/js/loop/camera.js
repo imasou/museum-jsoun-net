@@ -8,6 +8,7 @@ import {
 } from "../core/config.js";
 import * as THREE from "three";
 import { toSpace, turnBack, turnBy } from "../core/planets.js";
+import { follow } from "../core/upright.js";
 import { settle, withYou } from "../world/place.js";
 import { camera } from "../core/renderer.js";
 import { state } from "../core/state.js";
@@ -48,11 +49,7 @@ function trailUp(dt) {
   if (far > 5)
     shown.up.copy(yours); // put somewhere else
   else {
-    const angle = shown.up.angleTo(yours),
-      turn = Math.min(angle * (1 - Math.exp(-9 * dt)), 4 * dt);
-    round.crossVectors(shown.up, yours);
-    if (round.lengthSq() > 1e-12)
-      shown.up.applyAxisAngle(round.normalize(), turn).normalize();
+    follow(shown.up, yours, dt);
   }
   return behind.setFromUnitVectors(
     yours.set(0, 1, 0).applyQuaternion(up),

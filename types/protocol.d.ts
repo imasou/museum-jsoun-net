@@ -20,6 +20,8 @@ export interface Visible {
   /** how high the seat they are on is; 0 while standing */
   sit: number;
   grounded: boolean;
+  /** the turn from upright to their way up, in the axes of `on` (x, y, z, w) */
+  tilt?: number[];
   ping: number | null;
 }
 
@@ -38,6 +40,7 @@ export type ClientMessage =
       sit?: number;
       on?: number;
       grounded?: boolean;
+      tilt?: number[];
       /** the sender's clock (ms) when this position was true: others space their updates by it */
       t?: number;
     }
