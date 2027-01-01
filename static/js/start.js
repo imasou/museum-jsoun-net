@@ -6,6 +6,21 @@ const choice = select("#start-choice"),
   loading = select("#loading"),
   walk = select("#walk");
 
+// the blog and the portfolio say where they send you from, to offer the way back
+const SITES = /** @type {Record<string, string[]>} */ ({
+  blog: ["← back to the blog", "https://blog.jsoun.net/"],
+  portfolio: ["← back to the portfolio", "https://ima.jsoun.net/"],
+});
+const from =
+  new URLSearchParams(location.search).get("from") ??
+  sessionStorage.getItem("palace-from");
+if (from && Object.hasOwn(SITES, from)) {
+  sessionStorage.setItem("palace-from", from);
+  const link = /** @type {HTMLAnchorElement} */ (select("#came-from"));
+  [link.textContent, link.href] = SITES[from];
+  link.hidden = false;
+}
+
 async function enter() {
   choice.hidden = true;
   loading.hidden = false;

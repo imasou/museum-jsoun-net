@@ -77,6 +77,14 @@ const keyOf = (l) => `${l.room} | ${l.title}`;
 /** @param {any} l */
 export const cardOf = (l) => cards[keyOf(l)];
 
+/** take up what another page of this site has saved since this one was loaded */
+export function reloadProgress() {
+  for (const key of Object.keys(cards)) delete cards[key];
+  Object.assign(cards, load(CARDS_KEY));
+  const { picked, shuffle } = load(SCOPE_KEY) ?? scope;
+  Object.assign(scope, { picked, shuffle });
+}
+
 /** a note moved to another floor, or whose module or week was renamed, keeps
  * its grades: they are found again by its title. Call once the list is full. */
 export function keepGrades() {

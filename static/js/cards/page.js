@@ -27,6 +27,15 @@ function theme() {
 dark.addEventListener("change", theme);
 theme();
 
+// inside the palace (ui/cardsview.js), the way back closes this view
+const over = window.parent !== window;
+const back = () => window.parent.dispatchEvent(new Event("palace:cards-close"));
+if (over)
+  select("nav a").onclick = (e) => {
+    e.preventDefault();
+    back();
+  };
+
 // the notes, numbered as the castles number them
 loci.push(
   ...ROOMS.flatMap((room, roomIndex) =>
@@ -97,6 +106,7 @@ flash.querySelectorAll("[data-grade]").forEach((b) => {
   button.onclick = () => rate(Number(button.dataset.grade));
 });
 addEventListener("keydown", (e) => {
+  if (!note && over && e.key === "Escape") return back();
   if (!note || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const handled = [" ", "Enter", "Escape", "1", "2", "3", "4"];
   if (!handled.includes(e.key)) return;
