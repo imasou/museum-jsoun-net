@@ -246,6 +246,7 @@ header > * {
   pointer-events: auto;
 }
 header div {
+  margin-left: auto; /* on the right, with or without a link on the left */
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -1374,9 +1375,24 @@ body.writing {
   font-size: 0.8rem;
   color: var(--muted);
 }
+/* drawn here: a browser's own track can be near white on the dark screen */
 #loading-bar {
+  appearance: none;
   width: min(18rem, 80vw);
-  accent-color: var(--fg);
+  height: 0.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  overflow: hidden;
+  background: var(--rule);
+}
+#loading-bar::-webkit-progress-bar {
+  background: none;
+}
+#loading-bar::-webkit-progress-value {
+  background: var(--fg);
+}
+#loading-bar::-moz-progress-bar {
+  background: var(--fg);
 }
 /* moves by transform alone, so it goes on while a castle is being built */
 #loading-glow {
@@ -1410,9 +1426,6 @@ iframe.leaving {
   height: 100%;
   border: 0;
   background: var(--bg);
-}
-#came-from {
-  font-size: 0.8rem;
 }
 #to-changes {
   position: absolute;
@@ -1507,14 +1520,40 @@ iframe.leaving {
 iframe.leaving {
   pointer-events: none;
 }
+/* the toggle and the source link look as they do on the blog and portfolio */
 .theme-toggle {
   position: absolute;
-  top: 1rem;
-  right: 1.5rem;
+  top: 1.1rem;
+  right: 2rem;
+  font: italic 400 1.15rem/1 var(--display);
 }
-.dark .to-dark,
-:root:not(.dark) .to-light {
-  display: none;
+.theme-toggle::before {
+  content: "[ ] ";
+  font: normal 0.8em var(--mono);
+}
+.dark .theme-toggle::before {
+  content: "[x] ";
+}
+#start-source {
+  position: fixed; /* stays in the corner while the changelog scrolls */
+  z-index: 1;
+  left: 1.1rem;
+  bottom: 0.6rem;
+  padding: 0.4rem;
+  line-height: 0;
+  background: var(--bg);
+  border-radius: 50%;
+}
+#start-source svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: currentColor;
+}
+#sites {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
 }
 /* from one page to the next, where the browser can */
 @view-transition {
