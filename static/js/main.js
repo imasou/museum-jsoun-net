@@ -12,8 +12,9 @@ import "./world/sky.js";
 import "./world/items.js";
 import { sun } from "./world/light.js";
 import { catchUp, later } from "./core/later.js";
+import { buildAll, loaded } from "./loading.js";
 import { BUILDINGS, REDUCED_MOTION } from "./core/config.js";
-import { cull } from "./world/cull.js";
+import { cull, uploadAll } from "./world/cull.js";
 import { turnWorlds } from "./world/place.js";
 import { nearest, turned } from "./core/planets.js";
 import { growGrass } from "./grass/blades.js";
@@ -41,6 +42,7 @@ import { readInput } from "./loop/input.js";
 import { updateScenery } from "./loop/scenery.js";
 import { keys } from "./player/keyboard.js";
 import { close } from "./ui/card.js";
+import { keepGrades } from "./ui/study.js";
 import { updateCompass } from "./ui/compass.js";
 import { card } from "./ui/elements.js";
 import { locked } from "./player/mouse.js";
@@ -66,12 +68,12 @@ import "./player/guard.js";
 import "./ui/feedback.js";
 import "./ui/escape.js";
 import "./ui/windows.js";
-import "./ui/welcome.js"; // after windows.js, which gives it its place
+import { showDue } from "./ui/welcome.js"; // after windows.js, which gives it its place
 import "./ui/fading.js";
+import { covered } from "./ui/cardsview.js";
 import { moveFeet } from "./player/feet.js";
 
-// The first planet, with everything on top of it, is there from the first frame.
-// The castles come after, unless you are already at one.
+// All of it is made behind the loading screen, the planet you are on first.
 for (const job of groundsOf(0)) job();
 const here = nearest(player.x, player.y, player.z).i;
 if (here) while (done < here) buildNext();
@@ -204,7 +206,8 @@ function advance(now, most) {
   steppedAt = now;
   do {
     const dt = Math.min(0.05, left);
-    movePlayer(approach(input, reading, dt), dt);
+    // behind another screen, nobody is looking at a note to walk to
+    movePlayer(covered() ? input : approach(input, reading, dt), dt);
     stepOn();
     left -= dt;
   } while (left > 1e-3);
@@ -236,15 +239,27 @@ function frame(now) {
   moveFeet();
   growTrails(dt);
   sendState(now);
-  refreshShadows(now, catchUp(6) || moved);
+  refreshShadows(now, catchUp(6) > 0 || moved);
   draw();
 }
 
+await buildAll();
+keepGrades();
+showDue();
+turn();
+placeCamera(false, 0);
+updateScenery(0);
+growGrass(stance.p);
 // every shader at once, side by side, instead of one after the other
 renderer.setRenderTarget(renderTarget);
 await renderer.compileAsync(scene, camera);
 renderer.setRenderTarget(null);
+sun.shadow.needsUpdate = true;
+uploadAll(scene, draw);
+loaded();
 renderer.setAnimationLoop(frame);
+addEventListener("palace:pause", () => renderer.setAnimationLoop(null));
+addEventListener("palace:resume", () => renderer.setAnimationLoop(frame));
 
 // A page nobody sees gets no animation frames: a hidden tab, but also a window
 // that is covered or on another desktop, which may still count as visible. The

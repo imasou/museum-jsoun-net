@@ -222,6 +222,7 @@ button {
   font: 400 0.8rem/1.4 var(--mono);
   color: var(--muted);
   text-decoration: none;
+  text-shadow: inherit;
 }
 a:hover,
 button:hover,
@@ -244,13 +245,16 @@ header {
 header > * {
   pointer-events: auto;
 }
+header div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.3rem 1.5rem;
+}
 header span {
-  margin-right: 1.5rem;
   color: var(--muted);
   font-size: 0.75rem;
-}
-header button + button {
-  margin-left: 1.5rem;
 }
 
 /* menus and the card: frosted glass, the view showing through softly */
@@ -297,10 +301,6 @@ header button + button {
   background: var(--field);
   border: 1px solid var(--rule);
   border-radius: 0.45rem;
-}
-#keys[hidden],
-#settings[hidden] {
-  display: none;
 }
 #keys {
   width: min(34rem, calc(100vw - 2rem));
@@ -769,7 +769,6 @@ body.touch header {
   width: min(38rem, 94vw);
   padding: 1.4rem 1.6rem;
 }
-#welcome[hidden],
 #join[hidden],
 #welcome button[hidden] {
   display: none;
@@ -892,9 +891,6 @@ body.touch #tip {
 #rooms a {
   justify-self: center;
 }
-.panel[hidden] {
-  display: none;
-}
 #editor {
   width: min(20rem, 50vw);
 }
@@ -1012,6 +1008,11 @@ body.touch #corner {
 }
 #study .nav {
   gap: 0.4rem 1.5rem;
+}
+#study .nav a {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-decoration: none;
 }
 #study-sum {
   margin: 0;
@@ -1274,9 +1275,6 @@ body.writing {
   text-align: center;
   font-size: 0.9rem;
 }
-#tablist[hidden] {
-  display: none;
-}
 #tablist div {
   display: flex;
   justify-content: space-between;
@@ -1320,4 +1318,205 @@ body.writing {
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.75;
+}
+
+/* the first screen: what to load, then the loading bar; the changelog is below it */
+#start {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: auto;
+  text-align: center;
+  background: var(--bg);
+  color: var(--fg);
+}
+#start-top {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 3rem 1rem;
+}
+#start [hidden] {
+  display: none;
+}
+#start h1 {
+  margin: 0;
+  font: 400 2.8rem/1.1 var(--display);
+}
+#start-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+}
+#start-choice > * {
+  padding: 0.7rem 1.2rem;
+  font: 0.85rem/1.4 var(--mono);
+  color: var(--fg);
+  text-decoration: none;
+  border: 1px solid var(--rule);
+  border-radius: 0.45rem;
+}
+#walk {
+  color: var(--bg);
+  background: var(--fg);
+}
+#walk:hover,
+#walk:focus-visible {
+  color: var(--bg);
+}
+#loading p {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+#loading-bar {
+  width: min(18rem, 80vw);
+  accent-color: var(--fg);
+}
+/* moves by transform alone, so it goes on while a castle is being built */
+#loading-glow {
+  width: 2rem;
+  height: 2px;
+  margin: 0.8rem auto 0;
+  background: var(--muted);
+  animation: glow 1.4s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from {
+    transform: translateX(-4rem);
+  }
+  to {
+    transform: translateX(4rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading-glow {
+    display: none;
+  }
+}
+
+/* the flashcards over the paused palace (js/ui/cardsview.js) */
+#cards-view,
+iframe.leaving {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--bg);
+}
+#came-from {
+  font-size: 0.8rem;
+}
+#to-changes {
+  position: absolute;
+  bottom: 1rem;
+  font-size: 0.75rem;
+}
+#changes {
+  width: min(30rem, 100%);
+  margin: 0 auto;
+  padding: 2rem 1rem 3rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+#changes h2 {
+  font: 400 1.6rem/1.2 var(--display);
+  color: var(--fg);
+}
+#changes dl {
+  text-align: left;
+}
+#changes dt {
+  color: var(--fg);
+}
+#changes dd {
+  margin: 0 0 0.7rem;
+}
+/* too narrow for the key hint beside the buttons */
+@media (max-width: 56rem) {
+  body header span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #start {
+    scroll-behavior: smooth;
+  }
+}
+
+/* screens and menus fade in and out. A hidden one stays laid out, out of sight:
+   a browser can't fade out what has display: none */
+:root {
+  --fade: 200ms;
+}
+#start,
+.window,
+#tablist {
+  transition:
+    opacity var(--fade),
+    visibility 0s;
+}
+#start[hidden],
+#keys[hidden],
+#settings[hidden],
+#welcome[hidden],
+.panel[hidden],
+#tablist[hidden] {
+  display: block;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--fade),
+    visibility 0s var(--fade);
+}
+.panel[hidden],
+#tablist[hidden] {
+  display: grid;
+}
+/* what comes anew only needs to fade in */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+#start-top,
+#start-choice,
+#loading,
+#welcome-body p,
+.cards main,
+.cards #study,
+.cards #flash,
+.cards #flash.shown #answer {
+  animation: appear var(--fade);
+}
+#cards-view,
+iframe.leaving {
+  opacity: 0;
+  transition: opacity var(--fade);
+}
+#cards-view.shown {
+  opacity: 1;
+}
+iframe.leaving {
+  pointer-events: none;
+}
+.theme-toggle {
+  position: absolute;
+  top: 1rem;
+  right: 1.5rem;
+}
+.dark .to-dark,
+:root:not(.dark) .to-light {
+  display: none;
+}
+/* from one page to the next, where the browser can */
+@view-transition {
+  navigation: auto;
 }

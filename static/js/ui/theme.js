@@ -8,4 +8,9 @@ export function applyTheme() {
   document.documentElement.classList.toggle("dark", dark);
 }
 device.addEventListener("change", applyTheme);
+// the first screen's toggle (theme-early.js) changes the same setting
+addEventListener("palace:theme", (e) => {
+  settings.dark = /** @type {CustomEvent} */ (e).detail;
+  applyTheme();
+});
 applyTheme();

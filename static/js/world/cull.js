@@ -38,9 +38,11 @@ const queue = [];
 const worker = new Worker(new URL("./simplify.js", import.meta.url), {
   type: "module",
 });
-/** one at a time, so that copying the corners is never much work */
+/** while you walk, one at a time, so that copying the corners is never much work;
+ * behind the loading screen, several, so that the worker never waits */
+let atOnce = 1;
 function ask() {
-  const geo = asked.size ? undefined : queue.shift();
+  const geo = asked.size >= atOnce ? undefined : queue.shift();
   if (!geo) return;
   const { position, normal } = geo.attributes,
     id = geo.id;
@@ -52,6 +54,7 @@ function ask() {
     { id, position: p, normal: n, index: i, cells: CELLS },
     [p, n, i].map((o) => /** @type {ArrayBuffer} */ (o.buffer)),
   );
+  ask();
 }
 worker.onmessage = (/** @type {MessageEvent} */ { data }) => {
   const geo = asked.get(data.id);
@@ -113,7 +116,7 @@ function give() {
 const own = new THREE.Matrix4(),
   ball = new THREE.Sphere();
 /** look again at what stands on planet i: more is built all the time */
-function survey(/** @type {number} */ i) {
+function survey(/** @type {number} */ i, view = true) {
   worlds[i].updateMatrixWorld();
   own.copy(worlds[i].matrixWorld).invert();
   still[i] = [];
@@ -136,7 +139,7 @@ function survey(/** @type {number} */ i) {
     queue.push(geo);
   });
   ask();
-  remake(i);
+  if (view) remake(i);
 }
 
 /** the planets there are, and what of them hides things: the ball under the hills */
@@ -204,4 +207,41 @@ export function cull(/** @type {THREE.Vector3} */ { x, y, z }) {
         mesh.visible = seen && !partOfFar(mesh) && mesh.material !== fireMat;
   }
   give();
+}
+
+/** start on the simpler meshes of what is there, while more is being built */
+export function simplifyAhead() {
+  atOnce = 8;
+  for (const { p } of BALLS) survey(p.i, false);
+}
+
+/** whether every planet has its simpler meshes and its view from afar */
+export function settled() {
+  for (const { p } of BALLS) survey(p.i);
+  return (
+    !queue.length &&
+    !asked.size &&
+    afar.every((f) => !f.busy && f.of === f.seen)
+  );
+}
+
+/** draw everything once, seen or not, so that the graphics card has it all and
+ * none of it has to be sent to it while you walk */
+export function uploadAll(
+  /** @type {THREE.Scene} */ scene,
+  /** @type {() => void} */ draw,
+) {
+  /** @type {(() => void)[]} */
+  const undo = [];
+  scene.traverse((o) => {
+    // showing a light would ask for other shaders than the ones in use
+    if (/** @type {any} */ (o).isLight) return;
+    const { visible, frustumCulled } = o;
+    Object.assign(o, { visible: true, frustumCulled: false });
+    undo.push(() => Object.assign(o, { visible, frustumCulled }));
+  });
+  draw();
+  for (const back of undo) back();
+  fresh.length = 0;
+  atOnce = 1;
 }

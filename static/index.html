@@ -10,13 +10,14 @@
     <link rel="icon" href="favicon.ico" sizes="32x32" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <meta name="color-scheme" content="light dark" />
+    <script src="js/theme-early.js"></script>
     <link rel="stylesheet" href="palace.css" />
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
     <script defer src="vendor/katex/katex.min.js"></script>
     <script type="importmap">
       { "imports": { "three": "./vendor/three.module.min.js" } }
     </script>
-    <script type="module" src="js/main.js"></script>
+    <script type="module" src="js/start.js"></script>
   </head>
   <body class="night">
     <canvas id="c"></canvas>
@@ -41,11 +42,20 @@
       <span id="compass-deg"></span>
     </div>
     <header>
-      <a href="https://ima.jsoun.net/" title="go to ima.jsoun.net"
-        >← ima.jsoun.net</a
-      >
+      <a id="way-back" href="https://ima.jsoun.net/">← ima.jsoun.net</a>
       <div>
         <span>f3 · controls · tab · players</span
+        ><button
+          class="to-start"
+          title="the first screen; the palace waits behind it"
+          type="button"
+        >
+          start page</button
+        ><a
+          id="to-cards"
+          href="cards.html"
+          title="the flashcards alone; the palace waits behind them"
+          >flashcards</a
         ><button
           id="open-welcome"
           title="how everything here works (h)"
@@ -334,6 +344,11 @@
         >
           reset all
         </button>
+        <a
+          href="cards.html"
+          title="the flashcards alone; the palace waits behind them"
+          >flashcards only</a
+        >
         <button id="study-close" title="close the study panel" type="button">
           close
         </button>
@@ -487,12 +502,72 @@
         <button id="open-chat" title="chat and commands" type="button">
           chat</button
         ><button id="open-players" title="who is here" type="button">
-          players
+          players</button
+        ><a
+          href="cards.html"
+          title="the flashcards alone; the palace waits behind them"
+          >flashcards</a
+        ><button class="to-start" title="the first screen" type="button">
+          start page
         </button>
       </div>
     </div>
     <div id="rotate"><p>turn your phone sideways</p></div>
     <div id="fade"></div>
+    <section id="start" aria-label="start">
+      <div id="start-top">
+        <button class="theme-toggle" title="light or dark" type="button">
+          <span class="to-dark">dark mode</span
+          ><span class="to-light">light mode</span>
+        </button>
+        <h1>memory palace</h1>
+        <div id="start-choice">
+          <button id="walk" title="load the 3D palace" type="button">
+            walk the palace
+          </button>
+          <a
+            href="cards.html"
+            title="study the notes without loading the 3D palace"
+            >flashcards only</a
+          >
+        </div>
+        <div id="loading" hidden>
+          <p id="loading-what" role="status">building the palace…</p>
+          <progress id="loading-bar" max="1" value="0"></progress>
+          <div id="loading-glow"></div>
+        </div>
+        <a id="came-from" hidden></a>
+        <a id="to-changes" href="#changes">what’s new ↓</a>
+      </div>
+      <section id="changes">
+        <h2>what’s new</h2>
+        <dl>
+          <dt>1 January 2027</dt>
+          <dd>
+            This first screen, a loading bar, flashcards on their own, and
+            screens that fade into one another, with a dark mode toggle. The
+            planets turn more slowly, and other players turn smoothly between
+            them.
+          </dd>
+          <dt>31 December 2026</dt>
+          <dd>
+            Study mode follows the route, and can cover the objects to test you.
+          </dd>
+          <dt>25 December 2026</dt>
+          <dd>
+            A planet with a castle for each module, flight between them, and a
+            guide to it all.
+          </dd>
+          <dt>23 December 2026</dt>
+          <dd>Fluid mechanics and strength of materials, and movable menus.</dd>
+          <dt>22 December 2026</dt>
+          <dd>
+            Study mode with flashcards, an object of its own for every note, and
+            editing rooms in place.
+          </dd>
+        </dl>
+      </section>
+    </section>
     <noscript
       ><p style="position: fixed; top: 40%; width: 100%; text-align: center">
         this page needs javascript and webgl.

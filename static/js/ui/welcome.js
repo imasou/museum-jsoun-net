@@ -133,12 +133,17 @@ tabs.append(
   }),
 );
 
-function show() {
+/** say how many notes are due, once the list of them is there */
+export function showDue() {
   const now = Date.now(),
     due = loci.filter((l) => dueAt(l) && dueAt(l) <= now).length;
   select("#welcome-due").textContent = due
     ? `${due} ${due === 1 ? "note is" : "notes are"} due`
     : "";
+}
+
+function show() {
+  showDue();
   select("#welcome-tips").hidden = !join.hidden;
   enter.hidden = !join.hidden; // with no name yet, joining is the way in
   turnTo(0);

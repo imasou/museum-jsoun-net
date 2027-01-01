@@ -3,18 +3,9 @@
 import { MODULES } from "../../data.js";
 import * as THREE from "three";
 import { HOME, surface } from "./planets.js";
+import { select } from "./dom.js";
 
-/**
- * An element the page is known to have: a missing one is a bug in index.html, so it
- * throws at load. Elements of a more specific kind are cast where they are declared.
- * @param {string} selector
- * @returns {HTMLElement}
- */
-export function select(selector) {
-  const element = document.querySelector(selector);
-  if (!(element instanceof HTMLElement)) throw new Error(`missing ${selector}`);
-  return element;
-}
+export { select };
 export const REDUCED_MOTION = matchMedia(
   "(prefers-reduced-motion: reduce)",
 ).matches;
