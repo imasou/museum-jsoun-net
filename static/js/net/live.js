@@ -5,6 +5,7 @@ import { myDevice } from "../ui/devices.js";
 import { player, put } from "../player/physics.js";
 import { select } from "../core/config.js";
 import { addPeer, peerCount, peerIds, removePeer } from "./peers.js";
+import { hearNews, hearPose } from "./cat.js";
 import { handleE2EMessage, setMyId } from "./e2e.js";
 import { shove } from "../loop/movement.js";
 
@@ -110,6 +111,7 @@ function simple(message) {
     myPing = Math.round(performance.now() - message.t);
   else if (message.type === "push")
     shove(message); // our own physics carries it out
+  else if (message.type === "cat") hearNews(message);
   else if (message.type === "e2e_key" || message.type === "e2e_chat")
     handleE2EMessage(message);
   else return false;
@@ -187,11 +189,13 @@ function connect(name) {
   socket = new WebSocket(
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`,
   );
+  socket.binaryType = "arraybuffer";
   socket.addEventListener("open", () => {
     console.info("[live] WebSocket connected");
     send({ type: "name", name, device: myDevice() });
   });
   socket.addEventListener("message", (event) => {
+    if (typeof event.data !== "string") return hearPose(event.data);
     try {
       receive(JSON.parse(event.data));
     } catch (e) {

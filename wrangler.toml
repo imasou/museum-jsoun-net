@@ -2,6 +2,10 @@ name = "museum-jsoun-net"
 main = "server/worker.js"
 compatibility_date = "2026-12-01"
 
+# which cat: there is one, and any other name would bring up another for good
+[vars]
+CAT_NAME = "cat"
+
 [assets]
 directory = "public"
 binding = "ASSETS"
@@ -9,6 +13,12 @@ binding = "ASSETS"
 [[durable_objects.bindings]]
 name = "PALACE"
 class_name = "Palace"
+
+# the cat lives in a Worker of its own, which has to be deployed before this one
+[[durable_objects.bindings]]
+name = "CAT"
+class_name = "Cat"
+script_name = "felis-cat"
 
 [[migrations]]
 tag = "v1"

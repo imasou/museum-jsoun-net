@@ -48,6 +48,8 @@ export type ClientMessage =
   | { type: "e2e_key"; key: string }
   | { type: "e2e_chat"; to: number; ciphertext: string; iv: string }
   | { type: "hit"; yaw: number; pitch: number }
+  /** put food down for the cat, where you look */
+  | { type: "feed"; yaw: number }
   | { type: "ping"; t: number; ms: number | null }
   /** version: the palace the page holds (see data.js); room: the floor (index into the flat list of every week of every module) */
   | { type: "edit"; key: string; version: string; room: number; index: number; locus: unknown }
@@ -57,6 +59,25 @@ export type ClientMessage =
 
 /** what the rooms panel and commands can do, from the floor you are on */
 export type RoomOp = "module" | "week" | "renamemodule" | "renameweek" | "removeweek";
+
+/** one part of the cat's body, in its own axes */
+export interface CatSegment {
+  name: string;
+  shapes: { shape: CatShape; offset: { x: number; y: number; z: number } }[];
+}
+/** halfHeight: half of the straight part of a capsule */
+export type CatShape =
+  | { kind: "capsule"; radius: number; halfHeight: number; axis: "x" | "y" | "z" }
+  | { kind: "sphere"; radius: number };
+/** what is new with the cat: all of it to someone who arrives, then what changes.
+ * Its poses come as binary messages (static/js/net/playback.js). */
+export interface CatNews {
+  type: "cat";
+  segments?: CatSegment[];
+  doing?: "awake" | "eating" | "asleep" | "fallen";
+  /** what lies about to eat, on the plan of its planet */
+  food?: { x: number; z: number }[];
+}
 
 // Worker -> page
 export type ServerMessage =
@@ -71,6 +92,7 @@ export type ServerMessage =
   | { type: "leave"; id: number; name: string }
   | { type: "push"; vx: number; vz: number; vy: number }
   | { type: "hurt"; id: number }
+  | CatNews
   | { type: "pong"; t: number }
   | { type: "time"; now: number; by?: string }
   | { type: "changed"; by?: number }

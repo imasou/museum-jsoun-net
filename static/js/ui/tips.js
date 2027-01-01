@@ -7,6 +7,7 @@ import { hasPeers } from "../net/peers.js";
 import { keys } from "../player/keyboard.js";
 import { locked } from "../player/mouse.js";
 import { player, roomOf, stance } from "../player/physics.js";
+import { catNear } from "./cat.js";
 import { card } from "./elements.js";
 import { withKeys } from "./keycaps.js";
 
@@ -91,6 +92,13 @@ const TIPS = [
     touch:
       "launchers in the corner towers take you up and down the floors, and menu, then travel, goes to any week",
     when: () => roomOf() >= 0 && did.read >= 2,
+  },
+  {
+    id: "cat",
+    text: "a cat lives here, the same one for everybody: [f] puts food down for it, and a right click pushes it",
+    touch:
+      "a cat lives here, the same one for everybody: feed puts food down for it, and the sword button pushes it",
+    when: catNear,
   },
   {
     id: "people",

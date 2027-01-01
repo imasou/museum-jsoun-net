@@ -17,6 +17,7 @@ Three.js. There are no frameworks, no trackers and no third-party requests.
 - A welcome menu with a guide to everything (**h**), and short hints as you go, each only until you have done it
 - Settings for sensitivity, field of view, shadows and grass, and light or dark menus
 - Three.js and fonts are bundled
+- **A cat** — one for everybody, living in the garden behind the first castle: feed it, push it (it runs in a Worker of its own)
 - **Multiplayer** — shared palace via WebSocket (Durable Object), 32 players (10 from one network address), up to 25 position updates a second
 - **End-to-end encrypted chat** — ECDH + AES-GCM; compare `/fingerprint` codes to be sure nobody is in between
 - **Player avatars** — matte white capsules with pitch-tracking eyes, squint on zoom
@@ -183,6 +184,8 @@ Press `/` (or `t`) and type a command; `help` lists them. Useful ones:
 Everyone joins one palace with a username. Press `i` (or `edit`) facing an item to change it, or in a hall to add one; the object floats beside the form and changes as you type. Press `g` facing an item to pick it up, walk anywhere in the palace, and click another item to swap the two, or an empty spot to put it last on that floor. Press `r` (or `rooms`) to add, rename or remove modules and weeks. Saving needs the edit key; after ten wrong keys in a minute, an address has to wait. An edit made from an older copy of the palace is refused, so two people cannot undo each other's changes unseen.
 
 Other players are drawn 100 ms in the past, blended between their updates (`static/js/net/smoothing.js`), so they move evenly however the network bunches the updates. Each update carries the sender's clock for this. It also carries which way up the sender is standing, so others see them turn over in a flight exactly as they do themselves. A player who stands still sends one update a second. Each page works out its own movement, and the server does not check it: this is a space shared among friends. Because of that delay, the server checks a swing against where the target was over the last moment (your ping plus 200 ms, at most 600 ms), and uses the direction you were looking when you swung (`hitAlong` in `server/worker.js`).
+
+The cat is not part of this repository. It runs in another Worker, and `server/cat.js` keeps the one connection to it while someone is on its planet: it tells the cat who is near, passes on food and pushes, and relays its poses, which are drawn half a second late (`static/js/net/playback.js`) so that pauses of the connection do not show. `static/js/core/cat-garden.js` lists what is in its garden. If the cat cannot be reached, the palace works without it. The Worker named in `wrangler.toml` has to exist before a deploy, so for a copy of your own take out the `CAT` binding.
 
 For bigger changes, open `/edit.html`: the whole palace as an outline (drag items between weeks, reorder and rename weeks and modules, undo) or as text, saved in one go. `static/content.js` is only the starting content.
 

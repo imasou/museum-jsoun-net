@@ -2,6 +2,7 @@
 // The welcome menu (h): what this place is and how everything in it works. It
 // opens by itself on your first visit, and asks for your name if it has none.
 import { MODULES } from "../../data.js";
+import { CAT_PLANET } from "../core/cat-garden.js";
 import { IS_TOUCH, select } from "../core/config.js";
 import { state } from "../core/state.js";
 import { lockIn, unlock } from "../player/mouse.js";
@@ -86,11 +87,13 @@ const PAGES = [
       "Everyone here shares the palace. Hold [tab] to see who is around.",
       "[t] opens the chat. [/] does too, and /help lists the commands.",
       "Right click knocks someone back. The pull of the planets does the rest.",
+      `A cat lives in the garden behind the castle of ${MODULES[CAT_PLANET - 1].name}, the same one for everybody. [f] puts food down for it, and a right click pushes it.`,
     ],
     touch: [
       "Everyone here shares the palace. Menu, then players, shows who is around.",
       "Menu, then chat, opens the chat, and help lists the commands.",
       "The sword button knocks someone back. The pull of the planets does the rest.",
+      `A cat lives in the garden behind the castle of ${MODULES[CAT_PLANET - 1].name}, the same one for everybody. Feed puts food down for it, and the sword button pushes it.`,
     ],
   },
   {
