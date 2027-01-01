@@ -1456,3 +1456,8 @@ body.writing {
     display: none;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  #start {
+    scroll-behavior: smooth;
+  }
+}

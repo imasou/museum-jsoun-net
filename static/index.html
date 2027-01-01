@@ -526,6 +526,11 @@
             >flashcards only</a
           >
         </div>
+        <div id="loading" hidden>
+          <p id="loading-what" role="status">building the palace…</p>
+          <progress id="loading-bar" max="1" value="0"></progress>
+          <div id="loading-glow"></div>
+        </div>
         <a id="came-from" hidden></a>
         <a id="to-changes" href="#changes">what’s new ↓</a>
       </div>
@@ -556,11 +561,6 @@
           </dd>
         </dl>
       </section>
-      <div id="loading" hidden>
-        <p id="loading-what" role="status">building the palace…</p>
-        <progress id="loading-bar" max="1" value="0"></progress>
-        <div id="loading-glow"></div>
-      </div>
     </section>
     <noscript
       ><p style="position: fixed; top: 40%; width: 100%; text-align: center">

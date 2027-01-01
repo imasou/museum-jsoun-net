@@ -39,7 +39,7 @@ function close() {
 function showStart() {
   unlock();
   start.hidden = false;
-  start.scrollTop = 0;
+  start.scrollTo({ top: 0, behavior: "instant" });
   select("#start-choice").hidden = false;
   select("#loading").hidden = true;
   const back = select("#walk");
