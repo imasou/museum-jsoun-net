@@ -222,6 +222,7 @@ button {
   font: 400 0.8rem/1.4 var(--mono);
   color: var(--muted);
   text-decoration: none;
+  text-shadow: inherit;
 }
 a:hover,
 button:hover,
@@ -244,16 +245,16 @@ header {
 header > * {
   pointer-events: auto;
 }
+header div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.3rem 1.5rem;
+}
 header span {
-  margin-right: 1.5rem;
   color: var(--muted);
   font-size: 0.75rem;
-}
-header button + button {
-  margin-left: 1.5rem;
-}
-#to-cards {
-  margin-right: 1.5rem;
 }
 
 /* menus and the card: frosted glass, the view showing through softly */
@@ -1330,21 +1331,25 @@ body.writing {
   opacity: 0.75;
 }
 
-/* the first screen: what to load, then the loading bar */
+/* the first screen: what to load, then the loading bar; the changelog is below it */
 #start {
   position: fixed;
   inset: 0;
   z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: safe center;
   overflow: auto;
-  gap: 1.5rem;
-  padding: 1rem;
   text-align: center;
   background: var(--bg);
   color: var(--fg);
+}
+#start-top {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 3rem 1rem;
 }
 #start[hidden],
 #start [hidden] {
@@ -1420,18 +1425,23 @@ body.writing {
 #came-from {
   font-size: 0.8rem;
 }
+#to-changes {
+  position: absolute;
+  bottom: 1rem;
+  font-size: 0.75rem;
+}
 #changes {
   width: min(30rem, 100%);
+  margin: 0 auto;
+  padding: 2rem 1rem 3rem;
   font-size: 0.8rem;
   color: var(--muted);
 }
-#changes summary {
-  cursor: pointer;
+#changes h2 {
+  font: 400 1.6rem/1.2 var(--display);
+  color: var(--fg);
 }
 #changes dl {
-  max-height: 40vh;
-  overflow: auto;
-  margin: 0.8rem 0 0;
   text-align: left;
 }
 #changes dt {

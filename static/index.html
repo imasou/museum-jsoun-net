@@ -514,20 +514,23 @@
     <div id="rotate"><p>turn your phone sideways</p></div>
     <div id="fade"></div>
     <section id="start" aria-label="start">
-      <h1>memory palace</h1>
-      <div id="start-choice">
-        <button id="walk" title="load the 3D palace" type="button">
-          walk the palace
-        </button>
-        <a
-          href="cards.html"
-          title="study the notes without loading the 3D palace"
-          >flashcards only</a
-        >
+      <div id="start-top">
+        <h1>memory palace</h1>
+        <div id="start-choice">
+          <button id="walk" title="load the 3D palace" type="button">
+            walk the palace
+          </button>
+          <a
+            href="cards.html"
+            title="study the notes without loading the 3D palace"
+            >flashcards only</a
+          >
+        </div>
+        <a id="came-from" hidden></a>
+        <a id="to-changes" href="#changes">what’s new ↓</a>
       </div>
-      <a id="came-from" hidden></a>
-      <details id="changes">
-        <summary title="what has changed lately">what’s new</summary>
+      <section id="changes">
+        <h2>what’s new</h2>
         <dl>
           <dt>1 January 2027</dt>
           <dd>
@@ -552,7 +555,7 @@
             editing rooms in place.
           </dd>
         </dl>
-      </details>
+      </section>
       <div id="loading" hidden>
         <p id="loading-what" role="status">building the palace…</p>
         <progress id="loading-bar" max="1" value="0"></progress>
