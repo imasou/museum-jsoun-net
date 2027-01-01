@@ -82,6 +82,9 @@ test("the garden is one the cat accepts, and the same every time", () => {
     x > bounds.minX && x < bounds.maxX && z > bounds.minZ && z < bounds.maxZ;
   assert.ok([...food, ...water, garden.spawn].every(inside));
   assert.ok(food.every((o) => o.r > 0));
+  const kerbs = things.filter((o) => o.id.startsWith("kerb"));
+  assert.ok(kerbs.length > 0);
+  assert.ok(kerbs.every((o) => o.base === 0 && o.shape.height === 0.5));
   const marks = things.filter((o) => o.landmark);
   assert.ok(marks.length >= 3);
   for (const { colour } of marks)

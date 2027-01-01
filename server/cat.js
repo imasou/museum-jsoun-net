@@ -29,6 +29,7 @@ const TICK = 150, // ms: how often the cat hears who is where, while they move
 
 const round = (/** @type {number} */ v) => Math.round(v * 1000) / 1000;
 const BOWL = 0xb8b0a0; // the cat sees the water by it
+const KERB_HIGH = 0.5; // m: told its real height, the cat trips over the kerb
 
 /** the garden in the cat's words. It knows its way only as long as this stays the
  * same to the last digit, hence the rounding. */
@@ -40,7 +41,8 @@ export function gardenForCat() {
     /** @type {import("../static/js/core/cat-garden.js").Thing} */ o,
     /** @type {number} */ i,
   ) => {
-    const [a, b, c] = o.size,
+    const [a, size, c] = o.size,
+      b = o.name === "kerb" ? KERB_HIGH : size,
       high = o.shape === "sphere" ? 2 * a : b;
     return {
       id: `${o.name} ${i}`,
