@@ -39,6 +39,9 @@ if (from) {
   link.hidden = false;
 }
 
+for (const year of document.querySelectorAll(".year"))
+  year.textContent = String(new Date().getFullYear());
+
 // "what's new" scrolls without naming itself in the address, and a reload starts
 // at the top again, also for an address that still names it
 select("#to-changes").onclick = (e) => {
