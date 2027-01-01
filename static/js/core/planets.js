@@ -92,7 +92,7 @@ function planet(/** @type {number} */ i, /** @type {number} */ out) {
   // can always see the castle from the first planet and the launchers always reach it
   const axis = unit(/** @type {Vec} */ (up.map((v, k) => v - way[k])));
   const rest = upTo(up, 2 * Math.PI * chance(i, 7)),
-    round = (chance(i, 9) < 0.5 ? -1 : 1) * (600 + 300 * chance(i, 8)); // seconds
+    round = (chance(i, 9) < 0.5 ? -1 : 1) * (6000 + 3000 * chance(i, 8)); // seconds; slow, as faster turning caused motion sickness
   const cut = 9,
     low = Math.sqrt(r * r - cut * cut);
   return {
@@ -108,7 +108,7 @@ export const PLANETS = [
   {
     ...{ i: 0, x: 0, y: -FIRST, z: 0, r: FIRST, cut: 0, low: FIRST, h: FIRST },
     ...{ wide: 0, hills: 1.7, calm: 52, q: [0, 0, 0, 1], rest: [0, 0, 0, 1] },
-    ...{ axis: [0, 1, 0], rate: (2 * Math.PI) / 900 },
+    ...{ axis: [0, 1, 0], rate: (2 * Math.PI) / 9000 },
   },
 ];
 for (let i = 1; i <= MOST; i++) {
