@@ -1375,9 +1375,24 @@ body.writing {
   font-size: 0.8rem;
   color: var(--muted);
 }
+/* drawn here: a browser's own track can be near white on the dark screen */
 #loading-bar {
+  appearance: none;
   width: min(18rem, 80vw);
-  accent-color: var(--fg);
+  height: 0.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  overflow: hidden;
+  background: var(--rule);
+}
+#loading-bar::-webkit-progress-bar {
+  background: none;
+}
+#loading-bar::-webkit-progress-value {
+  background: var(--fg);
+}
+#loading-bar::-moz-progress-bar {
+  background: var(--fg);
 }
 /* moves by transform alone, so it goes on while a castle is being built */
 #loading-glow {
@@ -1520,10 +1535,14 @@ iframe.leaving {
   content: "[x] ";
 }
 #start-source {
-  position: absolute;
-  left: 1.5rem;
-  bottom: 1rem;
+  position: fixed; /* stays in the corner while the changelog scrolls */
+  z-index: 1;
+  left: 1.1rem;
+  bottom: 0.6rem;
+  padding: 0.4rem;
   line-height: 0;
+  background: var(--bg);
+  border-radius: 50%;
 }
 #start-source svg {
   width: 1.4rem;
