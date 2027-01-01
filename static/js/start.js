@@ -7,21 +7,36 @@ const choice = select("#start-choice"),
   loading = select("#loading"),
   walk = select("#walk");
 
-// the blog and the portfolio say where they send you from, to offer the way back
+// the blog and the portfolio say where they send you from: that one is listed
+// first, and the palace's corner links back to it
 const SITES = /** @type {Record<string, string[]>} */ ({
-  blog: ["← back to the blog", "https://blog.jsoun.net/"],
-  portfolio: ["← back to the portfolio", "https://ima.jsoun.net/"],
+  portfolio: ["the portfolio", "https://ima.jsoun.net/"],
+  blog: ["the blog", "https://blog.jsoun.net/"],
 });
-const from =
+const asked =
   new URLSearchParams(location.search).get("from") ??
   sessionStorage.getItem("palace-from");
-if (from && Object.hasOwn(SITES, from)) {
+const from = asked && Object.hasOwn(SITES, asked) ? asked : null;
+const names = Object.keys(SITES).sort(
+  (a, b) => Number(b === from) - Number(a === from),
+);
+select("#sites").replaceChildren(
+  ...names.map((name) => {
+    const [title, href] = SITES[name];
+    const text = name === from ? `← back to ${title}` : title;
+    return Object.assign(document.createElement("a"), {
+      ...{ href, textContent: text },
+    });
+  }),
+);
+if (from) {
   sessionStorage.setItem("palace-from", from);
-  for (const id of ["#came-from", "#way-back"]) {
-    const link = /** @type {HTMLAnchorElement} */ (select(id));
-    [link.textContent, link.href] = SITES[from];
-    link.hidden = false;
-  }
+  const link = /** @type {HTMLAnchorElement} */ (select("#way-back"));
+  [link.href, link.textContent] = [
+    SITES[from][1],
+    `← back to ${SITES[from][0]}`,
+  ];
+  link.hidden = false;
 }
 
 // "what's new" scrolls without naming itself in the address, and a reload starts

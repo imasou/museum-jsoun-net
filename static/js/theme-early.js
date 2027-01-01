@@ -33,6 +33,18 @@
     history.replaceState(history.state, "", url);
   }
   apply();
+  // tells a screen reader whether the toggle is on, however the theme changed
+  const press = () =>
+    document
+      .querySelector(".theme-toggle")
+      ?.setAttribute(
+        "aria-pressed",
+        String(document.documentElement.classList.contains("dark")),
+      );
+  addEventListener("DOMContentLoaded", press);
+  new MutationObserver(press).observe(document.documentElement, {
+    attributeFilter: ["class"],
+  });
   device.addEventListener("change", apply);
   addEventListener("storage", apply);
 
